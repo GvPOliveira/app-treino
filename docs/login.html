@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Entrar</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="login-header">
+    <!-- O logo entra aqui depois -->
+    <div class="logo-slot">logo</div>
+    <div>
+      <h1 class="app-header__title">Entrar</h1>
+      <p>Monte, acompanhe e registre os treinos.</p>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- Vai pro backend: login (e-mail e senha) -->
+    <form class="card" action="aluno-inicio.html">
+      <div class="field">
+        <label class="field__label" for="email">E-mail</label>
+        <input class="input" id="email" name="email" type="email"
+               autocomplete="email" inputmode="email" placeholder="voce@email.com">
+      </div>
+      <div class="field">
+        <label class="field__label" for="senha">Senha</label>
+        <input class="input" id="senha" name="senha" type="password"
+               autocomplete="current-password">
+      </div>
+      <div class="field">
+        <button class="btn" type="submit">Entrar</button>
+      </div>
+    </form>
+
+    <p class="footnote">
+      Ainda não tem conta? Peça pra sua professora criar o seu acesso.
+    </p>
+  </main>
+
+</body>
+</html>

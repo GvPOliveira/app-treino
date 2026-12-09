@@ -1,0 +1,1357 @@
+/* =========================================================
+   App de treino: estilos
+   Mobile-first (pensado pra iPhone), sem framework.
+
+   Estrutura inspirada no MFIT (faixa escura no topo, cartões
+   brancos, botões grandes), com identidade própria:
+   - verde-petróleo no topo e verde nos botões;
+   - azul "caneta" no que o aluno registra;
+   - cores de anilha nas séries: amarelo = aquecimento,
+     vermelho = trabalho.
+
+   Sumário
+    1. Variáveis          8. Semana (frequência)
+    2. Base               9. Listas e avatares
+    3. Ícones            10. Formulários
+    4. Topo (header)     11. Exercícios e séries
+    5. Conteúdo          12. Treino do aluno
+    6. Cartões e blocos  13. Catálogo de exercícios
+    7. Botões e selos    14. Login
+   ========================================================= */
+
+
+/* ---------- 1. Variáveis ---------- */
+
+:root {
+  /* Marca */
+  --brand-900: #0F3533;     /* faixa do topo */
+  --brand-700: #17514C;     /* destaque escuro */
+  --primary: #0E8A5F;       /* botões e ações */
+  --primary-press: #0B7350;
+  --primary-soft: #DFF3EA;
+  --primary-ink: #0B6B4A;   /* texto sobre o verde claro */
+
+  /* Neutros */
+  --bg: #F2F6F5;
+  --card: #FFFFFF;
+  --field: #F7FAF9;
+  --text: #14262A;
+  --text-soft: #5C6D70;
+  --line: #DCE5E2;
+  --on-brand: #FFFFFF;
+  --on-brand-soft: #B9D3CF;
+
+  /* Significados */
+  --pen: #2547B5;           /* o que o aluno registra */
+  --warmup: #E3A90F;        /* anilha amarela: aquecimento */
+  --work: #D23B3B;          /* anilha vermelha: trabalho */
+  --alert: #C4362F;
+  --alert-soft: #FBE7E5;
+  --warn: #8A5F00;
+  --warn-soft: #FDF1D3;
+
+  /* No iPhone usa as fontes do sistema; as outras são reserva */
+  --font-body: -apple-system, BlinkMacSystemFont, "Inter", "Roboto", "Segoe UI", sans-serif;
+  --font-title: ui-rounded, "SF Pro Rounded", "DM Sans", var(--font-body);
+  --font-number: ui-rounded, "SF Pro Rounded", var(--font-body);
+
+  --radius-lg: 16px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --tap: 44px;              /* área mínima de toque */
+  --page-max: 560px;
+  --page-pad: max(16px, calc((100% - var(--page-max)) / 2));
+}
+
+
+/* ---------- 2. Base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* No iPhone, campo com fonte menor que 16px dá zoom ao tocar */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+/* Some da tela, mas o leitor de tela continua lendo */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--text-soft);
+}
+
+
+/* ---------- 3. Ícones ---------- */
+
+.icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon--sm {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-circle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+
+/* ---------- 4. Topo (header) ---------- */
+
+.app-header {
+  padding: calc(env(safe-area-inset-top) + 8px) var(--page-pad) 60px;
+  background: var(--brand-900);
+  color: var(--on-brand);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  margin-left: -10px;
+  padding: 0 10px 0 4px;
+  font-size: 15px;
+  color: var(--on-brand-soft);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.app-header__context {
+  font-size: 15px;
+  color: var(--on-brand-soft);
+}
+
+.app-header__title {
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.app-header__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-header__row--spaced {
+  padding-top: 12px;
+}
+
+.app-header__tags,
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+/* Abas dentro do topo */
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-top: 18px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius);
+}
+
+.tab {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--on-brand-soft);
+  text-decoration: none;
+  border-radius: 9px;
+}
+
+.tab[aria-current="page"] {
+  background: var(--card);
+  color: var(--text);
+}
+
+
+/* ---------- 5. Conteúdo ---------- */
+
+/* O conteúdo "sobe" por cima da faixa escura */
+.content {
+  display: grid;
+  gap: 12px;
+  margin-top: -44px;
+  padding: 0 var(--page-pad) 32px;
+}
+
+/* Formulário que ocupa várias seções dentro do conteúdo */
+.content-stack {
+  display: grid;
+  gap: 12px;
+}
+
+/* Quando tem botão fixo no rodapé, sobra espaço pra ele */
+.content--with-bar {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+
+.section-title {
+  margin: 12px 0 0;
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+
+/* ---------- 6. Cartões e blocos ---------- */
+
+.card {
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.card__title {
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.card__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+/* Blocos de atalho (2 colunas) */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 112px;
+  padding: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+}
+
+.tile .icon-circle {
+  background: var(--card);
+}
+
+.summary-link + .tiles {
+  margin-top: 10px;
+}
+
+/* Faixa de resumo (ex.: total de alunos) */
+.summary-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  color: var(--on-brand);
+  text-decoration: none;
+  background: var(--brand-700);
+  border-radius: var(--radius);
+}
+
+.summary-link .icon-circle {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--on-brand);
+}
+
+.summary-link__body {
+  flex: 1;
+}
+
+.summary-link__title {
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.summary-link__tags {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Recado / orientação da professora */
+.note-box {
+  padding: 12px 14px;
+  font-size: 15px;
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+}
+
+.note-box strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--primary-ink);
+}
+
+/* Feedback do aluno */
+.quote {
+  margin: 8px 0 0;
+  padding-left: 12px;
+  font-size: 15px;
+  border-left: 3px solid var(--line);
+}
+
+
+/* ---------- 7. Botões e selos ---------- */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+  background: var(--primary);
+  border: none;
+  border-radius: var(--radius);
+}
+
+.btn:active {
+  background: var(--primary-press);
+}
+
+.btn--outline {
+  color: var(--primary);
+  background: transparent;
+  border: 1.5px solid var(--primary);
+}
+
+.btn--soft {
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+}
+
+.btn--sm {
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+  background: none;
+  border: none;
+}
+
+.btn-text--danger {
+  color: var(--alert);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.badge--ok      { background: var(--primary-soft); color: var(--primary-ink); }
+.badge--warn    { background: var(--warn-soft); color: var(--warn); }
+.badge--alert   { background: var(--alert-soft); color: var(--alert); }
+.badge--neutral { background: #E9EEED; color: var(--text-soft); }
+.badge--on-dark { background: rgba(255, 255, 255, 0.14); color: var(--on-brand); }
+
+/* Botão fixo no rodapé */
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px var(--page-pad) calc(12px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+
+
+/* ---------- 8. Semana (frequência) ---------- */
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.day {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.day__mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.day__mark .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+.day--done .day__mark {
+  color: #fff;
+  background: var(--primary);
+}
+
+.day--missed .day__mark {
+  color: var(--alert);
+  border: 2px solid var(--alert);
+}
+
+.day--today .day__mark {
+  border: 3px solid var(--primary);
+}
+
+.day--planned .day__mark {
+  border: 2px dashed #A8B5B3;
+}
+
+.day--rest .day__mark::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: #C5CFCD;
+  border-radius: 50%;
+}
+
+.day--today .day__label {
+  color: var(--text);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend .l-done::before    { background: var(--primary); }
+.legend .l-missed::before  { width: 6px; height: 6px; border: 2px solid var(--alert); }
+.legend .l-planned::before { width: 6px; height: 6px; border: 2px dashed #A8B5B3; }
+.legend .l-rest::before    { width: 6px; height: 6px; background: #C5CFCD; }
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.stat__label {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.stat__value {
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+
+/* ---------- 9. Listas e avatares ---------- */
+
+.list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 0;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.list > li:last-child > .list-item {
+  border-bottom: none;
+}
+
+.list-item--top {
+  align-items: flex-start;
+}
+
+.list-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-item__title {
+  display: block;
+  font-weight: 600;
+}
+
+.list-item__meta {
+  display: block;
+}
+
+.list-item__meta {
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.list-item > .icon {
+  color: var(--text-soft);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+  border-radius: 50%;
+}
+
+.avatar--lg {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+
+.avatar--on-dark {
+  color: var(--on-brand);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.avatar--blue   { color: #2A3F8F; background: #E3E9FB; }
+.avatar--orange { color: #8A4B0F; background: #FBEBD9; }
+
+/* Dias da rotina */
+.days {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.day-row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 0;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.days > li:last-child > .day-row {
+  border-bottom: none;
+}
+
+.day-row__day {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  font-family: var(--font-title);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+}
+
+.day-row--empty .day-row__day {
+  color: var(--text-soft);
+  background: #EEF2F1;
+}
+
+.day-row--empty .list-item__title {
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+.day-row > .icon {
+  color: var(--text-soft);
+}
+
+
+/* ---------- 10. Formulários ---------- */
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field + .field {
+  margin-top: 18px;
+}
+
+.field__label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Rótulo menor, usado dentro dos cartões de exercício */
+.field__label--sm {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.field--compact {
+  gap: 4px;
+}
+
+/* Lado a lado não precisa do espaço de cima */
+.exercise__extras .field + .field {
+  margin-top: 0;
+}
+
+/* Agrupa opções (radio) sem a borda padrão do navegador */
+.fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.field__hint {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  background: var(--field);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.input:focus {
+  background: var(--card);
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+textarea.input {
+  min-height: 96px;
+  resize: vertical;
+}
+
+select.input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235C6D70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 20px;
+}
+
+/* Busca com lupa */
+.search {
+  position: relative;
+}
+
+.search .icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
+.search .input {
+  padding-left: 46px;
+}
+
+.search + .list {
+  margin-top: 8px;
+}
+
+/* Escolha única em "pílulas" (radio por baixo) */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.choice input:checked + label {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.choice input:focus-visible + label {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+
+/* ---------- 11. Exercícios e séries ---------- */
+
+.exercise__head {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.exercise__number {
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--primary);
+}
+
+.exercise__name {
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.exercise__meta {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.exercise__actions {
+  display: flex;
+  margin: -4px -8px 0 0;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--text-soft);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.exercise__extras {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sets {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.sets th {
+  padding: 0 3px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.sets th.col-reps,
+.sets th.col-load {
+  text-align: center;
+}
+
+.sets td {
+  padding: 6px 3px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Larguras das colunas */
+.col-n      { width: 24px; }
+.col-type   { width: 96px; }
+.col-reps   { width: 58px; }
+.col-load   { width: 74px; }
+.col-remove { width: 34px; }
+.col-set    { width: 52px; }
+.col-check  { width: 44px; }
+
+/* Marca colorida de cada série (cores de anilha) */
+.set td:first-child {
+  padding-left: 9px;
+  font-family: var(--font-number);
+  font-weight: 600;
+}
+
+.set--warmup td:first-child { box-shadow: inset 3px 0 var(--warmup); }
+.set--work td:first-child   { box-shadow: inset 3px 0 var(--work); }
+
+.set__type-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+.cell-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 6px;
+  font-family: var(--font-number);
+  font-weight: 600;
+  text-align: center;
+  background: var(--field);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.cell-input:focus {
+  background: var(--card);
+  border-color: var(--primary);
+  outline: none;
+}
+
+/* Tira as setinhas dos campos numéricos */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Campo com unidade fixa no canto (kg, s) */
+.unit {
+  position: relative;
+}
+
+.unit .cell-input,
+.unit .input {
+  padding-right: 28px;
+}
+
+.unit__label {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  font-size: 12px;
+  color: var(--text-soft);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* Botão que alterna aquecimento/trabalho */
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  background: var(--field);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.type-chip::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.type-chip--warmup::before { background: var(--warmup); }
+.type-chip--work::before   { background: var(--work); }
+
+
+/* ---------- 12. Treino do aluno ---------- */
+
+/* Cartão "Treino de hoje" no início do aluno */
+.today__title {
+  margin: 2px 0;
+  font-family: var(--font-title);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.today__cta {
+  margin-top: 16px;
+}
+
+.planned {
+  font-family: var(--font-number);
+  font-weight: 600;
+}
+
+.planned small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+/* O que o aluno registra: caneta azul */
+.pen-input {
+  color: var(--pen);
+}
+
+.pen-input::placeholder {
+  font-weight: 400;
+  color: #A3AEAD;
+}
+
+/* Bolinha de "série feita" */
+.done-check {
+  -webkit-appearance: none;
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.done-check:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.done-check:checked::after {
+  content: "";
+  width: 12px;
+  height: 7px;
+  margin-top: -3px;
+  border-left: 2.5px solid #fff;
+  border-bottom: 2.5px solid #fff;
+  transform: rotate(-45deg);
+}
+
+/* Exercício que abre e fecha (details/summary, sem JavaScript) */
+details.card > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details.card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.exercise__chevron {
+  margin-top: 2px;
+  color: var(--text-soft);
+}
+
+details[open] .exercise__chevron {
+  transform: rotate(180deg);
+}
+
+/* Exercício concluído: o número vira um check */
+.exercise--done .exercise__number {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  color: #fff;
+  background: var(--primary);
+  border-radius: 50%;
+}
+
+.exercise--done .exercise__number .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+.exercise--done .exercise__name {
+  color: var(--text-soft);
+}
+
+.exercise__note {
+  margin-top: 12px;
+}
+
+.rest-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.last-time {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.last-time strong {
+  font-family: var(--font-number);
+  color: var(--text);
+}
+
+/* Barra com anilhas: cada exercício feito coloca uma anilha */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.barbell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+  height: 56px;
+  padding-left: 18px;
+}
+
+.barbell::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: #B4C1BF;
+  border-radius: 3px;
+  transform: translateY(-50%);
+}
+
+.barbell::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 6px;
+  height: 22px;
+  background: #7E8E8B;
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+
+.plate {
+  position: relative;
+  width: 14px;
+  height: 52px;
+  background: var(--card);
+  border: 2px dashed #A8B5B3;
+  border-radius: 4px;
+}
+
+.plate--done {
+  background: var(--primary);
+  border: 2px solid var(--primary);
+}
+
+.progress__text {
+  font-size: 15px;
+  color: var(--text-soft);
+  text-align: right;
+}
+
+.progress__text strong {
+  display: block;
+  font-family: var(--font-title);
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+
+/* ---------- 13. Catálogo de exercícios ---------- */
+
+.catalog > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  font-weight: 600;
+  color: var(--primary);
+  list-style: none;
+  cursor: pointer;
+  background: var(--card);
+  border: 1.5px dashed var(--primary);
+  border-radius: var(--radius-lg);
+}
+
+.catalog > summary::-webkit-details-marker {
+  display: none;
+}
+
+.catalog[open] > summary {
+  border-style: solid;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.catalog__panel {
+  padding: 16px;
+  background: var(--card);
+  border: 1.5px solid var(--primary);
+  border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.catalog__group {
+  margin-top: 16px;
+}
+
+.catalog__group h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.catalog__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.catalog__item .icon {
+  color: var(--primary);
+}
+
+.catalog__create {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 15px;
+  color: var(--text-soft);
+}
+
+
+/* ---------- 14. Login ---------- */
+
+.login-header {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  padding: calc(env(safe-area-inset-top) + 48px) var(--page-pad) 72px;
+  background: var(--brand-900);
+  color: var(--on-brand);
+}
+
+/* Espaço reservado pro logo (vem depois) */
+.logo-slot {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  font-size: 12px;
+  color: var(--on-brand-soft);
+  border: 2px dashed rgba(255, 255, 255, 0.35);
+  border-radius: 18px;
+}
+
+.login-header p {
+  max-width: 30ch;
+  color: var(--on-brand-soft);
+}
+
+.footnote {
+  font-size: 14px;
+  color: var(--text-soft);
+  text-align: center;
+}
+
+
+/* ---------- Animação só pra quem não pediu menos movimento ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .exercise__chevron {
+    transition: transform 0.2s ease;
+  }
+}

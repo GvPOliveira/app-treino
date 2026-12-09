@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Nova rotina</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="app-header">
+    <a class="back-link" href="aluno-ficha.html">
+      <svg class="icon icon--sm"><use href="img/icons.svg#i-back"/></svg> Gabriel
+    </a>
+    <p class="app-header__context">Aluno: Gabriel</p>
+    <h1 class="app-header__title">Nova rotina</h1>
+  </header>
+
+  <main class="content content--with-bar">
+    <!-- Os "value" em MAIÚSCULAS batem com os enums do backend -->
+    <form class="card" id="form-rotina" action="rotina.html">
+
+      <div class="field">
+        <label class="field__label" for="nome">Nome da rotina</label>
+        <input class="input" id="nome" name="nome" type="text" required
+               placeholder="Ex.: Rotina de dezembro">
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="objetivo">Objetivo</label>
+        <select class="input" id="objetivo" name="objetivo" required>
+          <option value="">Escolha um objetivo</option>
+          <option value="HIPERTROFIA" selected>Hipertrofia</option>
+          <option value="EMAGRECIMENTO">Emagrecimento</option>
+          <option value="FORCA">Força</option>
+          <option value="CONDICIONAMENTO">Condicionamento físico</option>
+          <option value="QUALIDADE_DE_VIDA">Qualidade de vida</option>
+        </select>
+      </div>
+
+      <fieldset class="field fieldset">
+        <legend class="field__label">Dificuldade</legend>
+        <div class="choice">
+          <input class="sr-only" type="radio" id="dif-1" name="dificuldade" value="ADAPTACAO">
+          <label for="dif-1">Adaptação</label>
+          <input class="sr-only" type="radio" id="dif-2" name="dificuldade" value="INICIANTE" checked>
+          <label for="dif-2">Iniciante</label>
+          <input class="sr-only" type="radio" id="dif-3" name="dificuldade" value="INTERMEDIARIO">
+          <label for="dif-3">Intermediário</label>
+          <input class="sr-only" type="radio" id="dif-4" name="dificuldade" value="AVANCADO">
+          <label for="dif-4">Avançado</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field fieldset">
+        <legend class="field__label">Divisão dos treinos</legend>
+        <div class="choice">
+          <input class="sr-only" type="radio" id="div-1" name="tipoDivisao" value="DIA_DA_SEMANA" checked>
+          <label for="div-1">Por dia da semana</label>
+          <input class="sr-only" type="radio" id="div-2" name="tipoDivisao" value="SEQUENCIA">
+          <label for="div-2">Em sequência (A, B, C)</label>
+        </div>
+        <p class="field__hint">Em sequência, o aluno faz o próximo treino da lista, sem dia fixo.</p>
+      </fieldset>
+
+      <div class="field">
+        <label class="field__label" for="orientacoes">Orientações gerais <span class="muted">(opcional)</span></label>
+        <textarea class="input" id="orientacoes" name="orientacoes"
+                  placeholder="Ex.: descanso entre as séries, cuidados, aquecimento"></textarea>
+      </div>
+
+    </form>
+  </main>
+
+  <div class="action-bar">
+    <button class="btn" type="submit" form="form-rotina">Criar rotina</button>
+  </div>
+
+</body>
+</html>

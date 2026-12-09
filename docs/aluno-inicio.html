@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Início</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="app-header__row app-header__row--spaced">
+      <!-- Vem da API: usuário logado -->
+      <span class="avatar avatar--lg avatar--on-dark">G</span>
+      <div>
+        <p class="app-header__context">Bom dia</p>
+        <h1 class="app-header__title">Gabriel</h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+
+    <!-- Vem da API: treino da rotina ativa para o dia de hoje -->
+    <section class="card">
+      <p class="list-item__meta">Treino de hoje, quarta-feira</p>
+      <h2 class="today__title">Treino B: peito e tríceps</h2>
+      <p class="list-item__meta">3 exercícios, 10 séries</p>
+      <a class="btn today__cta" href="meu-treino.html">
+        <svg class="icon"><use href="img/icons.svg#i-dumbbell"/></svg>
+        Começar treino
+      </a>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Sua semana</h2>
+        <span class="list-item__meta">0 de 3 feitos</span>
+      </div>
+
+      <ol class="week">
+        <li class="day day--missed" aria-label="Segunda: faltou">
+          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-close"/></svg></span>
+          <span class="day__label">Seg</span>
+        </li>
+        <li class="day day--rest" aria-label="Terça: descanso">
+          <span class="day__mark"></span><span class="day__label">Ter</span>
+        </li>
+        <li class="day day--today" aria-label="Quarta, hoje: treino previsto">
+          <span class="day__mark"></span><span class="day__label">Hoje</span>
+        </li>
+        <li class="day day--rest" aria-label="Quinta: descanso">
+          <span class="day__mark"></span><span class="day__label">Qui</span>
+        </li>
+        <li class="day day--planned" aria-label="Sexta: treino previsto">
+          <span class="day__mark"></span><span class="day__label">Sex</span>
+        </li>
+        <li class="day day--rest" aria-label="Sábado: descanso">
+          <span class="day__mark"></span><span class="day__label">Sáb</span>
+        </li>
+        <li class="day day--rest" aria-label="Domingo: descanso">
+          <span class="day__mark"></span><span class="day__label">Dom</span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Vem da API: orientações gerais da rotina -->
+    <div class="note-box">
+      <strong>Recado da professora</strong>
+      Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.
+    </div>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Sua rotina</h2>
+        <span class="badge badge--ok">Hipertrofia</span>
+      </div>
+
+      <ul class="days">
+        <li>
+          <a class="day-row" href="#">
+            <span class="day-row__day">Seg</span>
+            <span>
+              <span class="list-item__title">Treino A: pernas</span>
+              <span class="list-item__meta">5 exercícios</span>
+            </span>
+            <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
+          </a>
+        </li>
+        <li>
+          <a class="day-row" href="meu-treino.html">
+            <span class="day-row__day">Qua</span>
+            <span>
+              <span class="list-item__title">Treino B: peito e tríceps</span>
+              <span class="list-item__meta">3 exercícios</span>
+            </span>
+            <span class="badge badge--ok">Hoje</span>
+          </a>
+        </li>
+        <li>
+          <a class="day-row" href="#">
+            <span class="day-row__day">Sex</span>
+            <span>
+              <span class="list-item__title">Treino C: costas e bíceps</span>
+              <span class="list-item__meta">4 exercícios</span>
+            </span>
+            <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Treino de hoje</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="app-header">
+    <a class="back-link" href="aluno-inicio.html">
+      <svg class="icon icon--sm"><use href="img/icons.svg#i-back"/></svg> Início
+    </a>
+    <p class="app-header__context">Quarta-feira</p>
+    <!-- Vem da API: treino do dia -->
+    <h1 class="app-header__title">Treino B: peito e tríceps</h1>
+  </header>
+
+  <main class="content content--with-bar">
+
+    <!-- Progresso: cada exercício concluído coloca uma anilha na barra -->
+    <section class="card">
+      <div class="progress">
+        <div class="barbell" role="img" aria-label="1 de 3 exercícios feitos">
+          <span class="plate plate--done"></span>
+          <span class="plate"></span>
+          <span class="plate"></span>
+        </div>
+        <p class="progress__text"><strong>1 de 3</strong> exercícios feitos</p>
+      </div>
+    </section>
+
+    <form id="form-execucao" class="content-stack">
+      <!-- Dados de exemplo: o previsto vem do treino que a professora montou -->
+
+      <!-- ===== Exercício 1: concluído (fechado) ===== -->
+      <details class="card exercise--done">
+        <summary class="exercise__head">
+          <span class="exercise__number" aria-label="Concluído">
+            <svg class="icon"><use href="img/icons.svg#i-check"/></svg>
+          </span>
+          <div>
+            <h2 class="exercise__name">Supino reto com barra</h2>
+            <p class="exercise__meta">4 séries feitas, até 45 kg</p>
+          </div>
+          <svg class="icon exercise__chevron" aria-hidden="true"><use href="img/icons.svg#i-chevron-down"/></svg>
+        </summary>
+
+        <table class="sets">
+          <thead>
+            <tr>
+              <th class="col-set" scope="col">Série</th>
+              <th scope="col">Previsto</th>
+              <th class="col-load" scope="col">Kg</th>
+              <th class="col-reps" scope="col">Reps</th>
+              <th class="col-check" scope="col"><span class="sr-only">Feita</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="set set--warmup">
+              <td>1 <span class="set__type-label">aquec.</span></td>
+              <td class="planned">15 × 20 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" value="20" aria-label="Carga feita na série 1"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" value="15" aria-label="Repetições feitas na série 1"></td>
+              <td><input class="done-check" type="checkbox" checked aria-label="Série 1 feita"></td>
+            </tr>
+            <tr class="set set--warmup">
+              <td>2 <span class="set__type-label">aquec.</span></td>
+              <td class="planned">10 × 30 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" value="30" aria-label="Carga feita na série 2"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" value="10" aria-label="Repetições feitas na série 2"></td>
+              <td><input class="done-check" type="checkbox" checked aria-label="Série 2 feita"></td>
+            </tr>
+            <tr class="set set--work">
+              <td>3</td>
+              <td class="planned">10 × 40 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" value="40" aria-label="Carga feita na série 3"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" value="10" aria-label="Repetições feitas na série 3"></td>
+              <td><input class="done-check" type="checkbox" checked aria-label="Série 3 feita"></td>
+            </tr>
+            <tr class="set set--work">
+              <td>4</td>
+              <td class="planned">8 × 45 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" value="45" aria-label="Carga feita na série 4"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" value="8" aria-label="Repetições feitas na série 4"></td>
+              <td><input class="done-check" type="checkbox" checked aria-label="Série 4 feita"></td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+
+      <!-- ===== Exercício 2: em andamento (aberto) ===== -->
+      <details class="card" open>
+        <summary class="exercise__head">
+          <span class="exercise__number">2</span>
+          <div>
+            <h2 class="exercise__name">Crucifixo com halteres</h2>
+            <p class="exercise__meta">3 séries de trabalho</p>
+          </div>
+          <svg class="icon exercise__chevron" aria-hidden="true"><use href="img/icons.svg#i-chevron-down"/></svg>
+        </summary>
+
+        <div class="note-box exercise__note">
+          <strong>Recado da professora</strong>
+          Desce em 3 segundos.
+        </div>
+
+        <p class="rest-time">
+          <svg class="icon icon--sm"><use href="img/icons.svg#i-clock"/></svg>
+          Descanso de 60 s entre as séries
+        </p>
+        <!-- Vem da API: última execução deste exercício -->
+        <p class="last-time">Última vez: <strong>12 × 12 kg</strong> nas 3 séries</p>
+
+        <table class="sets">
+          <thead>
+            <tr>
+              <th class="col-set" scope="col">Série</th>
+              <th scope="col">Previsto</th>
+              <th class="col-load" scope="col">Kg</th>
+              <th class="col-reps" scope="col">Reps</th>
+              <th class="col-check" scope="col"><span class="sr-only">Feita</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="set set--work">
+              <td>1</td>
+              <td class="planned">12 × 12 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" value="12" aria-label="Carga feita na série 1"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" value="12" aria-label="Repetições feitas na série 1"></td>
+              <td><input class="done-check" type="checkbox" checked aria-label="Série 1 feita"></td>
+            </tr>
+            <tr class="set set--work">
+              <td>2</td>
+              <td class="planned">12 × 12 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" value="14" aria-label="Carga feita na série 2"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" value="10" aria-label="Repetições feitas na série 2"></td>
+              <td><input class="done-check" type="checkbox" checked aria-label="Série 2 feita"></td>
+            </tr>
+            <!-- Série ainda não feita: o previsto aparece em cinza como sugestão -->
+            <tr class="set set--work">
+              <td>3</td>
+              <td class="planned">12 × 12 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" placeholder="12" aria-label="Carga feita na série 3"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" placeholder="12" aria-label="Repetições feitas na série 3"></td>
+              <td><input class="done-check" type="checkbox" aria-label="Série 3 feita"></td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+
+      <!-- ===== Exercício 3: ainda não começou (fechado) ===== -->
+      <details class="card">
+        <summary class="exercise__head">
+          <span class="exercise__number">3</span>
+          <div>
+            <h2 class="exercise__name">Tríceps na polia com corda</h2>
+            <p class="exercise__meta">1 de aquecimento e 2 de trabalho</p>
+          </div>
+          <svg class="icon exercise__chevron" aria-hidden="true"><use href="img/icons.svg#i-chevron-down"/></svg>
+        </summary>
+
+        <p class="rest-time">
+          <svg class="icon icon--sm"><use href="img/icons.svg#i-clock"/></svg>
+          Descanso de 60 s entre as séries
+        </p>
+
+        <table class="sets">
+          <thead>
+            <tr>
+              <th class="col-set" scope="col">Série</th>
+              <th scope="col">Previsto</th>
+              <th class="col-load" scope="col">Kg</th>
+              <th class="col-reps" scope="col">Reps</th>
+              <th class="col-check" scope="col"><span class="sr-only">Feita</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="set set--warmup">
+              <td>1 <span class="set__type-label">aquec.</span></td>
+              <td class="planned">15 × 10 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" placeholder="10" aria-label="Carga feita na série 1"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" placeholder="15" aria-label="Repetições feitas na série 1"></td>
+              <td><input class="done-check" type="checkbox" aria-label="Série 1 feita"></td>
+            </tr>
+            <tr class="set set--work">
+              <td>2</td>
+              <td class="planned">12 × 20 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" placeholder="20" aria-label="Carga feita na série 2"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" placeholder="12" aria-label="Repetições feitas na série 2"></td>
+              <td><input class="done-check" type="checkbox" aria-label="Série 2 feita"></td>
+            </tr>
+            <tr class="set set--work">
+              <td>3</td>
+              <td class="planned">12 × 20 <small>kg</small></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="decimal" placeholder="20" aria-label="Carga feita na série 3"></td>
+              <td><input class="cell-input pen-input" type="number" inputmode="numeric" placeholder="12" aria-label="Repetições feitas na série 3"></td>
+              <td><input class="done-check" type="checkbox" aria-label="Série 3 feita"></td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+
+      <section class="card">
+        <div class="field">
+          <label class="field__label" for="como-foi">Como foi o treino?</label>
+          <textarea class="input" id="como-foi" name="observacao"
+                    placeholder="Ex.: a polia estava ocupada, senti mais cansaço hoje"></textarea>
+          <p class="field__hint">Sua professora vê esse recado.</p>
+        </div>
+      </section>
+    </form>
+
+  </main>
+
+  <div class="action-bar">
+    <button class="btn" type="submit" form="form-execucao">Finalizar treino</button>
+  </div>
+
+</body>
+</html>

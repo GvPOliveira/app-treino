@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Gabriel</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="app-header">
+    <a class="back-link" href="alunos.html">
+      <svg class="icon icon--sm"><use href="img/icons.svg#i-back"/></svg> Alunos
+    </a>
+    <!-- Vem da API: dados do aluno e do vínculo (desde quando é aluno dela) -->
+    <div class="app-header__row">
+      <span class="avatar avatar--lg avatar--on-dark">G</span>
+      <div>
+        <h1 class="app-header__title">Gabriel</h1>
+        <p class="app-header__context">Seu aluno desde dezembro de 2026</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+
+    <!-- Rotina ativa do aluno -->
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Rotina atual</h2>
+        <a class="card__link" href="rotina.html">Ver rotina
+          <svg class="icon icon--sm"><use href="img/icons.svg#i-chevron-right"/></svg>
+        </a>
+      </div>
+      <p class="list-item__title">Rotina de dezembro</p>
+      <p class="list-item__meta">3 treinos por semana: segunda, quarta e sexta</p>
+      <div class="tags">
+        <span class="badge badge--ok">Hipertrofia</span>
+        <span class="badge badge--neutral">Iniciante</span>
+      </div>
+    </section>
+
+    <!-- Calculado no backend a partir das sessões de treino + dias da rotina -->
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Frequência da semana</h2>
+      </div>
+
+      <ol class="week">
+        <li class="day day--missed" aria-label="Segunda: faltou">
+          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-close"/></svg></span>
+          <span class="day__label">Seg</span>
+        </li>
+        <li class="day day--rest" aria-label="Terça: descanso">
+          <span class="day__mark"></span><span class="day__label">Ter</span>
+        </li>
+        <li class="day day--done" aria-label="Quarta, hoje: treinou">
+          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-check"/></svg></span>
+          <span class="day__label">Hoje</span>
+        </li>
+        <li class="day day--rest" aria-label="Quinta: descanso">
+          <span class="day__mark"></span><span class="day__label">Qui</span>
+        </li>
+        <li class="day day--planned" aria-label="Sexta: treino previsto">
+          <span class="day__mark"></span><span class="day__label">Sex</span>
+        </li>
+        <li class="day day--rest" aria-label="Sábado: descanso">
+          <span class="day__mark"></span><span class="day__label">Sáb</span>
+        </li>
+        <li class="day day--rest" aria-label="Domingo: descanso">
+          <span class="day__mark"></span><span class="day__label">Dom</span>
+        </li>
+      </ol>
+
+      <div class="legend" aria-hidden="true">
+        <span class="l-done">Treinou</span>
+        <span class="l-missed">Faltou</span>
+        <span class="l-planned">Previsto</span>
+        <span class="l-rest">Descanso</span>
+      </div>
+
+      <div class="stats">
+        <div>
+          <p class="stat__label">Último treino</p>
+          <p class="stat__value">Hoje</p>
+        </div>
+        <div>
+          <p class="stat__label">Nesta semana</p>
+          <p class="stat__value">1 de 3</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Vem da API: observação da última sessão ("Como foi o treino?") -->
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Último feedback</h2>
+        <span class="list-item__meta">Hoje, 6h52</span>
+      </div>
+      <p class="list-item__meta">Treino B: peito e tríceps</p>
+      <p class="quote">A polia estava ocupada, troquei a ordem dos exercícios.</p>
+    </section>
+
+    <!-- Anotações ficam no vínculo professora–aluno: cada professora tem as suas -->
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Anotações</h2>
+        <span class="list-item__meta">Só você vê</span>
+      </div>
+      <label class="sr-only" for="anotacoes">Anotações sobre o aluno</label>
+      <textarea class="input" id="anotacoes" placeholder="Ex.: objetivos, cuidados, combinados">Quer ganhar força no supino. Prefere treinos de até 1 hora.</textarea>
+      <div class="card__actions">
+        <button class="btn btn--soft btn--sm" type="button">Salvar anotações</button>
+      </div>
+    </section>
+
+    <button class="btn-text btn-text--danger" type="button">Desativar aluno</button>
+
+  </main>
+
+</body>
+</html>
