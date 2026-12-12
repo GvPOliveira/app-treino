@@ -2,10 +2,11 @@
    App de treino: estilos
    Mobile-first (pensado pra iPhone), sem framework.
 
-   Estrutura inspirada no MFIT (faixa escura no topo, cartões
-   brancos, botões grandes), com identidade própria:
-   - verde-petróleo no topo e verde nos botões;
-   - azul "caneta" no que o aluno registra;
+   AryFit. Faixa escura no topo, cartões brancos e botões grandes.
+   Cada perfil tem o seu tema (seção 1): roxo do logo no login,
+   azul nas telas do aluno e rosa nas da professora. As cores ficam
+   em variáveis, então o resto do arquivo não muda com o tema.
+   - cor "caneta" no que o aluno registra;
    - cores de anilha nas séries: amarelo = aquecimento,
      vermelho = trabalho.
 
@@ -61,6 +62,63 @@
   --tap: 44px;              /* área mínima de toque */
   --page-max: 560px;
   --page-pad: max(16px, calc((100% - var(--page-max)) / 2));
+
+  --header-bg: var(--brand-900);
+}
+
+/* Temas: cada página põe a classe no <body> (tema-marca, tema-aluno ou tema-professora) */
+
+/* Login e páginas gerais: o roxo do logo */
+.tema-marca {
+  --brand-900: #1B0D2E;
+  --brand-700: #2E1752;
+  --primary: #7C4DDB;
+  --primary-press: #6539C2;
+  --primary-soft: #EEE7FC;
+  --primary-ink: #5730A8;
+  --bg: #F5F2FB;
+  --field: #FAF8FE;
+  --text: #1E1630;
+  --text-soft: #675E7A;
+  --line: #E3DCF0;
+  --on-brand-soft: #CDBDF0;
+  --header-bg: radial-gradient(120% 90% at 100% 0%, #5B2BB5 0%, transparent 60%),
+               radial-gradient(90% 80% at 0% 100%, #3D1C80 0%, transparent 65%), #120822;
+}
+
+/* Aluno: azul, de noite pro céu */
+.tema-aluno {
+  --brand-900: #0D2547;
+  --brand-700: #163E77;
+  --primary: #2F6FE4;
+  --primary-press: #2258C2;
+  --primary-soft: #E3EDFD;
+  --primary-ink: #1C4DAA;
+  --bg: #F1F5FC;
+  --field: #F7FAFE;
+  --text: #13213A;
+  --text-soft: #57688A;
+  --line: #DAE3F2;
+  --on-brand-soft: #B9CDEE;
+  --pen: #6B3FD6;           /* violeta: o que ele anota se destaca do azul */
+  --header-bg: linear-gradient(150deg, #0B1F3D 0%, #15407F 60%, #2B66C9 100%);
+}
+
+/* Professora: rosa, do vinho ao pink */
+.tema-professora {
+  --brand-900: #571740;
+  --brand-700: #7A2358;
+  --primary: #D9447F;
+  --primary-press: #BC3169;
+  --primary-soft: #FCE6EF;
+  --primary-ink: #A3285B;
+  --bg: #FCF4F7;
+  --field: #FFF8FB;
+  --text: #2B1621;
+  --text-soft: #7D5E6C;
+  --line: #F2DDE6;
+  --on-brand-soft: #F6CADB;
+  --header-bg: linear-gradient(150deg, #4A1236 0%, #8C2763 55%, #D9558E 100%);
 }
 
 
@@ -163,7 +221,7 @@ button {
 
 .app-header {
   padding: calc(env(safe-area-inset-top) + 8px) var(--page-pad) 60px;
-  background: var(--brand-900);
+  background: var(--header-bg);
   color: var(--on-brand);
 }
 
@@ -1535,20 +1593,33 @@ details[open] .exercise__chevron {
   justify-items: start;
   gap: 18px;
   padding: calc(env(safe-area-inset-top) + 48px) var(--page-pad) 72px;
-  background: var(--brand-900);
+  background: var(--header-bg);
   color: var(--on-brand);
 }
 
-/* Espaço reservado pro logo (vem depois) */
-.logo-slot {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  font-size: 12px;
-  color: var(--on-brand-soft);
-  border: 2px dashed rgba(255, 255, 255, 0.35);
-  border-radius: 18px;
+/* Logo e nome no topo do login */
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.marca__logo {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(205, 189, 240, 0.25), 0 8px 32px rgba(124, 77, 219, 0.45);
+}
+
+.marca__nome {
+  font-family: var(--font-title);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(90deg, #FFFFFF 0%, #D9C8FA 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .login-header p {

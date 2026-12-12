@@ -98,4 +98,30 @@ class SegurancaTest extends TesteDeIntegracao {
         mvc.perform(post("/api/logout").with(logadoComo(aluno)).with(comTokenCsrf()))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void cincoSenhasErradasBloqueiamOLoginMesmoComASenhaCerta() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/login").param("login", "gabriel").param("senha", "errada").with(comTokenCsrf()))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/login").param("login", " Gabriel ").param("senha", Cenario.SENHA).with(comTokenCsrf()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.mensagem").value("Muitas senhas erradas. Tente de novo em 15 minutos."));
+    }
+
+    @Test
+    void loginCertoZeraAsFalhas() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(post("/api/login").param("login", "gabriel").param("senha", "errada").with(comTokenCsrf()));
+        }
+        mvc.perform(post("/api/login").param("login", "gabriel").param("senha", Cenario.SENHA).with(comTokenCsrf()))
+                .andExpect(status().isOk());
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(post("/api/login").param("login", "gabriel").param("senha", "errada").with(comTokenCsrf()));
+        }
+        mvc.perform(post("/api/login").param("login", "gabriel").param("senha", Cenario.SENHA).with(comTokenCsrf()))
+                .andExpect(status().isOk());
+    }
 }

@@ -3,6 +3,7 @@ package io.github.gvpoliveira.apptreino;
 import io.github.gvpoliveira.apptreino.model.Usuario;
 import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
 import jakarta.servlet.http.Cookie;
+import io.github.gvpoliveira.apptreino.security.LimiteDeTentativas;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,6 +48,9 @@ public abstract class TesteDeIntegracao {
     @Autowired
     protected JdbcTemplate jdbc;
 
+    @Autowired
+    private LimiteDeTentativas limiteDeTentativas;
+
     /** Cada teste começa com o banco vazio, sem depender da ordem em que os testes rodam. */
     @BeforeEach
     void limparBanco() {
@@ -55,6 +59,9 @@ public abstract class TesteDeIntegracao {
                                serie_prevista, sessao, sessao_dor_local, sessao_cardio, serie_feita
                 restart identity cascade
                 """);
+        // O contexto do Spring é reaproveitado entre os testes: sem isso, senhas erradas de um teste
+        // contariam no limite de outro
+        limiteDeTentativas.limpar();
     }
 
     /** Faz a requisição como se esse usuário estivesse logado. */
