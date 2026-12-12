@@ -90,6 +90,10 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                 .containsEntry("previsto_carga", 40.0)
                 .containsEntry("previsto_sobra_alvo", 2);
 
+        // Fez 42,5 kg com 40 estipulados: o estipulado sobe pra 42,5 (a cópia do dia continua 40)
+        assertThat(jdbc.queryForList("select carga from serie_prevista where id in (?, ?)", Double.class,
+                primeiraDoSupino.getId(), segundaDoSupino.getId())).containsOnly(42.5);
+
         // E o início do aluno já reflete o treino feito
         mvc.perform(get("/api/aluno/inicio").with(logadoComo(aluno)))
                 .andExpect(jsonPath("$.treinouHoje").value(true))
@@ -97,6 +101,38 @@ class RegistroSessaoTest extends TesteDeIntegracao {
         mvc.perform(get("/api/aluno/treinos/{id}/execucao", treinoB.getId()).with(logadoComo(aluno)))
                 .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.carga").value(42.5))
                 .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.reps").value(contains(10, 8)));
+    }
+
+    @Test
+    void cargaMenorQueAEstipuladaNaoMudaOEstipulado() throws Exception {
+        String json = """
+                {
+                  "treinoId": %d,
+                  "series": [
+                    { "seriePrevistaId": %d, "carga": 35, "reps": 10 },
+                    { "seriePrevistaId": %d, "carga": 40, "reps": 10 }
+                  ]
+                }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId(), segundaDoSupino.getId());
+
+        registrar(json).andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForList("select carga from serie_prevista where id in (?, ?)", Double.class,
+                primeiraDoSupino.getId(), segundaDoSupino.getId())).containsOnly(40.0);
+    }
+
+    @Test
+    void aquecimentoComMaisCargaNaoMudaOEstipulado() throws Exception {
+        Treino treinoA = treinoB.getRotina().getTreinos().get(0);
+        SeriePrevista aquecimento = treinoA.getExercicios().get(0).getSeries().get(0); // 20 kg
+        String json = """
+                { "treinoId": %d, "series": [ { "seriePrevistaId": %d, "carga": 30, "reps": 12 } ] }
+                """.formatted(treinoA.getId(), aquecimento.getId());
+
+        registrar(json).andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForObject("select carga from serie_prevista where id = ?", Double.class,
+                aquecimento.getId())).isEqualTo(20.0);
     }
 
     @Test

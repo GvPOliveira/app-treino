@@ -322,11 +322,16 @@ function registrar(body, data = isoLocal(new Date())) {
     series: (body.series ?? []).map((f) => {
       const { e, s } = previstas.get(f.seriePrevistaId);
       return {
-        exercicioId: e.exercicio.id, nome: e.exercicio.nome, tipo: s.tipo,
+        exercicioId: e.exercicio.id, nome: e.exercicio.nome, cargaPorHalter: e.exercicio.cargaPorHalter, tipo: s.tipo,
         previstoRepsMax: s.repsMax, previstoCarga: s.carga, carga: f.carga, reps: f.reps, sobra: f.sobra,
       };
     }),
   };
+  // Carga maior que a estipulada vira o novo estipulado (SeriePrevista.progredirCarga)
+  for (const f of body.series ?? []) {
+    const { s } = previstas.get(f.seriePrevistaId);
+    if (s.tipo === TR && s.carga != null && f.carga > s.carga) s.carga = f.carga;
+  }
   db.sessoes.push(sessao);
   return sessao;
 }
@@ -342,7 +347,24 @@ function resumo(sessao) {
     observacao: sessao.observacao,
     dor: sessao.dor,
     cardios: sessao.cardios,
+    progressoes: progressoes(sessao.series),
   };
+}
+
+// Exercícios em que o aluno usou mais carga que a estipulada naquele dia (ProgressaoDeCarga)
+function progressoes(series) {
+  const porExercicio = new Map();
+  for (const s of series.filter((s) => s.tipo === TR && s.previstoCarga != null)) {
+    if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, []);
+    porExercicio.get(s.exercicioId).push(s);
+  }
+  const lista = [];
+  for (const feitas of porExercicio.values()) {
+    const de = Math.max(...feitas.map((s) => s.previstoCarga));
+    const para = Math.max(...feitas.map((s) => s.carga));
+    if (para > de) lista.push({ exercicio: feitas[0].nome, cargaPorHalter: !!feitas[0].cargaPorHalter, de, para });
+  }
+  return lista;
 }
 
 // ---------- Validações da professora (mensagens iguais às do backend) ----------

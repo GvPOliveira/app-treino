@@ -64,7 +64,9 @@ public class SessaoService {
             if (!seriesJaRegistradas.add(prevista.getId())) {
                 throw new RegraDeNegocioException("A mesma série foi enviada duas vezes.");
             }
+            // Primeiro registra (a série feita guarda a cópia do previsto de hoje), depois atualiza o estipulado
             sessao.registrarSerie(prevista, serie.carga(), serie.reps(), serie.sobra());
+            prevista.progredirCarga(serie.carga());
         }
 
         for (NovaSessaoRequest.Cardio cardio : dados.cardios()) {
