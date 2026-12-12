@@ -10,75 +10,79 @@ import io.github.gvpoliveira.apptreino.model.Treino;
 import io.github.gvpoliveira.apptreino.model.Usuario;
 import io.github.gvpoliveira.apptreino.model.enums.Dificuldade;
 import io.github.gvpoliveira.apptreino.model.enums.Objetivo;
-import io.github.gvpoliveira.apptreino.model.enums.Perfil;
 import io.github.gvpoliveira.apptreino.model.enums.TipoCardio;
 import io.github.gvpoliveira.apptreino.model.enums.TipoDivisao;
 import io.github.gvpoliveira.apptreino.repository.ExercicioRepository;
 import io.github.gvpoliveira.apptreino.repository.RotinaRepository;
 import io.github.gvpoliveira.apptreino.repository.SessaoRepository;
 import io.github.gvpoliveira.apptreino.repository.UsuarioRepository;
+import io.github.gvpoliveira.apptreino.usuarios.CadastroDeUsuarios;
+import io.github.gvpoliveira.apptreino.usuarios.UsuariosConfigurados;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.Set;
 
 import static io.github.gvpoliveira.apptreino.model.enums.TipoSerie.AQUECIMENTO;
 import static io.github.gvpoliveira.apptreino.model.enums.TipoSerie.TRABALHO;
 
 /**
- * Dados de exemplo pra desenvolver: os mesmos do mock do front (docs/js/mock/server.js).
+ * Dados de exemplo pra desenvolver: a mesma rotina e o mesmo histórico do mock do
+ * front (docs/js/mock/server.js), ligados às contas configuradas em app.usuarios.
  * <p>
- * Só rodam no perfil "dev" e só com o banco vazio. Nunca ative o perfil dev em
- * produção: a senha dos usuários de exemplo está escrita aqui no código.
+ * Só rodam no perfil "dev" e só se ainda não existir nenhuma rotina. Não criam
+ * usuários: as contas vêm do {@link CadastroDeUsuarios}, que roda antes (Order 1).
  */
 @Component
 @Profile("dev")
+@Order(2)
 public class DadosDeExemplo implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DadosDeExemplo.class);
-    private static final String SENHA = "treino123";
 
+    private final UsuariosConfigurados usuarios;
     private final UsuarioRepository usuarioRepository;
     private final ExercicioRepository exercicioRepository;
     private final RotinaRepository rotinaRepository;
     private final SessaoRepository sessaoRepository;
-    private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
-    public DadosDeExemplo(UsuarioRepository usuarioRepository, ExercicioRepository exercicioRepository,
-                          RotinaRepository rotinaRepository, SessaoRepository sessaoRepository,
-                          PasswordEncoder passwordEncoder, Clock clock) {
+    public DadosDeExemplo(UsuariosConfigurados usuarios, UsuarioRepository usuarioRepository,
+                          ExercicioRepository exercicioRepository, RotinaRepository rotinaRepository,
+                          SessaoRepository sessaoRepository, Clock clock) {
+        this.usuarios = usuarios;
         this.usuarioRepository = usuarioRepository;
         this.exercicioRepository = exercicioRepository;
         this.rotinaRepository = rotinaRepository;
         this.sessaoRepository = sessaoRepository;
-        this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (usuarioRepository.count() > 0) {
+        if (rotinaRepository.count() > 0) {
             return;
         }
+        Optional<Usuario> professoraConfigurada = buscar(usuarios.professora());
+        Optional<Usuario> alunoConfigurado = buscar(usuarios.aluno());
+        if (professoraConfigurada.isEmpty() || alunoConfigurado.isEmpty()) {
+            log.info("Dados de exemplo não criados: configure a professora e o aluno em app.usuarios.");
+            return;
+        }
+        Usuario professora = professoraConfigurada.get();
+        Usuario aluno = alunoConfigurado.get();
         LocalDate hoje = LocalDate.now(clock);
-        String senha = passwordEncoder.encode(SENHA);
-
-        Usuario professora = usuarioRepository.save(
-                new Usuario("Professora", "professora", senha, Set.of(Perfil.PROFESSOR)));
-        Usuario aluno = new Usuario("Gabriel", "gabriel", senha, Set.of(Perfil.ALUNO));
-        aluno.vincularProfessor(professora);
-        usuarioRepository.save(aluno);
 
         Rotina rotina = new Rotina(aluno, professora, "Rotina de dezembro", Objetivo.HIPERTROFIA,
                 Dificuldade.INICIANTE, TipoDivisao.SEQUENCIA, 3,
@@ -158,11 +162,20 @@ public class DadosDeExemplo implements ApplicationRunner {
         sessaoA.registrarDor(0, Set.of(), null);
         sessaoRepository.save(sessaoA);
 
-        log.info("Dados de exemplo criados. Logins: gabriel (aluno) e professora. Senha dos dois: {}", SENHA);
+        log.info("Dados de exemplo criados: uma rotina e duas sessões para {}.", aluno.getLogin());
     }
 
+    private Optional<Usuario> buscar(UsuariosConfigurados.Conta conta) {
+        if (conta == null || !conta.configurada()) {
+            return Optional.empty();
+        }
+        return usuarioRepository.findByLogin(Usuario.normalizarLogin(conta.login()));
+    }
+
+    /** Reaproveita o exercício do catálogo se já existir um com esse nome (o nome é único). */
     private Exercicio exercicio(String nome, String grupoMuscular, boolean cargaPorHalter) {
-        return exercicioRepository.save(new Exercicio(nome, grupoMuscular, cargaPorHalter));
+        return exercicioRepository.findByNome(nome)
+                .orElseGet(() -> exercicioRepository.save(new Exercicio(nome, grupoMuscular, cargaPorHalter)));
     }
 
     private Instant noFimDaTarde(LocalDate data) {

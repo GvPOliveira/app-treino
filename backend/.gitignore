@@ -3,3 +3,6 @@ target/
 *.iml
 .vscode/
 .DS_Store
+
+# Senhas e logins reais: nunca vão para o GitHub
+segredos.properties

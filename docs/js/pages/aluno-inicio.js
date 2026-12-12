@@ -1,7 +1,8 @@
 // Página: início do aluno (aluno/inicio.html)
-// Dados: GET /me e GET /aluno/inicio
+// Dados: GET /me (conferência do perfil) e GET /aluno/inicio
 
 import { api } from "../api.js";
+import { exigirPerfil } from "../sessao.js";
 import { $, fromTemplate, fill, renderWeek, quando, toast, showError, OBJETIVOS } from "../ui.js";
 
 const conteudo = $("#conteudo");
@@ -62,7 +63,9 @@ function renderRotina(rotina) {
 
 async function carregar() {
   try {
-    const [me, dados] = await Promise.all([api.get("/me"), api.get("/aluno/inicio")]);
+    // Primeiro confere o perfil: a professora que abrir esta tela vai pro início dela
+    const me = await exigirPerfil("ALUNO");
+    const dados = await api.get("/aluno/inicio");
 
     $("#saudacao").textContent = saudacao();
     $("#nome").textContent = me.nome;

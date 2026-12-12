@@ -5,6 +5,7 @@
 // Pra voltar aos dados iniciais: abra qualquer página com ?mock-reset=1.
 
 const STORAGE_KEY = "app-treino:mock-db:v1";
+const SESSAO_KEY = "app-treino:mock-sessao"; // perfil de quem "entrou": ALUNO ou PROFESSOR
 
 // ---------- Datas (sempre no fuso local, nunca toISOString) ----------
 
@@ -143,6 +144,26 @@ function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch { /* ignora */ }
 }
 
+// ---------- Sessão de login (no backend real é o cookie do Spring Security) ----------
+
+// A professora de exemplo não tem dados no mock: as telas dela ainda são protótipos
+const PROFESSORA = { id: 2, nome: "Professora", perfis: ["PROFESSOR"] };
+
+function usuarioLogado() {
+  let perfil = null;
+  try { perfil = localStorage.getItem(SESSAO_KEY); } catch { /* sem localStorage */ }
+  if (perfil === "PROFESSOR") return PROFESSORA;
+  if (perfil === "ALUNO") return db.usuario;
+  return null;
+}
+
+function guardarSessao(perfil) {
+  try {
+    if (perfil) localStorage.setItem(SESSAO_KEY, perfil);
+    else localStorage.removeItem(SESSAO_KEY);
+  } catch { /* ignora */ }
+}
+
 // ---------- Regras (no backend real isso fica nos services) ----------
 
 function findTreino(treinoId) {
@@ -210,10 +231,21 @@ function ultimaExecucao(exercicioTreino) {
 // ---------- Rotas ----------
 
 const routes = [
-  // No mock qualquer login e senha entram, sempre como o aluno de exemplo
-  ["POST", /^\/login$/, () => ok(db.usuario)],
+  // No mock qualquer senha entra. O login "professora" entra como professora;
+  // qualquer outro, como o aluno de exemplo.
+  ["POST", /^\/login$/, (_m, body) => {
+    const professora = String(body?.login ?? "").trim().toLowerCase() === "professora";
+    const usuario = professora ? PROFESSORA : db.usuario;
+    guardarSessao(usuario.perfis[0]);
+    return ok(usuario);
+  }],
 
-  ["GET", /^\/me$/, () => ok(db.usuario)],
+  ["POST", /^\/logout$/, () => {
+    guardarSessao(null);
+    return { status: 204, body: null };
+  }],
+
+  ["GET", /^\/me$/, () => ok(usuarioLogado())],
 
   ["GET", /^\/aluno\/inicio$/, () => {
     const { treino, ultima } = proximoTreino();
@@ -285,7 +317,22 @@ function ok(body) { return { status: 200, body: structuredClone(body) }; }
 function notFound(mensagem) { return { status: 404, body: { mensagem } }; }
 function badRequest(mensagem) { return { status: 400, body: { mensagem } }; }
 
+function unauthorized() { return { status: 401, body: { mensagem: "Faça login para continuar." } }; }
+function forbidden() { return { status: 403, body: { mensagem: "Você não tem acesso a esta área." } }; }
+
+// Mesmas regras de acesso do SecurityConfig do backend
+function bloqueio(method, path) {
+  if (method === "POST" && (path === "/login" || path === "/logout")) return null;
+  const usuario = usuarioLogado();
+  if (!usuario) return unauthorized();
+  if (path.startsWith("/aluno/") && !usuario.perfis.includes("ALUNO")) return forbidden();
+  if (path.startsWith("/professor/") && !usuario.perfis.includes("PROFESSOR")) return forbidden();
+  return null;
+}
+
 export function handle(method, path, body) {
+  const bloqueado = bloqueio(method, path);
+  if (bloqueado) return bloqueado;
   for (const [m, pattern, fn] of routes) {
     const match = method === m && path.match(pattern);
     if (match) return fn(match, body);

@@ -7,7 +7,7 @@ Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/ser
 - CSRF: o backend manda o cookie `XSRF-TOKEN`; todo `POST`, `PUT` e `DELETE` precisa repetir o valor dele no cabeçalho `X-XSRF-TOKEN`, senão recebe `403`. O `api.js` já faz isso.
 - Datas: `"AAAA-MM-DD"`, no fuso de São Paulo
 - Erros: status HTTP + `{ "mensagem": "texto para mostrar ao usuário" }`
-- Regra de acesso: o aluno só acessa os próprios treinos e sessões; a professora só os alunos vinculados a ela. O backend confere isso pelo usuário logado, nunca pelo id que veio na URL. Rotas `/api/aluno/**` exigem o perfil `ALUNO` (`403` para os outros).
+- Regra de acesso: o aluno só acessa os próprios treinos e sessões; a professora só os alunos vinculados a ela. O backend confere isso pelo usuário logado, nunca pelo id que veio na URL. Rotas `/api/aluno/**` exigem o perfil `ALUNO` e `/api/professor/**` o perfil `PROFESSOR` (`403` para os outros).
 
 ## Enums
 
@@ -31,7 +31,9 @@ Formulário (`application/x-www-form-urlencoded`), não JSON: campos `login` e `
 - `200` com o usuário logado (mesmo formato de `GET /api/me`) e o cookie de sessão;
 - `401` com `{ "mensagem": "Usuário ou senha incorretos." }`.
 
-Depois do login, o front manda a professora para `professor-inicio.html` e o aluno para `aluno/inicio.html`.
+Depois do login, o front manda a professora para `professora/inicio.html` e o aluno para `aluno/inicio.html`.
+
+Não há rota de cadastro: as contas vêm da configuração do backend (ver README). No mock do GitHub Pages, qualquer senha entra; o login `professora` entra como professora e qualquer outro como aluno.
 
 ### `POST /api/logout`
 
