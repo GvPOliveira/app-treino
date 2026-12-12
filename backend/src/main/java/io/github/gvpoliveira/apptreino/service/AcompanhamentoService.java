@@ -126,7 +126,6 @@ public class AcompanhamentoService {
                 .map(c -> new CardioFeito(c.getTipo(), c.getMinutos(), c.getVelocidadeKmh(), c.getDistanciaKm()))
                 .toList();
         return new ResumoSessao(sessao.getId(), new AlunoRef(aluno.getId(), aluno.getNome()), treino.getLetra(),
-                treino.getNome(), sessao.getData(), sessao.getRegistradaEm(), sessao.getObservacao(), dor, cardios,
-                SugestaoDeCarga.prontosPraSubir(sessao.getSeries()));
+                treino.getNome(), sessao.getData(), sessao.getRegistradaEm(), sessao.getObservacao(), dor, cardios);
     }
 }

@@ -38,11 +38,11 @@ class AcompanhamentoTest extends TesteDeIntegracao {
     }
 
     @Test
-    void inicioMostraOsUltimosTreinosDosAlunosDelaComQuemPodeSubirCarga() throws Exception {
+    void inicioMostraOsUltimosTreinosDosAlunosDela() throws Exception {
         Treino a = rotina.getTreinos().get(0);
         Treino b = rotina.getTreinos().get(1);
         cenario.treinou(aluno, a, HOJE.minusDays(3));
-        // Supino: 10 e 9 com 40 kg (não bateu o máximo nas duas); crucifixo: 12 com 40 kg (bateu)
+        // Crucifixo com 12 (o máximo da faixa): o aviso de subir a carga é só do aluno
         cenario.treinou(aluno, b, HOJE.minusDays(1), 40, 10, 9, 12);
 
         mvc.perform(get("/api/professor/inicio").with(logadoComo(professora)))
@@ -54,9 +54,7 @@ class AcompanhamentoTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.ultimosTreinos[0].data").value("2026-12-09"))
                 .andExpect(jsonPath("$.ultimosTreinos[0].registradaEm").value("2026-12-09T21:00:00Z"))
                 .andExpect(jsonPath("$.ultimosTreinos[0].dor").value(nullValue()))
-                .andExpect(jsonPath("$.ultimosTreinos[0].subirCarga", hasSize(1)))
-                .andExpect(jsonPath("$.ultimosTreinos[0].subirCarga[0].exercicio").value("Crucifixo"))
-                .andExpect(jsonPath("$.ultimosTreinos[0].subirCarga[0].reps").value(12))
+                .andExpect(jsonPath("$.ultimosTreinos[0].subirCarga").doesNotExist())
                 .andExpect(jsonPath("$.ultimosTreinos[1].letra").value("A"));
     }
 

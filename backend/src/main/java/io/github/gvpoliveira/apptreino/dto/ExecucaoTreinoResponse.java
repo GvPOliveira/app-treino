@@ -14,8 +14,11 @@ public record ExecucaoTreinoResponse(Long id, String letra, String nome, List<Ex
                                     List<SerieDoTreino> series) {
     }
 
-    /** Só séries de trabalho: a maior carga e as repetições de cada série. */
-    public record UltimaExecucao(LocalDate data, double carga, List<Integer> reps) {
+    /**
+     * Só séries de trabalho: a maior carga e as repetições de cada série.
+     * {@code podeSubirCarga}: nessa vez o aluno fez o máximo da faixa em todas as séries de trabalho.
+     */
+    public record UltimaExecucao(LocalDate data, double carga, List<Integer> reps, boolean podeSubirCarga) {
     }
 
     public record SerieDoTreino(Long id, int ordem, TipoSerie tipo, int repsMin, int repsMax, Double carga,

@@ -138,6 +138,11 @@ function renderExercicio(ex) {
   });
   if (ex.observacao) card.querySelector('[data-role="recado"]').classList.remove("is-hidden");
   if (ex.ultimaExecucao) card.querySelector('[data-role="ultima"]').classList.remove("is-hidden");
+  // Vem do backend (só o aluno recebe): na última vez bateu o máximo da faixa em todas as séries de trabalho
+  if (ex.ultimaExecucao?.podeSubirCarga) {
+    card.querySelector('[data-role="badge-pode-subir"]').classList.remove("is-hidden");
+    card.querySelector('[data-role="callout-pode-subir"]').classList.remove("is-hidden");
+  }
 
   card.querySelector(".set-list").append(...ex.series.map((s) => renderSerie(ex, s)));
   return card;
@@ -189,10 +194,12 @@ function atualizarExercicio(card, ex) {
     trabalho.every(({ s, v }) => v.feita && v.reps != null && v.reps >= s.repsMax);
 
   card.querySelector('[data-role="badge-subir"]').classList.toggle("is-hidden", !subir);
+  // Se hoje já bateu o máximo de novo, fica só o aviso de hoje (um selo por vez no topo do card)
+  card.querySelector('[data-role="badge-pode-subir"]').classList.toggle("is-hidden", subir || !ex.ultimaExecucao?.podeSubirCarga);
   card.querySelector('[data-role="callout-subir"]').classList.toggle("is-hidden", !subir);
   if (subir) {
     const reps = trabalho[0].s.repsMax;
-    fill(card, { subirTexto: `Você fez ${reps} repetições ou mais, o máximo da faixa, em todas as séries de trabalho.` });
+    fill(card, { subirTexto: `Você fez ${reps} repetições ou mais, o máximo da faixa, em todas as séries de trabalho. Na próxima vez, suba a carga.` });
   }
   return concluido;
 }

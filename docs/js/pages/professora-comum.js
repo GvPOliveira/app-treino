@@ -24,12 +24,11 @@ export function textoDoCardio(c) {
   return texto;
 }
 
-// Selos de um treino registrado: dor (amarelo) e exercícios prontos pra subir carga (verde)
+// Selos de um treino registrado: dor (amarelo). O aviso de subir a carga é só do aluno.
 export function tagsDoTreino(treino) {
   const tags = [];
   const dor = textoDaDor(treino.dor);
   if (dor) tags.push(badge(dor, "warn"));
-  for (const s of treino.subirCarga) tags.push(badge(`Subir carga: ${s.exercicio}`, "ok"));
   return tags;
 }
 
