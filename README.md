@@ -1,4 +1,4 @@
-# App de treino
+# AryFit
 
 App web de treino para professor e aluno: a professora monta rotinas e treinos, e o aluno registra cargas e repetições para ela acompanhar.
 
@@ -8,7 +8,7 @@ App web de treino para professor e aluno: a professora monta rotinas e treinos, 
 
 - **Aluno e professora:** todas as telas funcionando com o backend real (e com o mock no GitHub Pages).
 - **Backend:** Spring Boot + PostgreSQL, com login, contas por configuração e as rotas dos dois perfis. O contrato está em [API.md](API.md).
-- **Falta:** publicar na nuvem.
+- **Falta:** criar as contas e publicar na nuvem (o `Dockerfile` e o perfil `prod` já estão prontos).
 
 ## Telas
 
@@ -119,8 +119,25 @@ Para começar do zero, apague as tabelas e suba o app de novo: com Docker, `dock
 - `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026. Cobrem as rotas do aluno e da professora, a separação de perfis e o acesso só aos próprios alunos;
 - `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração.
 
+## Publicar na nuvem
+
+O `Dockerfile` na raiz gera a imagem: compila o backend (sem os testes, que precisam de banco) e roda o `.jar` com o perfil `prod`. Sugestão de hospedagem grátis: o app no **Render** (Web Service com Docker) e o banco no **Neon** (PostgreSQL).
+
+Variáveis de ambiente do app:
+
+| Variável | Exemplo |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://HOST/neondb?sslmode=require` |
+| `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | usuário e senha do banco |
+| `APP_USUARIOS_PROFESSORA_NOME` / `_LOGIN` / `_SENHA` | conta da professora |
+| `APP_USUARIOS_ALUNO_NOME` / `_LOGIN` / `_SENHA` | conta do aluno |
+
+O perfil `prod` usa a porta da variável `PORT`, entende o HTTPS do proxy da plataforma (`X-Forwarded-*`), marca o cookie de sessão como seguro e usa poucas conexões com o banco. Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
+
+No plano grátis do Render o app dorme depois de 15 minutos sem uso, e o primeiro acesso depois disso demora cerca de 1 minuto.
+
 ## Próximos passos
 
-- Publicar na nuvem (servidor Java + PostgreSQL gerenciado, contas por variáveis de ambiente)
+- Publicar na nuvem (criar as contas no Neon e no Render)
 - "Lembrar de mim" no login, pra não precisar entrar de novo no celular
 - Ajustar as telas com o retorno de quem vai usar

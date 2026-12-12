@@ -1,0 +1,9 @@
+# Só o que o build precisa vai pro Docker
+.git
+**/target
+**/.idea
+**/.vscode
+**/*.iml
+**/.DS_Store
+# Senhas reais nunca entram na imagem: na nuvem elas vêm de variáveis de ambiente
+**/segredos.properties
