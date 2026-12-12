@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Início</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/aluno-inicio.js"></script>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="app-header__row app-header__row--spaced">
+      <span class="avatar avatar--lg avatar--on-dark" id="avatar"></span>
+      <div>
+        <p class="app-header__context" id="saudacao">Olá</p>
+        <h1 class="app-header__title" id="nome">&nbsp;</h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <!-- ===== Templates: o JavaScript clona e preenche com os dados da API ===== -->
+
+  <template id="tpl-proximo">
+    <section class="card">
+      <p class="list-item__meta" data-field="rotulo"></p>
+      <h2 class="today__title" data-field="nome"></h2>
+      <p class="list-item__meta" data-field="detalhe"></p>
+      <a class="btn today__cta" data-link="treino">
+        <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-dumbbell"/></svg>
+        <span data-field="acao">Começar treino</span>
+      </a>
+    </section>
+  </template>
+
+  <template id="tpl-semana">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Sua semana</h2>
+        <span class="list-item__meta" data-field="resumo"></span>
+      </div>
+      <ol class="week"></ol>
+    </section>
+  </template>
+
+  <template id="tpl-recado">
+    <div class="note-box">
+      <strong>Recado da professora</strong>
+      <span data-field="texto"></span>
+    </div>
+  </template>
+
+  <template id="tpl-rotina">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Sua rotina</h2>
+        <span class="badge badge--ok" data-field="objetivo"></span>
+      </div>
+      <ol class="days"></ol>
+    </section>
+  </template>
+
+  <template id="tpl-treino-item">
+    <li>
+      <a class="day-row">
+        <span class="day-row__day" data-field="letra"></span>
+        <span>
+          <span class="list-item__title" data-field="nome"></span>
+          <span class="list-item__meta" data-field="detalhe"></span>
+        </span>
+        <span class="badge badge--ok is-hidden" data-role="proximo">Próximo</span>
+        <svg class="icon" data-role="seta" aria-hidden="true"><use href="../img/icons.svg#i-chevron-right"/></svg>
+      </a>
+    </li>
+  </template>
+
+</body>
+</html>

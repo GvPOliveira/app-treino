@@ -1579,3 +1579,43 @@ details[open] .exercise__chevron {
 .fieldset:not(:has(#local-3:checked)) .field--other {
   display: none;
 }
+
+
+/* ---------- 16. Estados (carregando, erro, aviso) ---------- */
+
+.state-msg {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px;
+  color: var(--text-soft);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 20;
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--brand-900);
+  border-radius: var(--radius);
+  transform: translateX(-50%);
+}
+
+.form-error {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--alert);
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+}

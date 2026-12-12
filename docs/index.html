@@ -13,7 +13,7 @@
   <!-- Página só pra navegar entre as telas durante o desenvolvimento -->
   <header class="app-header">
     <div class="app-header__row--spaced">
-      <p class="app-header__context">Protótipo do MVP</p>
+      <p class="app-header__context">MVP em desenvolvimento</p>
       <h1 class="app-header__title">Telas do app de treino</h1>
     </div>
   </header>
@@ -23,6 +23,7 @@
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Professora</h2>
+        <span class="badge badge--neutral">Protótipo</span>
       </div>
       <ul class="list">
         <li><a class="list-item" href="login.html"><span class="list-item__body"><span class="list-item__title">Entrar</span><span class="list-item__meta">Login com e-mail e senha</span></span><svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg></a></li>
@@ -38,12 +39,18 @@
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Aluno</h2>
+        <span class="badge badge--ok">Funcionando</span>
       </div>
       <ul class="list">
-        <li><a class="list-item" href="aluno-inicio.html"><span class="list-item__body"><span class="list-item__title">Início</span><span class="list-item__meta">Treino de hoje, semana e rotina</span></span><svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg></a></li>
-        <li><a class="list-item" href="meu-treino.html"><span class="list-item__body"><span class="list-item__title">Treino do dia</span><span class="list-item__meta">Registrar carga e repetições</span></span><svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg></a></li>
+        <li><a class="list-item" href="aluno/inicio.html"><span class="list-item__body"><span class="list-item__title">Início</span><span class="list-item__meta">Treino de hoje, semana e rotina</span></span><svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg></a></li>
+        <li><a class="list-item" href="aluno/treino.html?id=2"><span class="list-item__body"><span class="list-item__title">Treino do dia</span><span class="list-item__meta">Registrar carga e repetições</span></span><svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg></a></li>
       </ul>
     </section>
+
+    <p class="footnote">
+      No fluxo do aluno, o que você registra fica salvo só neste navegador, com dados de exemplo.
+      Pra começar do zero, abra uma página com ?mock-reset=1 no fim do endereço.
+    </p>
 
   </main>
 

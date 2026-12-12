@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F3533">
+  <title>Treino</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/aluno-treino.js"></script>
+</head>
+<body>
+
+  <header class="app-header">
+    <a class="back-link" href="inicio.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Início
+    </a>
+    <p class="app-header__context" id="contexto">&nbsp;</p>
+    <h1 class="app-header__title" id="titulo">Carregando…</h1>
+  </header>
+
+  <main class="content content--with-bar" id="conteudo">
+
+    <!-- Progresso: cada exercício concluído coloca uma anilha na barra -->
+    <section class="card">
+      <div class="progress">
+        <div class="barbell" role="img" id="barra" aria-label="Progresso do treino"></div>
+        <p class="progress__text"><strong id="progresso-num">–</strong> exercícios feitos</p>
+      </div>
+    </section>
+
+    <form id="form-execucao" class="content-stack" novalidate>
+      <div id="exercicios" class="content-stack">
+        <p class="state-msg">Carregando…</p>
+      </div>
+
+      <!-- ===== Cardio (registrado pelo aluno) ===== -->
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">Cardio</h2>
+          <span class="list-item__meta">Opcional</span>
+        </div>
+        <div id="cardios" class="content-stack"></div>
+        <p class="field__hint subhead-gap">Preencha o tempo e a velocidade ou a distância.</p>
+        <button type="button" class="btn-text" id="add-cardio">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-plus"/></svg>
+          <span>Adicionar cardio</span>
+        </button>
+      </section>
+
+      <!-- ===== Como foi o treino ===== -->
+      <section class="card">
+        <div class="field">
+          <label class="field__label" for="como-foi">Como foi o treino?</label>
+          <textarea class="input" id="como-foi" name="observacao" maxlength="1000"
+                    placeholder="Ex.: a polia estava ocupada, senti mais cansaço hoje"></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="dor">Sentiu dor?</label>
+          <div class="pain-scale">
+            <input type="range" id="dor" name="dor" min="0" max="10" step="1" value="0">
+            <output id="dor-valor" for="dor">0/10</output>
+          </div>
+          <div class="pain-scale__ends"><span>0, sem dor</span><span>10, dor forte</span></div>
+        </div>
+
+        <fieldset class="field fieldset" id="locais-dor">
+          <legend class="field__label">Onde?</legend>
+          <div class="choice">
+            <input class="sr-only" type="checkbox" id="local-1" name="localDor" value="TORNOZELO">
+            <label for="local-1">Tornozelo</label>
+            <input class="sr-only" type="checkbox" id="local-2" name="localDor" value="JOELHO">
+            <label for="local-2">Joelho</label>
+            <input class="sr-only" type="checkbox" id="local-3" name="localDor" value="OUTRO">
+            <label for="local-3">Outro</label>
+          </div>
+          <label class="sr-only" for="local-outro">Outro local</label>
+          <input class="input field--other" id="local-outro" name="localDorOutro" type="text"
+                 maxlength="60" placeholder="Qual local?">
+        </fieldset>
+
+        <p class="field__hint subhead-gap">Sua professora vê esse recado e a dor na sua ficha.</p>
+      </section>
+    </form>
+
+  </main>
+
+  <div class="action-bar">
+    <p class="form-error is-hidden" id="erro" role="alert"></p>
+    <button class="btn" type="submit" form="form-execucao" id="finalizar">Finalizar treino</button>
+  </div>
+
+  <!-- ===== Templates ===== -->
+
+  <template id="tpl-exercicio">
+    <details class="card">
+      <summary class="exercise__head">
+        <span class="exercise__number" data-field="ordem"></span>
+        <div>
+          <h2 class="exercise__name" data-field="nome"></h2>
+          <p class="exercise__meta" data-field="meta"></p>
+          <span class="badge badge--ok is-hidden" data-role="badge-subir">Hora de subir a carga</span>
+        </div>
+        <svg class="icon exercise__chevron" aria-hidden="true"><use href="../img/icons.svg#i-chevron-down"/></svg>
+      </summary>
+
+      <div class="callout callout--up is-hidden" data-role="callout-subir">
+        <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-arrow-up"/></svg>
+        <span><strong>Hora de subir a carga</strong>
+        <span data-field="subirTexto"></span></span>
+      </div>
+
+      <div class="note-box exercise__note is-hidden" data-role="recado">
+        <strong>Recado da professora</strong>
+        <span data-field="observacao"></span>
+      </div>
+
+      <p class="rest-time">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-clock"/></svg>
+        <span data-field="descanso"></span>
+      </p>
+      <p class="last-time is-hidden" data-role="ultima" data-field="ultimaVez"></p>
+
+      <ol class="set-list"></ol>
+    </details>
+  </template>
+
+  <template id="tpl-serie">
+    <li class="set-row">
+      <span class="set-row__n"><span data-field="ordem"></span><small data-field="tipo"></small></span>
+      <span class="set-row__plan">
+        <span data-field="previsto"></span> <small data-field="unidade"></small>
+        <br><small data-field="sobraAlvo"></small>
+      </span>
+      <input class="done-check" type="checkbox" data-input="feita">
+      <div class="set-row__inputs">
+        <div class="mini-field">
+          <label data-field="cargaLabel">Kg</label>
+          <input class="cell-input pen-input" type="text" inputmode="decimal" data-input="carga">
+        </div>
+        <div class="mini-field">
+          <label>Reps</label>
+          <input class="cell-input pen-input" type="number" inputmode="numeric" min="0" max="100" data-input="reps">
+        </div>
+        <div class="mini-field" data-role="sobra">
+          <label>Sobrou</label>
+          <input class="cell-input pen-input" type="number" inputmode="numeric" min="0" max="10" data-input="sobra">
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <template id="tpl-cardio">
+    <div class="cardio">
+      <div class="field">
+        <label class="field__label field__label--sm" data-for="tipo">Tipo</label>
+        <select class="input" data-input="tipo">
+          <option value="ESTEIRA">Esteira</option>
+          <option value="CORRIDA">Corrida na rua</option>
+          <option value="BICICLETA">Bicicleta</option>
+          <option value="OUTRO">Outro</option>
+        </select>
+      </div>
+      <div class="grid-3 subhead-gap">
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="minutos">Tempo</label>
+          <div class="unit"><input class="input pen-input" type="number" inputmode="numeric" min="1" max="600" data-input="minutos"><span class="unit__label">min</span></div>
+        </div>
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="velocidade">Velocidade</label>
+          <div class="unit"><input class="input pen-input" type="text" inputmode="decimal" data-input="velocidadeKmh"><span class="unit__label">km/h</span></div>
+        </div>
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="distancia">Distância</label>
+          <div class="unit"><input class="input pen-input" type="text" inputmode="decimal" data-input="distanciaKm"><span class="unit__label">km</span></div>
+        </div>
+      </div>
+      <button type="button" class="btn-text btn-text--danger" data-role="remover">Remover cardio</button>
+    </div>
+  </template>
+
+</body>
+</html>

@@ -6,7 +6,9 @@ App web de treino para professor e aluno: a professora monta rotinas e treinos, 
 
 ## Status
 
-Protótipo do front em HTML e CSS, com telas estáticas e dados de exemplo. O backend em Spring Boot ainda vai ser desenvolvido.
+- **Aluno:** telas funcionando com dados de exemplo (mock salvo no navegador), já no formato da API.
+- **Professora:** protótipo estático, em conversão.
+- **Backend:** Spring Boot + PostgreSQL, em desenvolvimento. O contrato está em [API.md](API.md).
 
 ## Telas
 
@@ -28,14 +30,24 @@ Protótipo do front em HTML e CSS, com telas estáticas e dados de exemplo. O ba
 ## Estrutura
 
 ```
-docs/            front publicado no GitHub Pages
-├── index.html   mapa com todas as telas
-├── css/         estilos
-└── img/         ícones
+API.md                 contrato entre front e backend
+docs/                  front (publicado no GitHub Pages)
+├── index.html         mapa com todas as telas
+├── aluno/             telas do aluno
+├── css/ e img/        estilos e ícones
+└── js/
+    ├── config.js      liga/desliga o modo de dados de exemplo
+    ├── api.js         única porta de saída pro backend
+    ├── ui.js          funções de tela compartilhadas
+    ├── pages/         um script por tela
+    └── mock/          "backend de mentira" usado no GitHub Pages
 ```
+
+No GitHub Pages o front usa o mock. Com o backend rodando, o Spring Boot serve as mesmas páginas e a API no mesmo endereço.
 
 ## Próximos passos
 
 - Ajustar as telas com o retorno de quem vai usar
-- Modelagem e API REST com Spring Boot, Spring Data JPA e MySQL
+- Converter as telas da professora para dados dinâmicos
+- API REST com Spring Boot, Spring Data JPA e PostgreSQL
 - Login com Spring Security, com perfis de professor e aluno
