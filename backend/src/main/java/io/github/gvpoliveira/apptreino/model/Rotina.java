@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /** Conjunto de treinos que a professora monta pra um aluno (ex.: "Rotina de dezembro", treinos A, B e C). */
 @Entity
@@ -83,9 +84,53 @@ public class Rotina {
      * @param diaSemana dia fixo do treino nas rotinas DIA_DA_SEMANA; nulo nas rotinas SEQUENCIA
      */
     public Treino adicionarTreino(String letra, String nome, DayOfWeek diaSemana) {
-        Treino treino = new Treino(this, treinos.size() + 1, letra, nome, diaSemana);
+        // Depois de remover um treino, a lista pode ter buracos na ordem: o novo vai depois do maior
+        int ordem = treinos.stream().mapToInt(Treino::getOrdem).max().orElse(0) + 1;
+        Treino treino = new Treino(this, ordem, letra, nome, diaSemana);
         treinos.add(treino);
         return treino;
+    }
+
+    /** A letra do próximo treino: a seguinte à maior que já existe (A, B, C...). */
+    public String proximaLetra() {
+        char maior = treinos.stream()
+                .map(treino -> treino.getLetra().charAt(0))
+                .max(Character::compare)
+                .orElse((char) ('A' - 1));
+        return String.valueOf((char) (maior + 1));
+    }
+
+    /** Tira o treino da rotina; o orphanRemoval apaga ele do banco. */
+    public void removerTreino(Treino treino) {
+        treinos.remove(treino);
+    }
+
+    public void editar(String nome, Objetivo objetivo, Dificuldade dificuldade, int treinosPorSemana,
+                       String orientacoes) {
+        this.nome = nome;
+        this.objetivo = objetivo;
+        this.dificuldade = dificuldade;
+        this.treinosPorSemana = treinosPorSemana;
+        this.orientacoes = orientacoes;
+    }
+
+    /** Uma rotina nova substitui esta: a antiga sai do ar, mas o histórico dos treinos fica. */
+    public void desativar() {
+        this.ativa = false;
+    }
+
+    /**
+     * Quantos treinos por semana o aluno deve fazer. Por dia da semana, é a quantidade
+     * de dias com treino marcado; em sequência, é o número que a professora escolheu.
+     */
+    public int metaSemanal() {
+        if (tipoDivisao == TipoDivisao.DIA_DA_SEMANA) {
+            long dias = treinos.stream().map(Treino::getDiaSemana).filter(Objects::nonNull).distinct().count();
+            if (dias > 0) {
+                return (int) dias;
+            }
+        }
+        return treinosPorSemana;
     }
 
     public Long getId() {

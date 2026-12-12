@@ -1,0 +1,77 @@
+package io.github.gvpoliveira.apptreino.dto;
+
+import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+
+import java.time.DayOfWeek;
+import java.util.List;
+
+/**
+ * Criar ou editar um treino. Na edição o treino é montado de novo com o que vier aqui:
+ * a lista de exercícios substitui a anterior.
+ */
+public record TreinoRequest(
+        @NotBlank(message = "Dê um nome pro treino.")
+        @Size(max = 100, message = "O nome do treino pode ter no máximo 100 caracteres.")
+        String nome,
+
+        /* Só nas rotinas por dia da semana (o service confere). */
+        DayOfWeek diaSemana,
+
+        @NotEmpty(message = "Adicione pelo menos um exercício.")
+        @Size(max = 30, message = "Um treino pode ter no máximo 30 exercícios.")
+        List<@NotNull @Valid Exercicio> exercicios) {
+
+    public record Exercicio(
+            @NotNull(message = "Escolha o exercício.")
+            Long exercicioId,
+
+            @PositiveOrZero(message = "O descanso não pode ser negativo.")
+            @Max(value = 600, message = "O descanso pode ser de no máximo 600 segundos.")
+            Integer descansoSegundos,
+
+            @Size(max = 500, message = "A observação do exercício pode ter no máximo 500 caracteres.")
+            String observacao,
+
+            @NotEmpty(message = "Cada exercício precisa de pelo menos uma série.")
+            @Size(max = 20, message = "Um exercício pode ter no máximo 20 séries.")
+            List<@NotNull @Valid Serie> series) {
+    }
+
+    public record Serie(
+            @NotNull(message = "Informe o tipo de cada série.")
+            TipoSerie tipo,
+
+            @NotNull(message = "Informe as repetições de todas as séries.")
+            @Min(value = 1, message = "As repetições vão de 1 a 100.")
+            @Max(value = 100, message = "As repetições vão de 1 a 100.")
+            Integer repsMin,
+
+            @NotNull(message = "Informe as repetições de todas as séries.")
+            @Min(value = 1, message = "As repetições vão de 1 a 100.")
+            @Max(value = 100, message = "As repetições vão de 1 a 100.")
+            Integer repsMax,
+
+            @PositiveOrZero(message = "A carga não pode ser negativa.")
+            @Max(value = 1000, message = "A carga pode ser de no máximo 1000 kg.")
+            Double carga,
+
+            @Min(value = 0, message = "A sobra vai de 0 a 10 repetições.")
+            @Max(value = 10, message = "A sobra vai de 0 a 10 repetições.")
+            Integer sobraAlvo) {
+
+        // Os campos nulos já são barrados pelo @NotNull; aqui só a comparação
+        @AssertTrue(message = "O mínimo de repetições não pode ser maior que o máximo.")
+        public boolean isFaixaValida() {
+            return repsMin == null || repsMax == null || repsMin <= repsMax;
+        }
+    }
+}

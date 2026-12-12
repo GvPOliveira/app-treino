@@ -1,0 +1,49 @@
+package io.github.gvpoliveira.apptreino.dto;
+
+import io.github.gvpoliveira.apptreino.model.enums.LocalDor;
+import io.github.gvpoliveira.apptreino.model.enums.TipoCardio;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Um treino que o aluno registrou, do jeito que a professora acompanha:
+ * o "como foi", a dor, o cardio e os exercícios em que ele já pode subir a carga.
+ */
+public record ResumoSessao(
+        Long id,
+        AlunoRef aluno,
+        String letra,
+        String treino,
+        LocalDate data,
+        Instant registradaEm,
+        String observacao,
+        Dor dor,
+        List<CardioFeito> cardios,
+        List<SubirCarga> subirCarga) {
+
+    /** Nulo quando o aluno não informou. Nível 0 é "sem dor". */
+    public record Dor(int nivel, Set<LocalDor> locais, String outroLocal) {
+
+        /**
+         * Copia os locais. O que vem da entidade é a coleção do Hibernate, que só busca no banco
+         * quando alguém lê; o JSON é escrito depois que a transação fechou, e aí ler daria
+         * LazyInitializationException. A cópia lê agora, ainda dentro da transação.
+         * O TreeSet deixa os locais na ordem do enum, sempre a mesma no JSON.
+         */
+        public Dor {
+            locais = Collections.unmodifiableSortedSet(new TreeSet<>(locais));
+        }
+    }
+
+    public record CardioFeito(TipoCardio tipo, int minutos, Double velocidadeKmh, Double distanciaKm) {
+    }
+
+    /** O aluno fez o máximo da faixa ({@code reps}) em todas as séries de trabalho, com {@code carga} kg. */
+    public record SubirCarga(String exercicio, double carga, int reps) {
+    }
+}

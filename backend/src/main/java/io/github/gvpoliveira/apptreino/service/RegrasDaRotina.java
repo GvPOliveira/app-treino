@@ -1,6 +1,6 @@
 package io.github.gvpoliveira.apptreino.service;
 
-import io.github.gvpoliveira.apptreino.dto.InicioAlunoResponse.Dia;
+import io.github.gvpoliveira.apptreino.dto.Semana.Dia;
 import io.github.gvpoliveira.apptreino.model.Treino;
 import io.github.gvpoliveira.apptreino.model.enums.StatusDia;
 import io.github.gvpoliveira.apptreino.model.enums.TipoDivisao;

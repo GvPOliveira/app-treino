@@ -7,85 +7,69 @@
   <meta name="theme-color" content="#0F3533">
   <title>Início</title>
   <link rel="stylesheet" href="../css/style.css">
-  <script type="module" src="../js/pages/professora.js"></script>
+  <script type="module" src="../js/pages/professora-inicio.js"></script>
 </head>
 <body>
 
   <header class="app-header">
     <div class="app-header__row app-header__row--spaced">
-      <!-- Vem da API: usuário logado -->
-      <span class="avatar avatar--lg avatar--on-dark">P</span>
+      <span class="avatar avatar--lg avatar--on-dark" id="avatar"></span>
       <div>
-        <p class="app-header__context">Boa tarde</p>
-        <h1 class="app-header__title">Professora</h1>
+        <p class="app-header__context" id="saudacao">Olá</p>
+        <h1 class="app-header__title" id="nome">&nbsp;</h1>
       </div>
       <button type="button" class="btn-text app-header__sair" data-action="sair">Sair</button>
     </div>
   </header>
 
-  <main class="content">
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
 
+  <!-- ===== Templates: o JavaScript clona e preenche com os dados da API ===== -->
+
+  <template id="tpl-alunos">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Seus alunos</h2>
       </div>
-
-      <!-- Vem da API: contagem de vínculos ativos e inativos -->
       <a class="summary-link" href="alunos.html">
         <span class="icon-circle"><svg class="icon"><use href="../img/icons.svg#i-users"/></svg></span>
         <span class="summary-link__body">
           <span class="summary-link__title">Alunos</span>
           <span class="summary-link__tags">
-            <span class="badge badge--on-dark">3 ativos</span>
-            <span class="badge badge--on-dark">0 inativos</span>
+            <span class="badge badge--on-dark" data-field="total"></span>
           </span>
         </span>
         <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
       </a>
-
-      <div class="tiles">
-        <a class="tile" href="#">
-          <span class="icon-circle"><svg class="icon"><use href="../img/icons.svg#i-user-plus"/></svg></span>
-          Adicionar aluno
-        </a>
-        <a class="tile" href="#">
-          <span class="icon-circle"><svg class="icon"><use href="../img/icons.svg#i-list"/></svg></span>
-          Exercícios
-        </a>
-      </div>
     </section>
+  </template>
 
-    <!-- Vem da API: últimas sessões finalizadas pelos alunos dela, com o "Como foi o treino?" -->
+  <template id="tpl-treinos">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Últimos treinos</h2>
       </div>
-
-      <ul class="list">
-        <li>
-          <a class="list-item list-item--top" href="aluno-ficha.html">
-            <span class="avatar">G</span>
-            <span class="list-item__body">
-              <span class="list-item__title">Gabriel finalizou o Treino B</span>
-              <span class="list-item__meta">Hoje, 6h52</span>
-              <p class="quote">A polia estava ocupada, troquei a ordem dos exercícios.</p>
-              <span class="tags"><span class="badge badge--warn">Dor 3/10, tornozelo</span><span class="badge badge--ok">Subir carga no supino</span></span>
-            </span>
-          </a>
-        </li>
-        <li>
-          <a class="list-item" href="#">
-            <span class="avatar avatar--blue">MC</span>
-            <span class="list-item__body">
-              <span class="list-item__title">Marina Costa finalizou o Treino A</span>
-              <span class="list-item__meta">Domingo, 9h10</span>
-            </span>
-          </a>
-        </li>
-      </ul>
+      <ul class="list"></ul>
+      <p class="list-item__meta is-hidden" data-role="vazio">Nenhum treino registrado ainda.</p>
     </section>
+  </template>
 
-  </main>
+  <!-- Um treino registrado: "como foi", dor, cardio e sugestões de carga -->
+  <template id="tpl-treino">
+    <li>
+      <a class="list-item list-item--top">
+        <span class="avatar" data-field="iniciais"></span>
+        <span class="list-item__body">
+          <span class="list-item__title" data-field="titulo"></span>
+          <span class="list-item__meta" data-field="quando"></span>
+          <p class="quote is-hidden" data-field="observacao"></p>
+          <span class="tags"></span>
+        </span>
+      </a>
+    </li>
+  </template>
 
 </body>
 </html>

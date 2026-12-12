@@ -1,0 +1,202 @@
+package io.github.gvpoliveira.apptreino.controller;
+
+import io.github.gvpoliveira.apptreino.TesteDeIntegracao;
+import io.github.gvpoliveira.apptreino.model.Exercicio;
+import io.github.gvpoliveira.apptreino.model.Rotina;
+import io.github.gvpoliveira.apptreino.model.Treino;
+import io.github.gvpoliveira.apptreino.model.Usuario;
+import io.github.gvpoliveira.apptreino.model.enums.Dificuldade;
+import io.github.gvpoliveira.apptreino.model.enums.Objetivo;
+import io.github.gvpoliveira.apptreino.model.enums.TipoDivisao;
+import io.github.gvpoliveira.apptreino.repository.ExercicioRepository;
+import io.github.gvpoliveira.apptreino.repository.RotinaRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** A professora monta, edita e remove treinos. */
+class TreinoProfessoraTest extends TesteDeIntegracao {
+
+    @Autowired
+    private ExercicioRepository exercicioRepository;
+
+    @Autowired
+    private RotinaRepository rotinaRepository;
+
+    private Usuario professora;
+    private Usuario aluno;
+    private Long legPress;
+    private Long rosca;
+
+    @BeforeEach
+    void montarCenario() {
+        professora = cenario.professora();
+        aluno = cenario.aluno("Gabriel", "gabriel", professora);
+        legPress = exercicioRepository.save(new Exercicio("Leg press", "Pernas", false)).getId();
+        rosca = exercicioRepository.save(new Exercicio("Rosca alternada", "Bíceps", true)).getId();
+    }
+
+    @Test
+    void criaOTreinoComAProximaLetraEOAlunoJaVe() throws Exception {
+        Rotina rotina = rotinaVazia(TipoDivisao.SEQUENCIA);
+
+        Long idA = criarTreino(rotina.getId(), treino("Pernas", null, legPress)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString().replaceAll("\\D", "").transform(Long::valueOf);
+        criarTreino(rotina.getId(), treino("Braços", null, rosca)).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/professor/treinos/{id}", idA).with(logadoComo(professora)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.letra").value("A"))
+                .andExpect(jsonPath("$.nome").value("Pernas"))
+                .andExpect(jsonPath("$.rotina.aluno.nome").value("Gabriel"))
+                .andExpect(jsonPath("$.exercicios", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios[0].exercicio.nome").value("Leg press"))
+                .andExpect(jsonPath("$.exercicios[0].descansoSegundos").value(90))
+                .andExpect(jsonPath("$.exercicios[0].observacao").value("Desce devagar"))
+                .andExpect(jsonPath("$.exercicios[0].series", hasSize(2)))
+                .andExpect(jsonPath("$.exercicios[0].series[0].tipo").value("AQUECIMENTO"))
+                .andExpect(jsonPath("$.exercicios[0].series[1].carga").value(100.0));
+
+        mvc.perform(get("/api/aluno/inicio").with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proximoTreino.letra").value("A"))
+                .andExpect(jsonPath("$.proximoTreino.totalSeries").value(2))
+                .andExpect(jsonPath("$.rotina.treinos[1].letra").value("B"));
+    }
+
+    @Test
+    void porDiaDaSemanaODiaEhObrigatorioENaoRepete() throws Exception {
+        Rotina rotina = rotinaVazia(TipoDivisao.DIA_DA_SEMANA);
+
+        criarTreino(rotina.getId(), treino("Pernas", null, legPress))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Escolha o dia da semana do treino."));
+        criarTreino(rotina.getId(), treino("Pernas", "MONDAY", legPress)).andExpect(status().isCreated());
+        criarTreino(rotina.getId(), treino("Braços", "MONDAY", rosca))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Já existe um treino na segunda-feira."));
+        criarTreino(rotina.getId(), treino("Braços", "SATURDAY", rosca)).andExpect(status().isCreated());
+
+        // A meta da semana vem dos dias com treino
+        mvc.perform(get("/api/professor/rotinas/{id}", rotina.getId()).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.metaSemanal").value(2))
+                .andExpect(jsonPath("$.treinos[1].diaSemana").value("SATURDAY"));
+    }
+
+    @Test
+    void editarMontaDeNovoSemMudarOHistoricoDoAluno() throws Exception {
+        Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE.minusDays(10));
+        Treino a = rotina.getTreinos().getFirst(); // Agachamento: aquecimento + 2 de trabalho
+        cenario.treinou(aluno, a, HOJE.minusDays(1));
+
+        mvc.perform(put("/api/professor/treinos/{id}", a.getId())
+                        .with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(treino("Pernas novo", null, legPress)))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/professor/treinos/{id}", a.getId()).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.nome").value("Pernas novo"))
+                .andExpect(jsonPath("$.exercicios", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios[0].exercicio.nome").value("Leg press"));
+
+        // As 3 séries feitas continuam, com a cópia do previsto; só o vínculo com a série antiga sumiu
+        assertThat(jdbc.queryForObject("select count(*) from serie_feita", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from serie_feita where serie_prevista_id is null",
+                Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(distinct previsto_carga) from serie_feita", Integer.class))
+                .isEqualTo(2); // 20 kg do aquecimento e 50 kg do trabalho
+    }
+
+    @Test
+    void removeTreinoQueNuncaFoiFeitoMasNaoOQueEstaNoHistorico() throws Exception {
+        Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE.minusDays(10));
+        Treino a = rotina.getTreinos().get(0);
+        Treino c = rotina.getTreinos().get(2);
+        cenario.treinou(aluno, a, HOJE.minusDays(1));
+
+        mvc.perform(delete("/api/professor/treinos/{id}", a.getId()).with(logadoComo(professora)).with(comTokenCsrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(
+                        "Esse treino já foi feito pelo aluno e faz parte do histórico. Edite em vez de remover."));
+        mvc.perform(delete("/api/professor/treinos/{id}", c.getId()).with(logadoComo(professora)).with(comTokenCsrf()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/professor/rotinas/{id}", rotina.getId()).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.treinos", hasSize(2)));
+        // O próximo treino criado continua a partir da maior letra que sobrou (B), então vira C de novo
+        criarTreino(rotina.getId(), treino("Costas", null, rosca)).andExpect(status().isCreated());
+        mvc.perform(get("/api/professor/rotinas/{id}", rotina.getId()).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.treinos[2].letra").value("C"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            sem exercícios      | {"nome": "T", "exercicios": []}                                                                                   | Adicione pelo menos um exercício.
+            sem nome            | {"nome": " ", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10}]}]}  | Dê um nome pro treino.
+            exercício sem série | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": []}]}                                                  | Cada exercício precisa de pelo menos uma série.
+            faixa invertida     | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 12, "repsMax": 8}]}]}  | O mínimo de repetições não pode ser maior que o máximo.
+            carga negativa      | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": -1}]}]} | A carga não pode ser negativa.
+            exercício que não existe | {"nome": "T", "exercicios": [{"exercicioId": 99999999, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10}]}]} | Um dos exercícios não existe mais no catálogo. Recarregue a página.
+            """)
+    void treinoInvalidoResponde400ComMensagem(String caso, String corpo, String mensagem) throws Exception {
+        Rotina rotina = rotinaVazia(TipoDivisao.SEQUENCIA);
+
+        criarTreino(rotina.getId(), corpo.replace("\"exercicioId\": 1,", "\"exercicioId\": " + legPress + ","))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(mensagem));
+    }
+
+    @Test
+    void treinoDeAlunoDeOutraProfessoraResponde404() throws Exception {
+        Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE);
+        Long treinoId = rotina.getTreinos().getFirst().getId();
+        Usuario outra = cenario.professora("Bia", "bia");
+
+        mvc.perform(get("/api/professor/treinos/{id}", treinoId).with(logadoComo(outra)))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/professor/treinos/{id}", treinoId).with(logadoComo(outra)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(treino("X", null, legPress)))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/professor/treinos/{id}", treinoId).with(logadoComo(outra)).with(comTokenCsrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/professor/rotinas/{id}/treinos", rotina.getId()).with(logadoComo(outra))
+                        .with(comTokenCsrf()).contentType(MediaType.APPLICATION_JSON).content(treino("X", null, legPress)))
+                .andExpect(status().isNotFound());
+    }
+
+    private Rotina rotinaVazia(TipoDivisao divisao) {
+        return rotinaRepository.save(new Rotina(aluno, professora, "Rotina nova", Objetivo.HIPERTROFIA,
+                Dificuldade.INICIANTE, divisao, 3, null, HOJE));
+    }
+
+    private ResultActions criarTreino(Long rotinaId, String corpo) throws Exception {
+        return mvc.perform(post("/api/professor/rotinas/{id}/treinos", rotinaId)
+                .with(logadoComo(professora)).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    /** Um treino com um exercício: aquecimento 12–15 com 40 kg e trabalho 8–10 com 100 kg. */
+    private static String treino(String nome, String dia, Long exercicioId) {
+        return """
+                {"nome": "%s", "diaSemana": %s, "exercicios": [
+                  {"exercicioId": %d, "descansoSegundos": 90, "observacao": " Desce devagar ", "series": [
+                    {"tipo": "AQUECIMENTO", "repsMin": 12, "repsMax": 15, "carga": 40},
+                    {"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 100, "sobraAlvo": 2}
+                  ]}
+                ]}
+                """.formatted(nome, dia == null ? "null" : "\"" + dia + "\"", exercicioId);
+    }
+}

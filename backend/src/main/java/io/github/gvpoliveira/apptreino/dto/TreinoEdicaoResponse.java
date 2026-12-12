@@ -1,0 +1,29 @@
+package io.github.gvpoliveira.apptreino.dto;
+
+import io.github.gvpoliveira.apptreino.model.enums.TipoDivisao;
+import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
+
+import java.time.DayOfWeek;
+import java.util.List;
+
+/** O treino pra professora editar: mesmo formato do {@link TreinoRequest}, com os dados do catálogo. */
+public record TreinoEdicaoResponse(
+        Long id,
+        String letra,
+        String nome,
+        DayOfWeek diaSemana,
+        RotinaRef rotina,
+        List<Exercicio> exercicios) {
+
+    /** {@code diasOcupados}: dias que já têm outro treino (só nas rotinas por dia da semana). */
+    public record RotinaRef(Long id, String nome, TipoDivisao tipoDivisao, AlunoRef aluno,
+                            List<DayOfWeek> diasOcupados) {
+    }
+
+    public record Exercicio(ExercicioCatalogoResponse exercicio, Integer descansoSegundos, String observacao,
+                            List<Serie> series) {
+    }
+
+    public record Serie(TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
+    }
+}

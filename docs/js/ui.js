@@ -65,6 +65,63 @@ export function hojePorExtenso() {
   return dia.charAt(0).toUpperCase() + dia.slice(1);
 }
 
+// "2026-12-10" de um Date, no fuso local (toISOString usaria UTC)
+export function isoLocal(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// Momento de um registro: "Hoje, 6h52", "Na segunda, 19h05" ou "12/11, 9h10"
+export function quandoComHora(instante) {
+  const d = new Date(instante);
+  const iso = isoLocal(d);
+  const dia = diasAtras(iso) < 7
+    ? quando(iso)
+    : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const hora = `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${hora}`;
+}
+
+// contar(1, "série", "séries") -> "1 série"; contar(3, ...) -> "3 séries"
+export const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+// "Gabriel" -> "G"; "Marina Costa" -> "MC"
+export function iniciais(nome) {
+  const partes = nome.trim().split(/\s+/);
+  const letras = partes.length > 1 ? partes[0][0] + partes.at(-1)[0] : partes[0][0];
+  return letras.toUpperCase();
+}
+
+// Lê um parâmetro numérico do endereço (?id=12); null se faltar
+export function paramNumero(nome) {
+  const valor = Number(new URLSearchParams(location.search).get(nome));
+  return Number.isInteger(valor) && valor > 0 ? valor : null;
+}
+
+export const DIFICULDADES = {
+  ADAPTACAO: "Adaptação",
+  INICIANTE: "Iniciante",
+  INTERMEDIARIO: "Intermediário",
+  AVANCADO: "Avançado",
+};
+
+// Dias como a API manda (java.time.DayOfWeek), na ordem da semana
+export const DIAS_DA_SEMANA = {
+  MONDAY: "Segunda",
+  TUESDAY: "Terça",
+  WEDNESDAY: "Quarta",
+  THURSDAY: "Quinta",
+  FRIDAY: "Sexta",
+  SATURDAY: "Sábado",
+  SUNDAY: "Domingo",
+};
+
+export const LOCAIS_DOR = { TORNOZELO: "tornozelo", JOELHO: "joelho", OUTRO: "outro local" };
+
+export const CARDIOS = { ESTEIRA: "esteira", CORRIDA: "corrida na rua", BICICLETA: "bicicleta", OUTRO: "cardio" };
+
 export const OBJETIVOS = {
   HIPERTROFIA: "Hipertrofia",
   EMAGRECIMENTO: "Emagrecimento",

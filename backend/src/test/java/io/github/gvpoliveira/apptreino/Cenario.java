@@ -8,6 +8,7 @@ import io.github.gvpoliveira.apptreino.model.Sessao;
 import io.github.gvpoliveira.apptreino.model.Treino;
 import io.github.gvpoliveira.apptreino.model.Usuario;
 import io.github.gvpoliveira.apptreino.model.enums.Dificuldade;
+import io.github.gvpoliveira.apptreino.model.enums.LocalDor;
 import io.github.gvpoliveira.apptreino.model.enums.Objetivo;
 import io.github.gvpoliveira.apptreino.model.enums.Perfil;
 import io.github.gvpoliveira.apptreino.model.enums.TipoDivisao;
@@ -56,8 +57,12 @@ public class Cenario {
     }
 
     public Usuario professora() {
+        return professora("Ana", "ana");
+    }
+
+    public Usuario professora(String nome, String login) {
         return usuarioRepository.save(
-                new Usuario("Ana", "ana", passwordEncoder.encode(SENHA), Set.of(Perfil.PROFESSOR)));
+                new Usuario(nome, login, passwordEncoder.encode(SENHA), Set.of(Perfil.PROFESSOR)));
     }
 
     public Usuario aluno(String nome, String login, Usuario professora) {
@@ -101,6 +106,13 @@ public class Cenario {
                 }
             }
         }
+        return sessaoRepository.save(sessao);
+    }
+
+    /** Registra o treino como previsto, com a dor relatada no fim. */
+    public Sessao treinouComDor(Usuario aluno, Treino treino, LocalDate data, int nivel, LocalDor... locais) {
+        Sessao sessao = treinou(aluno, treino, data);
+        sessao.registrarDor(nivel, Set.of(locais), null);
         return sessaoRepository.save(sessao);
     }
 

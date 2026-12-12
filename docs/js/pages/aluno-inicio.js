@@ -3,7 +3,7 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, fromTemplate, fill, renderWeek, quando, toast, showError, OBJETIVOS } from "../ui.js";
+import { $, fromTemplate, fill, renderWeek, quando, contar, toast, showError, OBJETIVOS } from "../ui.js";
 
 const conteudo = $("#conteudo");
 
@@ -15,14 +15,16 @@ function saudacao() {
 }
 
 function renderProximo(dados) {
-  const { proximoTreino: t, ultimoFeito, treinouHoje } = dados;
+  const { proximoTreino: t, ultimoFeito, treinouHoje, rotina } = dados;
   const card = fromTemplate("tpl-proximo");
 
-  let detalhe = `${t.totalExercicios} exercícios, ${t.totalSeries} séries.`;
+  let detalhe = `${contar(t.totalExercicios, "exercício", "exercícios")}, ${contar(t.totalSeries, "série", "séries")}.`;
   if (ultimoFeito) detalhe += ` O último foi o Treino ${ultimoFeito.letra}, ${quando(ultimoFeito.data)}.`;
 
   fill(card, {
-    rotulo: treinouHoje ? "Você já treinou hoje. O próximo é" : "Próximo da sequência",
+    rotulo: treinouHoje
+      ? "Você já treinou hoje. O próximo é"
+      : rotina.tipoDivisao === "SEQUENCIA" ? "Próximo da sequência" : "Próximo treino",
     nome: t.nome,
     detalhe,
     acao: treinouHoje ? "Ver o próximo treino" : "Começar treino",
@@ -49,7 +51,7 @@ function renderRotina(rotina) {
     fill(item, {
       letra: t.letra,
       nome: t.nome,
-      detalhe: t.ultimaData ? `Feito ${quando(t.ultimaData)}` : `${t.totalExercicios} exercícios`,
+      detalhe: t.ultimaData ? `Feito ${quando(t.ultimaData)}` : contar(t.totalExercicios, "exercício", "exercícios"),
     });
     item.querySelector("a").href = `treino.html?id=${t.id}`;
     if (t.proximo) {

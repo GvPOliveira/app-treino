@@ -1,13 +1,20 @@
 // "Backend de mentira" pro GitHub Pages.
-// Responde as mesmas rotas e no mesmo formato que a API real vai responder
+// Responde as mesmas rotas e no mesmo formato que a API real
 // (ver API.md na raiz do repositório). Os dados ficam no localStorage do
 // navegador, então o que você registra continua lá ao recarregar a página.
 // Pra voltar aos dados iniciais: abra qualquer página com ?mock-reset=1.
+//
+// As regras aqui são uma versão simplificada das do backend (pacote service).
+// Quem vale de verdade é o backend: o mock só serve pra ver as telas funcionando.
 
-const STORAGE_KEY = "app-treino:mock-db:v1";
+const STORAGE_KEY = "app-treino:mock-db:v2";
+const STORAGE_KEY_ANTIGA = "app-treino:mock-db:v1";
 const SESSAO_KEY = "app-treino:mock-sessao"; // perfil de quem "entrou": ALUNO ou PROFESSOR
 
 // ---------- Datas (sempre no fuso local, nunca toISOString) ----------
+
+// java.time.DayOfWeek na ordem do Date.getDay() (domingo = 0)
+const DIAS_JAVA = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 function isoLocal(date) {
   const y = date.getFullYear();
@@ -22,11 +29,23 @@ function daysAgo(n) {
   return isoLocal(d);
 }
 
+function parseIso(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 function startOfWeek(date) {
   const d = new Date(date);
-  const diff = (d.getDay() + 6) % 7; // segunda = 0
-  d.setDate(d.getDate() - diff);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // segunda = 0
   return d;
+}
+
+// Instante de um registro: o dia às 18h30 (as sessões de exemplo não têm hora)
+function instante(iso, hora = 18, minuto = 30) {
+  const d = parseIso(iso);
+  d.setHours(hora, minuto, 0, 0);
+  return d.toISOString();
 }
 
 // ---------- Dados iniciais ----------
@@ -34,101 +53,121 @@ function startOfWeek(date) {
 let nextId = 1000;
 const id = () => nextId++;
 
-function ex(nome, grupoMuscular, equipamento, descansoSegundos, observacao, series) {
-  return {
+const AQ = "AQUECIMENTO";
+const TR = "TRABALHO";
+
+// Parte do catálogo do backend (V2__anotacoes_e_catalogo.sql): [nome, grupo, carga por halter]
+const CATALOGO = [
+  ["Supino reto com barra", "Peito", false], ["Supino inclinado com halteres", "Peito", true],
+  ["Crucifixo com halteres", "Peito", true], ["Crossover na polia", "Peito", false],
+  ["Puxada frontal", "Costas", false], ["Remada baixa", "Costas", false],
+  ["Remada unilateral com halter", "Costas", true], ["Barra fixa", "Costas", false],
+  ["Desenvolvimento com halteres", "Ombros", true], ["Elevação lateral", "Ombros", true],
+  ["Rosca direta com barra", "Bíceps", false], ["Rosca martelo", "Bíceps", true],
+  ["Tríceps na polia com corda", "Tríceps", false], ["Tríceps testa", "Tríceps", false],
+  ["Tríceps francês", "Tríceps", true],
+  ["Agachamento livre", "Pernas", false], ["Leg press 45°", "Pernas", false],
+  ["Cadeira extensora", "Pernas", false], ["Mesa flexora", "Pernas", false],
+  ["Stiff com barra", "Pernas", false], ["Panturrilha em pé", "Pernas", false],
+  ["Elevação pélvica", "Glúteos", false], ["Glúteo na polia", "Glúteos", false],
+  ["Abdominal supra", "Abdômen", false], ["Prancha", "Abdômen", false],
+];
+
+function seed() {
+  nextId = 1000;
+  const catalogo = CATALOGO.map(([nome, grupoMuscular, cargaPorHalter]) => ({ id: id(), nome, grupoMuscular, cargaPorHalter }));
+  const doCatalogo = (nome) => catalogo.find((c) => c.nome === nome);
+
+  const ex = (nome, descansoSegundos, observacao, series) => ({
     id: id(),
-    exercicio: { id: id(), nome, grupoMuscular, cargaPorHalter: equipamento === "HALTERES" },
+    exercicio: doCatalogo(nome),
     descansoSegundos,
     observacao,
     series: series.map(([tipo, repsMin, repsMax, carga, sobraAlvo], i) => ({
       id: id(), ordem: i + 1, tipo, repsMin, repsMax, carga, sobraAlvo,
     })),
-  };
-}
+  });
 
-const AQ = "AQUECIMENTO";
-const TR = "TRABALHO";
-
-function seed() {
-  nextId = 1000;
   const treinoA = {
-    id: 1, letra: "A", nome: "Treino A: pernas",
+    id: 1, letra: "A", nome: "Treino A: pernas", diaSemana: null,
     exercicios: [
-      ex("Agachamento livre", "Pernas", "BARRA", 120, "", [[AQ, 10, 12, 20, null], [TR, 8, 10, 50, 2], [TR, 8, 10, 50, 2], [TR, 8, 10, 50, 2]]),
-      ex("Leg press 45°", "Pernas", "MAQUINA", 90, "", [[TR, 10, 12, 120, 2], [TR, 10, 12, 120, 2], [TR, 10, 12, 120, 2]]),
-      ex("Cadeira extensora", "Pernas", "MAQUINA", 60, "", [[TR, 12, 15, 35, 1], [TR, 12, 15, 35, 1]]),
-      ex("Mesa flexora", "Pernas", "MAQUINA", 60, "", [[TR, 10, 12, 30, 1], [TR, 10, 12, 30, 1]]),
-      ex("Panturrilha em pé", "Pernas", "MAQUINA", 45, "", [[TR, 12, 15, 40, null], [TR, 12, 15, 40, null]]),
+      ex("Agachamento livre", 120, "", [[AQ, 10, 12, 20, null], [TR, 8, 10, 50, 2], [TR, 8, 10, 50, 2], [TR, 8, 10, 50, 2]]),
+      ex("Leg press 45°", 90, "", [[TR, 10, 12, 120, 2], [TR, 10, 12, 120, 2], [TR, 10, 12, 120, 2]]),
+      ex("Cadeira extensora", 60, "", [[TR, 12, 15, 35, 1], [TR, 12, 15, 35, 1]]),
+      ex("Mesa flexora", 60, "", [[TR, 10, 12, 30, 1], [TR, 10, 12, 30, 1]]),
+      ex("Panturrilha em pé", 45, "", [[TR, 12, 15, 40, null], [TR, 12, 15, 40, null]]),
     ],
   };
   const treinoB = {
-    id: 2, letra: "B", nome: "Treino B: peito e tríceps",
+    id: 2, letra: "B", nome: "Treino B: peito e tríceps", diaSemana: null,
     exercicios: [
-      ex("Supino reto com barra", "Peito", "BARRA", 90, "Se bater 10 em todas, sobe 2 kg",
+      ex("Supino reto com barra", 90, "Se bater 10 em todas, sobe 2 kg",
         [[AQ, 12, 15, 20, null], [AQ, 8, 10, 30, null], [TR, 8, 10, 40, 2], [TR, 8, 10, 40, 2]]),
-      ex("Crucifixo com halteres", "Peito", "HALTERES", 60, "Desce em 3 segundos",
-        [[TR, 10, 12, 12, 2], [TR, 10, 12, 12, 2], [TR, 10, 12, 12, 2]]),
-      ex("Tríceps na polia com corda", "Tríceps", "POLIA", 60, "",
-        [[AQ, 12, 15, 10, null], [TR, 10, 12, 20, 1], [TR, 10, 12, 20, 1]]),
+      ex("Crucifixo com halteres", 60, "Desce em 3 segundos", [[TR, 10, 12, 12, 2], [TR, 10, 12, 12, 2], [TR, 10, 12, 12, 2]]),
+      ex("Tríceps na polia com corda", 60, "", [[AQ, 12, 15, 10, null], [TR, 10, 12, 20, 1], [TR, 10, 12, 20, 1]]),
     ],
   };
   const treinoC = {
-    id: 3, letra: "C", nome: "Treino C: costas e bíceps",
+    id: 3, letra: "C", nome: "Treino C: costas e bíceps", diaSemana: null,
     exercicios: [
-      ex("Puxada frontal", "Costas", "POLIA", 90, "", [[TR, 8, 10, 45, 2], [TR, 8, 10, 45, 2], [TR, 8, 10, 45, 2]]),
-      ex("Remada baixa", "Costas", "POLIA", 90, "", [[TR, 10, 12, 40, 2], [TR, 10, 12, 40, 2], [TR, 10, 12, 40, 2]]),
-      ex("Rosca direta com barra", "Bíceps", "BARRA", 60, "", [[TR, 8, 10, 20, 1], [TR, 8, 10, 20, 1]]),
-      ex("Rosca martelo", "Bíceps", "HALTERES", 60, "", [[TR, 10, 12, 10, 1], [TR, 10, 12, 10, 1]]),
+      ex("Puxada frontal", 90, "", [[TR, 8, 10, 45, 2], [TR, 8, 10, 45, 2], [TR, 8, 10, 45, 2]]),
+      ex("Remada baixa", 90, "", [[TR, 10, 12, 40, 2], [TR, 10, 12, 40, 2], [TR, 10, 12, 40, 2]]),
+      ex("Rosca direta com barra", 60, "", [[TR, 8, 10, 20, 1], [TR, 8, 10, 20, 1]]),
+      ex("Rosca martelo", 60, "", [[TR, 10, 12, 10, 1], [TR, 10, 12, 10, 1]]),
     ],
   };
+  const rotina = {
+    id: 10, nome: "Rotina de dezembro", objetivo: "HIPERTROFIA", dificuldade: "INICIANTE",
+    tipoDivisao: "SEQUENCIA", treinosPorSemana: 3, ativa: true, dataInicio: daysAgo(14),
+    orientacoes: "Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.",
+    treinos: [treinoA, treinoB, treinoC],
+  };
+
+  db = { usuario: null, catalogo, rotinas: [rotina], sessoes: [] };
 
   // Sessões antigas: uma do B (pra ter "última vez") e uma do A (o último feito)
-  const doneAll = (treino, ajuste = () => null) => treino.exercicios.flatMap((e) =>
+  const feitas = (treino, ajuste = () => null) => treino.exercicios.flatMap((e) =>
     e.series.map((s) => ajuste(e, s) || { seriePrevistaId: s.id, carga: s.carga, reps: s.repsMax, sobra: s.sobraAlvo }));
 
-  const sessoes = [
-    {
-      id: 501, treinoId: 2, data: daysAgo(7),
-      series: doneAll(treinoB, (e, s) => {
-        if (e.exercicio.nome === "Crucifixo com halteres") {
-          const reps = [12, 11, 10][s.ordem - 1];
-          return { seriePrevistaId: s.id, carga: 12, reps, sobra: 1 };
-        }
-        if (e.exercicio.nome === "Supino reto com barra" && s.tipo === TR) {
-          return { seriePrevistaId: s.id, carga: 40, reps: s.ordem === 3 ? 10 : 9, sobra: 1 };
-        }
-        return null;
-      }),
-      cardios: [], observacao: "", dor: { nivel: 0, locais: [], outroLocal: "" },
-    },
-    {
-      id: 502, treinoId: 1, data: daysAgo(2),
-      series: doneAll(treinoA),
-      cardios: [{ tipo: "ESTEIRA", minutos: 15, velocidadeKmh: 6, distanciaKm: null }],
-      observacao: "Leg press estava ocupado, fiz por último.",
-      dor: { nivel: 0, locais: [], outroLocal: "" },
-    },
-  ];
+  registrar({
+    treinoId: 2,
+    series: feitas(treinoB, (e, s) => {
+      if (e.exercicio.nome === "Crucifixo com halteres") {
+        return { seriePrevistaId: s.id, carga: 12, reps: [12, 11, 10][s.ordem - 1], sobra: 1 };
+      }
+      if (e.exercicio.nome === "Supino reto com barra" && s.tipo === TR) {
+        return { seriePrevistaId: s.id, carga: 40, reps: s.ordem === 3 ? 10 : 9, sobra: 1 };
+      }
+      return null;
+    }),
+    cardios: [], observacao: "", dor: { nivel: 0, locais: [], outroLocal: "" },
+  }, daysAgo(7));
+  registrar({
+    treinoId: 1,
+    series: feitas(treinoA),
+    cardios: [{ tipo: "ESTEIRA", minutos: 15, velocidadeKmh: 6, distanciaKm: null }],
+    observacao: "Leg press estava ocupado, fiz por último.",
+    dor: { nivel: 2, locais: ["TORNOZELO"], outroLocal: "" },
+  }, daysAgo(2));
 
   return {
-    usuario: { id: 1, nome: "Gabriel", perfis: ["ALUNO"] },
-    rotina: {
-      id: 10, nome: "Rotina de dezembro", objetivo: "HIPERTROFIA", dificuldade: "INICIANTE",
-      tipoDivisao: "SEQUENCIA", treinosPorSemana: 3,
-      orientacoes: "Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.",
-      treinos: [treinoA, treinoB, treinoC],
+    ...db,
+    usuario: {
+      id: 1, nome: "Gabriel", perfis: ["ALUNO"],
+      anotacoes: "Torceu o tornozelo em outubro. Evitar saltos e corrida por enquanto.",
     },
-    sessoes,
     nextId,
   };
 }
 
 // ---------- Persistência no navegador ----------
 
-let db = load();
+let db = null;
+db = load();
 
 function load() {
   try {
+    localStorage.removeItem(STORAGE_KEY_ANTIGA); // formato antigo, sem as telas da professora
     if (new URLSearchParams(location.search).get("mock-reset") === "1") localStorage.removeItem(STORAGE_KEY);
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved) {
@@ -146,16 +185,18 @@ function save() {
 
 // ---------- Sessão de login (no backend real é o cookie do Spring Security) ----------
 
-// A professora de exemplo não tem dados no mock: as telas dela ainda são protótipos
 const PROFESSORA = { id: 2, nome: "Professora", perfis: ["PROFESSOR"] };
 
 function usuarioLogado() {
   let perfil = null;
   try { perfil = localStorage.getItem(SESSAO_KEY); } catch { /* sem localStorage */ }
   if (perfil === "PROFESSOR") return PROFESSORA;
-  if (perfil === "ALUNO") return db.usuario;
+  if (perfil === "ALUNO") return eu();
   return null;
 }
+
+// O aluno como /me devolve (sem as anotações da professora)
+const eu = () => ({ id: db.usuario.id, nome: db.usuario.nome, perfis: db.usuario.perfis });
 
 function guardarSessao(perfil) {
   try {
@@ -164,69 +205,226 @@ function guardarSessao(perfil) {
   } catch { /* ignora */ }
 }
 
-// ---------- Regras (no backend real isso fica nos services) ----------
+// ---------- Consultas ----------
 
-function findTreino(treinoId) {
-  return db.rotina.treinos.find((t) => t.id === treinoId);
+const rotinaAtiva = () => db.rotinas.find((r) => r.ativa) ?? null;
+const acharRotina = (rotinaId) => db.rotinas.find((r) => r.id === rotinaId) ?? null;
+
+function acharTreino(treinoId) {
+  for (const rotina of db.rotinas) {
+    const treino = rotina.treinos.find((t) => t.id === treinoId);
+    if (treino) return { rotina, treino };
+  }
+  return null;
 }
 
 function sessoesOrdenadas() {
   return [...db.sessoes].sort((a, b) => (a.data === b.data ? a.id - b.id : a.data < b.data ? -1 : 1));
 }
 
-// Em sequência: o próximo é o seguinte ao último treino feito.
-function proximoTreino() {
-  const { treinos } = db.rotina;
-  const ultima = sessoesOrdenadas().at(-1);
-  if (!ultima) return { treino: treinos[0], ultima: null };
-  const i = treinos.findIndex((t) => t.id === ultima.treinoId);
-  return { treino: treinos[(i + 1) % treinos.length], ultima };
+const sessoesDaRotina = (rotina) => {
+  const ids = new Set(rotina.treinos.map((t) => t.id));
+  return sessoesOrdenadas().filter((s) => ids.has(s.treinoId));
+};
+
+const contarSeries = (treino) => treino.exercicios.reduce((n, e) => n + e.series.length, 0);
+const ultimaDataDoTreino = (treinoId) => sessoesOrdenadas().filter((s) => s.treinoId === treinoId).at(-1)?.data ?? null;
+
+// Meta da semana: por dia da semana, os dias com treino; em sequência, o que a professora definiu
+function metaSemanal(rotina) {
+  if (rotina.tipoDivisao === "DIA_DA_SEMANA") {
+    const dias = new Set(rotina.treinos.map((t) => t.diaSemana).filter(Boolean));
+    if (dias.size) return dias.size;
+  }
+  return rotina.treinosPorSemana;
 }
 
-function semana() {
+// ---------- Regras (no backend: RegrasDaRotina e SituacaoDoAluno) ----------
+
+function proximoTreino(rotina) {
+  const { treinos } = rotina;
+  if (!treinos.length) return null;
+  const hoje = isoLocal(new Date());
+  if (rotina.tipoDivisao === "DIA_DA_SEMANA") {
+    const treinouHoje = db.sessoes.some((s) => s.data === hoje);
+    const dia = new Date();
+    if (treinouHoje) dia.setDate(dia.getDate() + 1);
+    for (let i = 0; i < 7; i++) {
+      const doDia = treinos.find((t) => t.diaSemana === DIAS_JAVA[dia.getDay()]);
+      if (doDia) return doDia;
+      dia.setDate(dia.getDate() + 1);
+    }
+    return treinos[0];
+  }
+  // Em sequência: o seguinte ao último feito nesta rotina; depois do último, volta pro primeiro
+  const ultima = sessoesDaRotina(rotina).at(-1);
+  if (!ultima) return treinos[0];
+  const i = treinos.findIndex((t) => t.id === ultima.treinoId);
+  return treinos[(i + 1) % treinos.length];
+}
+
+function semana(rotina) {
   const hoje = isoLocal(new Date());
   const inicio = startOfWeek(new Date());
-  const datasComTreino = new Set(db.sessoes.map((s) => s.data));
+  const datasComSessao = new Set(db.sessoes.map((s) => s.data));
+  const diasMarcados = new Set(rotina.treinos.map((t) => t.diaSemana).filter(Boolean));
   const dias = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date(inicio);
     d.setDate(d.getDate() + i);
     const data = isoLocal(d);
     let status = "SEM_TREINO";
-    if (datasComTreino.has(data)) status = "TREINOU";
+    if (datasComSessao.has(data)) status = "TREINOU";
     else if (data === hoje) status = "HOJE";
+    else if (rotina.tipoDivisao === "DIA_DA_SEMANA" && diasMarcados.has(DIAS_JAVA[d.getDay()]) && data >= rotina.dataInicio) {
+      status = data < hoje ? "FALTOU" : "PREVISTO";
+    }
     dias.push({ data, status });
   }
-  return {
-    meta: db.rotina.treinosPorSemana,
-    feitos: dias.filter((d) => d.status === "TREINOU").length,
-    dias,
-  };
+  return { meta: metaSemanal(rotina), feitos: dias.filter((d) => d.status === "TREINOU").length, dias };
 }
 
-function contarSeries(treino) {
-  return treino.exercicios.reduce((n, e) => n + e.series.length, 0);
-}
-
-function ultimaDataDoTreino(treinoId) {
-  return sessoesOrdenadas().filter((s) => s.treinoId === treinoId).at(-1)?.data ?? null;
-}
-
-// Última vez que o aluno fez esse exercício do treino: carga e reps das séries de trabalho
-function ultimaExecucao(exercicioTreino) {
-  const ids = new Set(exercicioTreino.series.filter((s) => s.tipo === TR).map((s) => s.id));
+// Última vez que o aluno fez esse exercício (do catálogo, em qualquer treino): séries de trabalho
+function ultimaExecucao(exercicioId) {
   for (const sessao of sessoesOrdenadas().reverse()) {
-    const feitas = sessao.series.filter((s) => ids.has(s.seriePrevistaId));
+    const feitas = sessao.series.filter((s) => s.exercicioId === exercicioId && s.tipo === TR);
     if (feitas.length) {
-      return {
-        data: sessao.data,
-        carga: Math.max(...feitas.map((s) => s.carga)),
-        reps: feitas.map((s) => s.reps),
-      };
+      return { data: sessao.data, carga: Math.max(...feitas.map((s) => s.carga)), reps: feitas.map((s) => s.reps) };
     }
   }
   return null;
 }
+
+// Exercícios em que o aluno bateu o máximo da faixa em todas as séries de trabalho (SugestaoDeCarga)
+function prontosPraSubir(series) {
+  const porExercicio = new Map();
+  for (const s of series.filter((s) => s.tipo === TR)) {
+    if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, []);
+    porExercicio.get(s.exercicioId).push(s);
+  }
+  const prontos = [];
+  for (const lista of porExercicio.values()) {
+    const bateu = lista.every((s) => s.reps >= s.previstoRepsMax && (s.previstoCarga == null || s.carga >= s.previstoCarga));
+    if (bateu) {
+      prontos.push({
+        exercicio: lista[0].nome,
+        carga: Math.min(...lista.map((s) => s.carga)),
+        reps: Math.max(...lista.map((s) => s.previstoRepsMax)),
+      });
+    }
+  }
+  return prontos;
+}
+
+// Guarda a sessão com uma cópia do previsto em cada série, como o backend faz:
+// assim editar o treino depois não muda o histórico
+function registrar(body, data = isoLocal(new Date())) {
+  const { treino } = acharTreino(body.treinoId);
+  const previstas = new Map(treino.exercicios.flatMap((e) => e.series.map((s) => [s.id, { e, s }])));
+  const sessao = {
+    id: id(),
+    treinoId: treino.id,
+    letra: treino.letra,
+    treino: treino.nome,
+    data,
+    registradaEm: data === isoLocal(new Date()) ? new Date().toISOString() : instante(data),
+    observacao: body.observacao?.trim() || null,
+    dor: body.dor ? { nivel: body.dor.nivel, locais: body.dor.nivel ? body.dor.locais ?? [] : [], outroLocal: body.dor.outroLocal?.trim() || null } : null,
+    cardios: body.cardios ?? [],
+    series: (body.series ?? []).map((f) => {
+      const { e, s } = previstas.get(f.seriePrevistaId);
+      return {
+        exercicioId: e.exercicio.id, nome: e.exercicio.nome, tipo: s.tipo,
+        previstoRepsMax: s.repsMax, previstoCarga: s.carga, carga: f.carga, reps: f.reps, sobra: f.sobra,
+      };
+    }),
+  };
+  db.sessoes.push(sessao);
+  return sessao;
+}
+
+function resumo(sessao) {
+  return {
+    id: sessao.id,
+    aluno: { id: db.usuario.id, nome: db.usuario.nome },
+    letra: sessao.letra,
+    treino: sessao.treino,
+    data: sessao.data,
+    registradaEm: sessao.registradaEm,
+    observacao: sessao.observacao,
+    dor: sessao.dor,
+    cardios: sessao.cardios,
+    subirCarga: prontosPraSubir(sessao.series),
+  };
+}
+
+// ---------- Validações da professora (mensagens iguais às do backend) ----------
+
+function erroDaRotina(body, criando) {
+  if (!body?.nome?.trim()) return "Dê um nome pra rotina.";
+  if (!body.objetivo) return "Escolha o objetivo.";
+  if (!body.dificuldade) return "Escolha a dificuldade.";
+  if (criando && !body.tipoDivisao) return "Escolha a divisão dos treinos.";
+  if (body.tipoDivisao === "SEQUENCIA" && !body.treinosPorSemana) return "Informe quantos treinos por semana.";
+  return null;
+}
+
+function erroDoTreino(body, rotina, treinoAtual) {
+  if (!body?.nome?.trim()) return "Dê um nome pro treino.";
+  if (!body.exercicios?.length) return "Adicione pelo menos um exercício.";
+  for (const e of body.exercicios) {
+    if (!db.catalogo.some((c) => c.id === e.exercicioId)) return "Um dos exercícios não existe mais no catálogo. Recarregue a página.";
+    if (!e.series?.length) return "Cada exercício precisa de pelo menos uma série.";
+    for (const s of e.series) {
+      if (s.repsMin == null || s.repsMax == null) return "Informe as repetições de todas as séries.";
+      if (s.repsMin > s.repsMax) return "O mínimo de repetições não pode ser maior que o máximo.";
+      if (s.carga != null && s.carga < 0) return "A carga não pode ser negativa.";
+    }
+  }
+  if (rotina.tipoDivisao === "DIA_DA_SEMANA") {
+    if (!body.diaSemana) return "Escolha o dia da semana do treino.";
+    const ocupado = rotina.treinos.some((t) => t !== treinoAtual && t.diaSemana === body.diaSemana);
+    if (ocupado) {
+      const nomes = { MONDAY: "na segunda-feira", TUESDAY: "na terça-feira", WEDNESDAY: "na quarta-feira", THURSDAY: "na quinta-feira", FRIDAY: "na sexta-feira", SATURDAY: "no sábado", SUNDAY: "no domingo" };
+      return `Já existe um treino ${nomes[body.diaSemana]}.`;
+    }
+  }
+  return null;
+}
+
+function montarExercicios(body) {
+  return body.exercicios.map((e) => ({
+    id: id(),
+    exercicio: db.catalogo.find((c) => c.id === e.exercicioId),
+    descansoSegundos: e.descansoSegundos ?? null,
+    observacao: e.observacao?.trim() || null,
+    series: e.series.map((s, i) => ({
+      id: id(), ordem: i + 1, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga: s.carga ?? null, sobraAlvo: s.sobraAlvo ?? null,
+    })),
+  }));
+}
+
+function proximaLetra(rotina) {
+  if (!rotina.treinos.length) return "A";
+  const maior = rotina.treinos.map((t) => t.letra).sort().at(-1);
+  return maior === "Z" ? null : String.fromCharCode(maior.charCodeAt(0) + 1);
+}
+
+function rotinaResponse(r) {
+  const proximo = r.ativa ? proximoTreino(r) : null;
+  return {
+    id: r.id, nome: r.nome, objetivo: r.objetivo, dificuldade: r.dificuldade, tipoDivisao: r.tipoDivisao,
+    treinosPorSemana: r.treinosPorSemana, metaSemanal: metaSemanal(r), orientacoes: r.orientacoes,
+    ativa: r.ativa, dataInicio: r.dataInicio, aluno: { id: db.usuario.id, nome: db.usuario.nome },
+    treinos: r.treinos.map((t) => ({
+      id: t.id, letra: t.letra, nome: t.nome, diaSemana: t.diaSemana,
+      totalExercicios: t.exercicios.length, totalSeries: contarSeries(t),
+      ultimaData: ultimaDataDoTreino(t.id), proximo: t === proximo,
+    })),
+  };
+}
+
+const alunoNaoEncontrado = (alunoId) => (alunoId === db.usuario.id ? null : notFound("Aluno não encontrado."));
 
 // ---------- Rotas ----------
 
@@ -235,57 +433,51 @@ const routes = [
   // qualquer outro, como o aluno de exemplo.
   ["POST", /^\/login$/, (_m, body) => {
     const professora = String(body?.login ?? "").trim().toLowerCase() === "professora";
-    const usuario = professora ? PROFESSORA : db.usuario;
+    const usuario = professora ? PROFESSORA : eu();
     guardarSessao(usuario.perfis[0]);
     return ok(usuario);
   }],
 
   ["POST", /^\/logout$/, () => {
     guardarSessao(null);
-    return { status: 204, body: null };
+    return noContent();
   }],
 
   ["GET", /^\/me$/, () => ok(usuarioLogado())],
 
+  // ----- Aluno -----
+
   ["GET", /^\/aluno\/inicio$/, () => {
-    const { treino, ultima } = proximoTreino();
-    const ultimoTreino = ultima ? findTreino(ultima.treinoId) : null;
+    const rotina = rotinaAtiva();
+    if (!rotina) return notFound("Você ainda não tem uma rotina. Peça pra sua professora montar uma.");
+    const treino = proximoTreino(rotina);
+    if (!treino) return notFound("Sua rotina ainda não tem treinos.");
+    const ultima = sessoesDaRotina(rotina).at(-1);
     return ok({
       proximoTreino: {
-        id: treino.id,
-        letra: treino.letra,
-        nome: treino.nome,
-        totalExercicios: treino.exercicios.length,
-        totalSeries: contarSeries(treino),
+        id: treino.id, letra: treino.letra, nome: treino.nome,
+        totalExercicios: treino.exercicios.length, totalSeries: contarSeries(treino),
       },
-      treinouHoje: ultima?.data === isoLocal(new Date()),
-      ultimoFeito: ultima ? { letra: ultimoTreino.letra, nome: ultimoTreino.nome, data: ultima.data } : null,
-      semana: semana(),
+      treinouHoje: db.sessoes.some((s) => s.data === isoLocal(new Date())),
+      ultimoFeito: ultima ? { letra: ultima.letra, nome: ultima.treino, data: ultima.data } : null,
+      semana: semana(rotina),
       rotina: {
-        id: db.rotina.id,
-        nome: db.rotina.nome,
-        objetivo: db.rotina.objetivo,
-        tipoDivisao: db.rotina.tipoDivisao,
-        orientacoes: db.rotina.orientacoes,
-        treinos: db.rotina.treinos.map((t) => ({
-          id: t.id,
-          letra: t.letra,
-          nome: t.nome,
-          totalExercicios: t.exercicios.length,
-          ultimaData: ultimaDataDoTreino(t.id),
-          proximo: t.id === treino.id,
+        id: rotina.id, nome: rotina.nome, objetivo: rotina.objetivo, tipoDivisao: rotina.tipoDivisao,
+        orientacoes: rotina.orientacoes,
+        treinos: rotina.treinos.map((t) => ({
+          id: t.id, letra: t.letra, nome: t.nome, totalExercicios: t.exercicios.length,
+          ultimaData: ultimaDataDoTreino(t.id), proximo: t === treino,
         })),
       },
     });
   }],
 
   ["GET", /^\/aluno\/treinos\/(\d+)\/execucao$/, (m) => {
-    const treino = findTreino(Number(m[1]));
-    if (!treino) return notFound("Treino não encontrado");
+    const achado = acharTreino(Number(m[1]));
+    if (!achado || !achado.rotina.ativa) return notFound("Treino não encontrado.");
+    const { treino } = achado;
     return ok({
-      id: treino.id,
-      letra: treino.letra,
-      nome: treino.nome,
+      id: treino.id, letra: treino.letra, nome: treino.nome,
       exercicios: treino.exercicios.map((e, i) => ({
         id: e.id,
         ordem: i + 1,
@@ -294,26 +486,192 @@ const routes = [
         cargaPorHalter: e.exercicio.cargaPorHalter,
         descansoSegundos: e.descansoSegundos,
         observacao: e.observacao,
-        ultimaExecucao: ultimaExecucao(e),
+        ultimaExecucao: ultimaExecucao(e.exercicio.id),
         series: e.series,
       })),
     });
   }],
 
   ["POST", /^\/aluno\/sessoes$/, (_m, body) => {
-    const treino = findTreino(body?.treinoId);
-    if (!treino) return badRequest("Treino inválido");
-    if (!body.series?.length && !body.cardios?.length) {
-      return badRequest("Registre pelo menos uma série ou um cardio.");
+    const achado = acharTreino(body?.treinoId);
+    if (!achado || !achado.rotina.ativa) return badRequest("Treino inválido.");
+    if (!body.series?.length && !body.cardios?.length) return badRequest("Registre pelo menos uma série ou um cardio.");
+    const validas = new Set(achado.treino.exercicios.flatMap((e) => e.series.map((s) => s.id)));
+    if ((body.series ?? []).some((s) => !validas.has(s.seriePrevistaId))) {
+      return badRequest("O treino mudou enquanto você treinava. Recarregue a página.");
     }
-    const sessao = { id: id(), data: isoLocal(new Date()), ...body };
-    db.sessoes.push(sessao);
+    const sessao = registrar(body);
     save();
-    return { status: 201, body: { id: sessao.id } };
+    return created({ id: sessao.id });
+  }],
+
+  // ----- Professora -----
+
+  ["GET", /^\/professor\/inicio$/, () => ok({
+    totalAlunos: 1,
+    ultimosTreinos: [...db.sessoes]
+      .sort((a, b) => (a.registradaEm === b.registradaEm ? b.id - a.id : a.registradaEm < b.registradaEm ? 1 : -1))
+      .slice(0, 10)
+      .map(resumo),
+  })],
+
+  ["GET", /^\/professor\/alunos$/, () => ok([{
+    id: db.usuario.id,
+    nome: db.usuario.nome,
+    rotina: rotinaAtiva()?.nome ?? null,
+    ultimoTreino: sessoesOrdenadas().at(-1)?.data ?? null,
+  }])],
+
+  ["GET", /^\/professor\/alunos\/(\d+)$/, (m) => {
+    const erro = alunoNaoEncontrado(Number(m[1]));
+    if (erro) return erro;
+    const r = rotinaAtiva();
+    const proximo = r ? proximoTreino(r) : null;
+    const ultima = sessoesOrdenadas().at(-1);
+    return ok({
+      id: db.usuario.id,
+      nome: db.usuario.nome,
+      anotacoes: db.usuario.anotacoes,
+      rotina: r && {
+        id: r.id, nome: r.nome, objetivo: r.objetivo, dificuldade: r.dificuldade, tipoDivisao: r.tipoDivisao,
+        metaSemanal: metaSemanal(r), letras: r.treinos.map((t) => t.letra),
+        proximoTreino: proximo && { letra: proximo.letra, nome: proximo.nome },
+      },
+      semana: r ? semana(r) : null,
+      ultimoTreino: ultima ? resumo(ultima) : null,
+    });
+  }],
+
+  ["PUT", /^\/professor\/alunos\/(\d+)\/anotacoes$/, (m, body) => {
+    const erro = alunoNaoEncontrado(Number(m[1]));
+    if (erro) return erro;
+    if ((body?.anotacoes ?? "").length > 2000) return badRequest("As anotações podem ter no máximo 2000 caracteres.");
+    db.usuario.anotacoes = body?.anotacoes?.trim() || null;
+    save();
+    return noContent();
+  }],
+
+  ["POST", /^\/professor\/alunos\/(\d+)\/rotinas$/, (m, body) => {
+    const erro = alunoNaoEncontrado(Number(m[1])) ?? (erroDaRotina(body, true) && badRequest(erroDaRotina(body, true)));
+    if (erro) return erro;
+    for (const r of db.rotinas) r.ativa = false; // o aluno tem uma rotina ativa por vez
+    const rotina = {
+      id: id(), nome: body.nome.trim(), objetivo: body.objetivo, dificuldade: body.dificuldade,
+      tipoDivisao: body.tipoDivisao, ativa: true, dataInicio: isoLocal(new Date()),
+      treinosPorSemana: body.treinosPorSemana ?? (body.tipoDivisao === "SEQUENCIA" ? 3 : 1),
+      orientacoes: body.orientacoes?.trim() || null, treinos: [],
+    };
+    db.rotinas.push(rotina);
+    save();
+    return created({ id: rotina.id });
+  }],
+
+  ["GET", /^\/professor\/rotinas\/(\d+)$/, (m) => {
+    const rotina = acharRotina(Number(m[1]));
+    return rotina ? ok(rotinaResponse(rotina)) : notFound("Rotina não encontrada.");
+  }],
+
+  ["PUT", /^\/professor\/rotinas\/(\d+)$/, (m, body) => {
+    const rotina = acharRotina(Number(m[1]));
+    if (!rotina) return notFound("Rotina não encontrada.");
+    const dados = { ...body, tipoDivisao: body?.tipoDivisao ?? rotina.tipoDivisao };
+    const erro = erroDaRotina(dados, false);
+    if (erro) return badRequest(erro);
+    if (dados.tipoDivisao !== rotina.tipoDivisao) {
+      return badRequest("A divisão de uma rotina não muda depois de criada. Pra trocar, crie uma rotina nova.");
+    }
+    Object.assign(rotina, {
+      nome: dados.nome.trim(), objetivo: dados.objetivo, dificuldade: dados.dificuldade,
+      treinosPorSemana: dados.treinosPorSemana ?? rotina.treinosPorSemana,
+      orientacoes: dados.orientacoes?.trim() || null,
+    });
+    save();
+    return noContent();
+  }],
+
+  ["POST", /^\/professor\/rotinas\/(\d+)\/treinos$/, (m, body) => {
+    const rotina = acharRotina(Number(m[1]));
+    if (!rotina) return notFound("Rotina não encontrada.");
+    const letra = proximaLetra(rotina);
+    if (!letra) return badRequest("A rotina já tem o máximo de 26 treinos.");
+    const erro = erroDoTreino(body, rotina, null);
+    if (erro) return badRequest(erro);
+    const treino = {
+      id: id(), letra, nome: body.nome.trim(),
+      diaSemana: rotina.tipoDivisao === "DIA_DA_SEMANA" ? body.diaSemana : null,
+      exercicios: montarExercicios(body),
+    };
+    rotina.treinos.push(treino);
+    save();
+    return created({ id: treino.id });
+  }],
+
+  ["GET", /^\/professor\/treinos\/(\d+)$/, (m) => {
+    const achado = acharTreino(Number(m[1]));
+    if (!achado) return notFound("Treino não encontrado.");
+    const { rotina, treino } = achado;
+    return ok({
+      id: treino.id, letra: treino.letra, nome: treino.nome, diaSemana: treino.diaSemana,
+      rotina: {
+        id: rotina.id, nome: rotina.nome, tipoDivisao: rotina.tipoDivisao,
+        aluno: { id: db.usuario.id, nome: db.usuario.nome },
+        diasOcupados: rotina.treinos.filter((t) => t !== treino && t.diaSemana).map((t) => t.diaSemana),
+      },
+      exercicios: treino.exercicios.map((e) => ({
+        exercicio: e.exercicio,
+        descansoSegundos: e.descansoSegundos,
+        observacao: e.observacao,
+        series: e.series.map(({ tipo, repsMin, repsMax, carga, sobraAlvo }) => ({ tipo, repsMin, repsMax, carga, sobraAlvo })),
+      })),
+    });
+  }],
+
+  ["PUT", /^\/professor\/treinos\/(\d+)$/, (m, body) => {
+    const achado = acharTreino(Number(m[1]));
+    if (!achado) return notFound("Treino não encontrado.");
+    const { rotina, treino } = achado;
+    const erro = erroDoTreino(body, rotina, treino);
+    if (erro) return badRequest(erro);
+    treino.nome = body.nome.trim();
+    treino.diaSemana = rotina.tipoDivisao === "DIA_DA_SEMANA" ? body.diaSemana : null;
+    treino.exercicios = montarExercicios(body);
+    save();
+    return noContent();
+  }],
+
+  ["DELETE", /^\/professor\/treinos\/(\d+)$/, (m) => {
+    const achado = acharTreino(Number(m[1]));
+    if (!achado) return notFound("Treino não encontrado.");
+    if (db.sessoes.some((s) => s.treinoId === achado.treino.id)) {
+      return badRequest("Esse treino já foi feito pelo aluno e faz parte do histórico. Edite em vez de remover.");
+    }
+    achado.rotina.treinos = achado.rotina.treinos.filter((t) => t !== achado.treino);
+    save();
+    return noContent();
+  }],
+
+  ["GET", /^\/professor\/exercicios$/, () => ok(
+    [...db.catalogo].sort((a, b) => a.grupoMuscular.localeCompare(b.grupoMuscular, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR")),
+  )],
+
+  ["POST", /^\/professor\/exercicios$/, (_m, body) => {
+    const nome = body?.nome?.trim();
+    const grupoMuscular = body?.grupoMuscular?.trim();
+    if (!nome) return badRequest("Dê um nome pro exercício.");
+    if (!grupoMuscular) return badRequest("Informe o grupo muscular.");
+    if (db.catalogo.some((c) => c.nome.toLowerCase() === nome.toLowerCase())) {
+      return badRequest("Já existe um exercício com esse nome no catálogo.");
+    }
+    const exercicio = { id: id(), nome, grupoMuscular, cargaPorHalter: !!body.cargaPorHalter };
+    db.catalogo.push(exercicio);
+    save();
+    return created(exercicio);
   }],
 ];
 
 function ok(body) { return { status: 200, body: structuredClone(body) }; }
+function created(body) { return { status: 201, body: structuredClone(body) }; }
+function noContent() { return { status: 204, body: null }; }
 function notFound(mensagem) { return { status: 404, body: { mensagem } }; }
 function badRequest(mensagem) { return { status: 400, body: { mensagem } }; }
 

@@ -15,6 +15,27 @@ public interface SessaoRepository extends JpaRepository<Sessao, Long> {
 
     boolean existsByAlunoIdAndData(Long alunoId, LocalDate data);
 
+    boolean existsByTreinoId(Long treinoId);
+
+    /** O último treino do aluno, em qualquer rotina. */
+    Optional<Sessao> findFirstByAlunoIdOrderByDataDescIdDesc(Long alunoId);
+
+    /** Os treinos registrados mais recentes de todos os alunos da professora. */
+    @Query("""
+            select s from Sessao s
+            where s.aluno.professor.id = :professorId
+            order by s.registradaEm desc, s.id desc
+            """)
+    List<Sessao> buscarUltimasDosAlunos(Long professorId, Limit limite);
+
+    @Query("""
+            select new io.github.gvpoliveira.apptreino.repository.UltimaDataDoAluno(s.aluno.id, max(s.data))
+            from Sessao s
+            where s.aluno.professor.id = :professorId
+            group by s.aluno.id
+            """)
+    List<UltimaDataDoAluno> buscarUltimaDataPorAluno(Long professorId);
+
     /** Última sessão do aluno nesta rotina (a mais recente; no mesmo dia, a registrada por último). */
     Optional<Sessao> findFirstByAlunoIdAndTreinoRotinaIdOrderByDataDescIdDesc(Long alunoId, Long rotinaId);
 
