@@ -451,7 +451,7 @@ const routes = [
     const rotina = rotinaAtiva();
     if (!rotina) return notFound("Você ainda não tem uma rotina. Peça pra sua professora montar uma.");
     const treino = proximoTreino(rotina);
-    if (!treino) return notFound("Sua rotina ainda não tem treinos.");
+    if (!treino) return notFound("Sua rotina ainda não tem treinos. Assim que a professora montar, eles aparecem aqui.");
     const ultima = sessoesDaRotina(rotina).at(-1);
     return ok({
       proximoTreino: {

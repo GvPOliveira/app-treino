@@ -57,7 +57,7 @@ class RotinaProfessoraTest extends TesteDeIntegracao {
         // Sem treinos ainda: o aluno recebe o aviso
         mvc.perform(get("/api/aluno/inicio").with(logadoComo(aluno)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.mensagem").value("Sua rotina ainda não tem treinos."));
+                .andExpect(jsonPath("$.mensagem").value("Sua rotina ainda não tem treinos. Assim que a professora montar, eles aparecem aqui."));
     }
 
     @Test

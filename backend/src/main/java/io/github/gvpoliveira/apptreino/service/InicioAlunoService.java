@@ -44,7 +44,7 @@ public class InicioAlunoService {
                         "Você ainda não tem uma rotina. Peça pra sua professora montar uma."));
         LocalDate hoje = LocalDate.now(clock);
         Treino proximo = situacao.proximoTreino(alunoId, rotina, hoje)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Sua rotina ainda não tem treinos."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Sua rotina ainda não tem treinos. Assim que a professora montar, eles aparecem aqui."));
 
         return new InicioAlunoResponse(
                 new ProximoTreino(proximo.getId(), proximo.getLetra(), proximo.getNome(),
