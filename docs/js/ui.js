@@ -84,6 +84,14 @@ export function quandoComHora(instante) {
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${hora}`;
 }
 
+// duracao(45) -> "45 s"; duracao(90) -> "1 min 30 s"; duracao(120) -> "2 min"
+export function duracao(segundos) {
+  if (segundos < 60) return `${segundos} s`;
+  const min = Math.floor(segundos / 60);
+  const resto = segundos % 60;
+  return resto ? `${min} min ${resto} s` : `${min} min`;
+}
+
 // contar(1, "série", "séries") -> "1 série"; contar(3, ...) -> "3 séries"
 export const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
