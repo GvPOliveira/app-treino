@@ -23,7 +23,8 @@ public record ResumoSessao(
         Instant registradaEm,
         String observacao,
         Dor dor,
-        List<CardioFeito> cardios) {
+        List<CardioFeito> cardios,
+        List<Progressao> progressoes) {
 
     /** Nulo quando o aluno não informou. Nível 0 é "sem dor". */
     public record Dor(int nivel, Set<LocalDor> locais, String outroLocal) {
@@ -40,5 +41,9 @@ public record ResumoSessao(
     }
 
     public record CardioFeito(TipoCardio tipo, int minutos, Double velocidadeKmh, Double distanciaKm) {
+    }
+
+    /** O aluno usou mais carga do que o estipulado ({@code de}): a maior carga feita foi {@code para}. */
+    public record Progressao(String exercicio, boolean cargaPorHalter, double de, double para) {
     }
 }

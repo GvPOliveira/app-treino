@@ -52,6 +52,17 @@ public class SeriePrevista {
         this.sobraAlvo = sobraAlvo;
     }
 
+    /**
+     * O aluno fez mais carga do que a professora estipulou: a nova carga vira o estipulado,
+     * e o próximo treino já sugere ela. Só séries de trabalho com carga (aquecimento varia
+     * de um dia pro outro, e série sem carga não tem o que subir). Carga menor não muda nada.
+     */
+    public void progredirCarga(double feita) {
+        if (tipo == TipoSerie.TRABALHO && carga != null && feita > carga) {
+            carga = feita;
+        }
+    }
+
     public Long getId() {
         return id;
     }

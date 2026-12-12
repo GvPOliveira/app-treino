@@ -55,6 +55,12 @@ class AcompanhamentoTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.ultimosTreinos[0].registradaEm").value("2026-12-09T21:00:00Z"))
                 .andExpect(jsonPath("$.ultimosTreinos[0].dor").value(nullValue()))
                 .andExpect(jsonPath("$.ultimosTreinos[0].subirCarga").doesNotExist())
+                // Supino com os 40 estipulados (não progrediu); crucifixo com 40 e 12 estipulados (progrediu)
+                .andExpect(jsonPath("$.ultimosTreinos[0].progressoes", hasSize(1)))
+                .andExpect(jsonPath("$.ultimosTreinos[0].progressoes[0].exercicio").value("Crucifixo"))
+                .andExpect(jsonPath("$.ultimosTreinos[0].progressoes[0].cargaPorHalter").value(true))
+                .andExpect(jsonPath("$.ultimosTreinos[0].progressoes[0].de").value(12.0))
+                .andExpect(jsonPath("$.ultimosTreinos[0].progressoes[0].para").value(40.0))
                 .andExpect(jsonPath("$.ultimosTreinos[1].letra").value("A"));
     }
 

@@ -149,6 +149,8 @@ Validações (`400` com mensagem):
 
 O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) junto com cada série feita, pra que editar o treino depois não mude o histórico.
 
+Carga maior que a estipulada numa série de trabalho vira o novo estipulado dessa série: o próximo treino já sugere ela, e a professora vê a progressão no resumo do treino (`progressoes`). Carga menor não muda nada.
+
 ## Professora
 
 Todas as rotas exigem o perfil `PROFESSOR` e só enxergam os alunos vinculados à professora logada: aluno, rotina ou treino de outra professora responde `404`, como se não existisse.
@@ -165,12 +167,14 @@ Formato do resumo de um treino feito (`ResumoSessao`), usado no início e na fic
   "registradaEm": "2026-12-10T21:30:00Z",
   "observacao": "A polia estava ocupada.",
   "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": null },
-  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }]
+  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }],
+  "progressoes": [{ "exercicio": "Supino reto com barra", "cargaPorHalter": false, "de": 40, "para": 42.5 }]
 }
 ```
 
 - `dor` é `null` quando o aluno não respondeu.
-- O aviso de subir a carga não aparece aqui: é só do aluno (`ultimaExecucao.podeSubirCarga`).
+- `progressoes`: exercícios em que o aluno usou mais carga do que a estipulada naquele dia (só séries de trabalho com carga). `de` é a maior carga estipulada e `para` a maior carga feita.
+- O aviso de que o aluno *pode* subir a carga não aparece aqui: é só dele (`ultimaExecucao.podeSubirCarga`).
 
 ### `GET /api/professor/inicio`
 

@@ -24,11 +24,13 @@ export function textoDoCardio(c) {
   return texto;
 }
 
-// Selos de um treino registrado: dor (amarelo). O aviso de subir a carga é só do aluno.
+// Selos de um treino registrado: dor (amarelo) e progressão de carga (verde).
+// O aviso de "pode subir a carga" é só do aluno; aqui aparece quando ele de fato subiu.
 export function tagsDoTreino(treino) {
   const tags = [];
   const dor = textoDaDor(treino.dor);
   if (dor) tags.push(badge(dor, "warn"));
+  for (const p of treino.progressoes ?? []) tags.push(badge(`Subiu a carga: ${p.exercicio}`, "ok"));
   return tags;
 }
 
@@ -45,4 +47,9 @@ export function textoDaDivisao(tipoDivisao, metaSemanal) {
   return tipoDivisao === "SEQUENCIA"
     ? `Em sequência, ${metaSemanal} por semana`
     : "Por dia da semana";
+}
+
+// "Supino: de 40 para 42,5 kg" (com "por halter" quando é o caso)
+export function textoDaProgressao(p) {
+  return `${p.exercicio}: de ${num(p.de)} para ${num(p.para)} kg${p.cargaPorHalter ? " por halter" : ""}.`;
 }
