@@ -6,13 +6,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0F3533">
   <title>Rotina de dezembro</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/professora.js"></script>
 </head>
 <body>
 
   <header class="app-header">
     <a class="back-link" href="aluno-ficha.html">
-      <svg class="icon icon--sm"><use href="img/icons.svg#i-back"/></svg> Gabriel
+      <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> Gabriel
     </a>
     <!-- Vem da API: rotina (nome, objetivo, dificuldade, tipo de divisão, meta semanal) -->
     <h1 class="app-header__title">Rotina de dezembro</h1>
@@ -29,7 +30,7 @@
       <div class="card__head">
         <h2 class="card__title">Orientações gerais</h2>
         <a class="card__link" href="rotina-nova.html">
-          <svg class="icon icon--sm"><use href="img/icons.svg#i-edit"/></svg> Editar
+          <svg class="icon icon--sm"><use href="../img/icons.svg#i-edit"/></svg> Editar
         </a>
       </div>
       <p>Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.</p>
@@ -50,7 +51,7 @@
               <span class="list-item__title">Treino A: pernas</span>
               <span class="list-item__meta">5 exercícios, feito na segunda</span>
             </span>
-            <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
+            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
           </a>
         </li>
         <li>
@@ -70,20 +71,22 @@
               <span class="list-item__title">Treino C: costas e bíceps</span>
               <span class="list-item__meta">4 exercícios</span>
             </span>
-            <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
+            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
           </a>
         </li>
       </ol>
 
       <div class="card__actions">
         <button class="btn btn--soft btn--sm" type="button">
-          <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar treino D
+          <svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Adicionar treino D
         </button>
       </div>
     </section>
 
-    <a class="btn btn--outline" href="aluno/inicio.html">
-      <svg class="icon"><use href="img/icons.svg#i-eye"/></svg>
+    <!-- Ainda sem destino: a tela do aluno agora só abre pra quem é aluno.
+         A prévia vai precisar de uma rota da professora que monte a mesma visão. -->
+    <a class="btn btn--outline" href="#">
+      <svg class="icon"><use href="../img/icons.svg#i-eye"/></svg>
       Ver como o aluno vê
     </a>
 

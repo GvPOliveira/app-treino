@@ -202,6 +202,12 @@ button {
   padding-top: 12px;
 }
 
+/* "Sair" no canto direito do topo (o ".app-header" na frente ganha da cor do .btn-text) */
+.app-header .app-header__sair {
+  margin-left: auto;
+  color: var(--on-brand-soft);
+}
+
 .app-header__tags,
 .tags {
   display: flex;

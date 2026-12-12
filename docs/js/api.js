@@ -18,17 +18,25 @@ function csrfHeader() {
   return match ? { "X-XSRF-TOKEN": decodeURIComponent(match[1]) } : {};
 }
 
+// Troca de página. A promessa devolvida nunca termina: quem esperava a resposta
+// fica parado, em vez de seguir e mostrar um erro na tela que já está saindo.
+export function irPara(url) {
+  location.replace(url);
+  return new Promise(() => {});
+}
+
+// Endereço relativo a este arquivo (docs/js/api.js), não à página aberta:
+// funciona no Spring Boot (/login.html) e no GitHub Pages (/app-treino/login.html).
+export const PAGINA_DE_LOGIN = new URL("../login.html", import.meta.url).href;
+
 async function mock(method, path, body) {
   // Pequena espera pra simular a rede e testar os estados de carregando
   await new Promise((r) => setTimeout(r, 150));
   const res = handle(method, path, body);
-  if (res.status >= 400) throw new ApiError(res.status, res.body?.mensagem || "Erro");
-  return res.body;
+  return { status: res.status, data: res.body ?? null };
 }
 
-async function request(method, path, body) {
-  if (USE_MOCK) return mock(method, path, body);
-
+async function servidor(method, path, body) {
   const res = await fetch(API_BASE + path, {
     method,
     credentials: "same-origin", // manda o cookie de sessão do Spring Security
@@ -38,13 +46,16 @@ async function request(method, path, body) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-
-  if (res.status === 401) {
-    location.href = "/login.html";
-    throw new ApiError(401, "Sessão expirada");
-  }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.mensagem || "Erro ao falar com o servidor");
+  return { status: res.status, data };
+}
+
+async function request(method, path, body) {
+  const { status, data } = await (USE_MOCK ? mock : servidor)(method, path, body);
+
+  // Sem login (ou a sessão de 8 horas acabou): volta pra tela de entrar
+  if (status === 401) return irPara(PAGINA_DE_LOGIN);
+  if (status >= 400) throw new ApiError(status, data?.mensagem || "Erro ao falar com o servidor");
   return data;
 }
 
@@ -59,7 +70,11 @@ export const api = {
 // O Spring Security recebe login e senha como formulário, não como JSON.
 // Devolve o usuário logado: { id, nome, perfis }.
 export async function entrar(login, senha) {
-  if (USE_MOCK) return mock("POST", "/login", { login, senha });
+  if (USE_MOCK) {
+    const { status, data } = await mock("POST", "/login", { login, senha });
+    if (status >= 400) throw new ApiError(status, data?.mensagem || "Não foi possível entrar.");
+    return data;
+  }
 
   const res = await fetch(API_BASE + "/login", {
     method: "POST",
@@ -72,8 +87,14 @@ export async function entrar(login, senha) {
   return data;
 }
 
-// Ainda sem botão nas telas; fica pronto pra quando entrar o "Sair".
+// Encerra a sessão no servidor. Se a rede falhar, segue mesmo assim: quem chama
+// manda pro login, e a sessão expira sozinha depois de 8 horas.
 export async function sair() {
-  if (USE_MOCK) return;
-  await fetch(API_BASE + "/logout", { method: "POST", credentials: "same-origin", headers: csrfHeader() });
+  try {
+    if (USE_MOCK) {
+      await mock("POST", "/logout");
+    } else {
+      await fetch(API_BASE + "/logout", { method: "POST", credentials: "same-origin", headers: csrfHeader() });
+    }
+  } catch { /* sem rede: ignora */ }
 }

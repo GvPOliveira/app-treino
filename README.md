@@ -2,19 +2,22 @@
 
 App web de treino para professor e aluno: a professora monta rotinas e treinos, e o aluno registra cargas e repetições para ela acompanhar.
 
-**Ver as telas:** https://gvpoliveira.github.io/app-treino/
+**Ver as telas:** https://gvpoliveira.github.io/app-treino/ (modo demonstração, com dados de exemplo: entre com o usuário `professora` pra ver as telas dela; qualquer outro usuário entra como aluno)
 
 ## Status
 
 - **Aluno:** telas funcionando com o backend real (e com o mock no GitHub Pages).
-- **Professora:** protótipo estático, em conversão.
-- **Backend:** Spring Boot + PostgreSQL. Prontos: login e as rotas do aluno. Falta: as rotas da professora. O contrato está em [API.md](API.md).
+- **Professora:** protótipo estático, em conversão. As telas já só abrem para quem entra como professora.
+- **Backend:** Spring Boot + PostgreSQL. Prontos: login, contas por configuração e as rotas do aluno. Falta: as rotas da professora. O contrato está em [API.md](API.md).
 
 ## Telas
 
-**Professora**
+Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o login; com o perfil errado, para o início de quem está logado. Isso só organiza as telas. Quem protege os dados é o backend, que confere o perfil em toda rota da API.
 
-- Entrar
+- Entrar (`login.html`) e o endereço principal (`index.html`), que leva ao início do perfil
+
+**Professora** (`docs/professora/`)
+
 - Início: resumo dos alunos e últimos treinos
 - Alunos: lista com busca e data do último treino
 - Ficha do aluno: rotina atual, frequência da semana, último feedback e anotações
@@ -22,7 +25,7 @@ App web de treino para professor e aluno: a professora monta rotinas e treinos, 
 - Rotina: treinos de cada dia da semana
 - Montar treino: exercícios, séries, descanso e catálogo
 
-**Aluno**
+**Aluno** (`docs/aluno/`)
 
 - Início: treino de hoje, semana e rotina
 - Treino do dia: registro de carga e repetições por série
@@ -33,6 +36,7 @@ App web de treino para professor e aluno: a professora monta rotinas e treinos, 
 API.md                 contrato entre front e backend
 backend/               API REST (Spring Boot, JPA, PostgreSQL)
 ├── compose.yaml       PostgreSQL local com Docker
+├── segredos.exemplo.properties   modelo do arquivo com logins e senhas
 └── src/main/java/.../apptreino
     ├── controller/    rotas da API (só recebem e devolvem)
     ├── service/       regras do app
@@ -40,15 +44,20 @@ backend/               API REST (Spring Boot, JPA, PostgreSQL)
     ├── model/         entidades JPA e enums
     ├── dto/           formatos de entrada e saída da API
     ├── security/      login, sessão e CSRF
+    ├── usuarios/      cria as contas a partir da configuração
     ├── exception/     erros → { "mensagem": ... }
     └── dev/           dados de exemplo (perfil dev)
 docs/                  front (publicado no GitHub Pages)
-├── index.html         mapa com todas as telas
+├── index.html         manda pro início do perfil ou pro login
+├── telas.html         mapa com todas as telas (desenvolvimento)
+├── login.html
 ├── aluno/             telas do aluno
+├── professora/        telas da professora
 ├── css/ e img/        estilos e ícones
 └── js/
     ├── config.js      liga/desliga o modo de dados de exemplo
     ├── api.js         única porta de saída pro backend
+    ├── sessao.js      confere o perfil de cada tela e liga o "Sair"
     ├── ui.js          funções de tela compartilhadas
     ├── pages/         um script por tela
     └── mock/          "backend de mentira" usado no GitHub Pages
@@ -66,9 +75,14 @@ cd backend
 # 1. Banco: com Docker, o compose.yaml já cria os dois bancos
 docker compose up -d
 
-# 2. App com dados de exemplo (perfil dev). No Windows: mvnw.cmd no lugar de ./mvnw
+# 2. Contas: copie o modelo e preencha logins e senhas
+cp segredos.exemplo.properties segredos.properties
+
+# 3. App com dados de exemplo (perfil dev). No Windows: mvnw.cmd no lugar de ./mvnw
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+
+No PowerShell, o passo 2 é `copy segredos.exemplo.properties segredos.properties`, e o 3 precisa de aspas: `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"`.
 
 Sem Docker, com o PostgreSQL instalado no computador, crie os bancos uma vez (no `psql` ou no pgAdmin):
 
@@ -78,9 +92,22 @@ create database app_treino owner app_treino;
 create database app_treino_test owner app_treino;
 ```
 
-Abra http://localhost:8080/login.html e entre com `gabriel` (aluno) ou `professora`, senha `treino123`. As tabelas são criadas sozinhas pelo Flyway na primeira vez que o app sobe.
+Abra http://localhost:8080 e entre com uma das contas do `segredos.properties`. As tabelas são criadas sozinhas pelo Flyway na primeira vez que o app sobe.
 
-Os dados de exemplo são os mesmos do mock e só entram no perfil `dev`, com o banco vazio. Em produção, não use o perfil `dev` e passe o banco por variáveis de ambiente (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`).
+### Contas
+
+Não existe tela de cadastro: só entram as duas contas configuradas, uma professora e um aluno. Ao subir, o app cria as contas que faltam e atualiza o nome e a senha das que mudaram. A senha é guardada só como hash (BCrypt).
+
+- **No computador:** arquivo `backend/segredos.properties`, copiado do `segredos.exemplo.properties`. Ele está no `.gitignore` e nunca vai para o GitHub.
+- **Na nuvem:** variáveis de ambiente com os mesmos nomes em maiúsculas: `APP_USUARIOS_PROFESSORA_LOGIN`, `APP_USUARIOS_PROFESSORA_SENHA`, `APP_USUARIOS_PROFESSORA_NOME` e o mesmo com `ALUNO`.
+
+Se faltar a senha de uma conta, ou as duas tiverem o mesmo login, o app não sobe e diz o motivo no log.
+
+### Dados de exemplo
+
+No perfil `dev`, se ainda não existe nenhuma rotina, o app cria para o aluno configurado a mesma rotina e o mesmo histórico do mock. Em produção, não use o perfil `dev` e passe o banco por variáveis de ambiente (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`).
+
+Para começar do zero, apague as tabelas e suba o app de novo: com Docker, `docker compose down -v` e `docker compose up -d`; sem Docker, rode `drop schema public cascade; create schema public;` no banco `app_treino`.
 
 ### Testes
 
@@ -89,12 +116,12 @@ Os dados de exemplo são os mesmos do mock e só entram no perfil `dev`, com o b
 ```
 
 - `RegrasDaRotinaTest`: teste unitário das regras de próximo treino e da semana (sem Spring, sem banco);
-- `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026.
+- `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026;
+- `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração.
 
 ## Próximos passos
 
 - Rotas da professora (alunos, rotinas, treinos e catálogo) e converter as telas dela para dados dinâmicos
-- Cadastro dos usuários reais (hoje só existem os de exemplo)
-- Botão de sair nas telas (a rota `POST /api/logout` já existe)
+- Publicar na nuvem (servidor Java + PostgreSQL gerenciado, contas por variáveis de ambiente)
 - "Lembrar de mim" no login, pra não precisar entrar de novo no celular
 - Ajustar as telas com o retorno de quem vai usar

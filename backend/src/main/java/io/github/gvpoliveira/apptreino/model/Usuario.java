@@ -16,6 +16,7 @@ import jakarta.persistence.ManyToOne;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -53,13 +54,29 @@ public class Usuario {
 
     public Usuario(String nome, String login, String senhaCriptografada, Set<Perfil> perfis) {
         this.nome = nome;
-        this.login = login;
+        this.login = normalizarLogin(login);
         this.senha = senhaCriptografada;
         this.perfis.addAll(perfis);
     }
 
+    /**
+     * Login sem espaços nas pontas e sem maiúsculas: "Beto " e "beto" são o mesmo usuário.
+     * O teclado do celular costuma pôr a primeira letra maiúscula sozinho.
+     */
+    public static String normalizarLogin(String login) {
+        return login == null ? "" : login.strip().toLowerCase(Locale.ROOT);
+    }
+
     public void vincularProfessor(Usuario professor) {
         this.professor = professor;
+    }
+
+    public void alterarNome(String nome) {
+        this.nome = nome;
+    }
+
+    public void alterarSenha(String senhaCriptografada) {
+        this.senha = senhaCriptografada;
     }
 
     public Long getId() {

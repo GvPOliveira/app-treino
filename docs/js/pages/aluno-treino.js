@@ -5,6 +5,7 @@
 // treina: se a página fechar no meio do treino, nada se perde.
 
 import { api } from "../api.js";
+import { exigirPerfil } from "../sessao.js";
 import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
@@ -361,6 +362,7 @@ async function carregar() {
     return;
   }
   try {
+    await exigirPerfil("ALUNO");
     treino = await api.get(`/aluno/treinos/${treinoId}/execucao`);
   } catch (err) {
     $("#titulo").textContent = "Treino";
