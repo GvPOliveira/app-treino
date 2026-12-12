@@ -75,7 +75,11 @@ async function carregar() {
     partes.push(renderRotina(dados.rotina));
     conteudo.replaceChildren(...partes);
   } catch (e) {
-    showError(conteudo, "Não foi possível carregar seus treinos. Confira a internet e tente de novo.", carregar);
+    // 404: o aluno ainda não tem rotina (a mensagem vem da API)
+    const mensagem = e.status === 404
+      ? e.message
+      : "Não foi possível carregar seus treinos. Confira a internet e tente de novo.";
+    showError(conteudo, mensagem, carregar);
   }
 }
 

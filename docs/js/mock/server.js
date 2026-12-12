@@ -210,6 +210,9 @@ function ultimaExecucao(exercicioTreino) {
 // ---------- Rotas ----------
 
 const routes = [
+  // No mock qualquer login e senha entram, sempre como o aluno de exemplo
+  ["POST", /^\/login$/, () => ok(db.usuario)],
+
   ["GET", /^\/me$/, () => ok(db.usuario)],
 
   ["GET", /^\/aluno\/inicio$/, () => {

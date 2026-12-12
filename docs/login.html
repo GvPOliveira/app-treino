@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#0F3533">
   <title>Entrar</title>
   <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/pages/login.js"></script>
 </head>
 <body>
 
@@ -20,20 +21,21 @@
   </header>
 
   <main class="content">
-    <!-- Vai pro backend: login (e-mail e senha) -->
-    <form class="card" action="aluno/inicio.html">
+    <!-- Envio feito por js/pages/login.js (POST /api/login) -->
+    <form class="card" id="form-login">
       <div class="field">
-        <label class="field__label" for="email">E-mail</label>
-        <input class="input" id="email" name="email" type="email"
-               autocomplete="email" inputmode="email" placeholder="voce@email.com">
+        <label class="field__label" for="login">Usuário</label>
+        <input class="input" id="login" name="login" type="text" required
+               autocomplete="username" autocapitalize="none" spellcheck="false">
       </div>
       <div class="field">
         <label class="field__label" for="senha">Senha</label>
-        <input class="input" id="senha" name="senha" type="password"
+        <input class="input" id="senha" name="senha" type="password" required
                autocomplete="current-password">
       </div>
+      <p class="form-error is-hidden" id="erro" role="alert"></p>
       <div class="field">
-        <button class="btn" type="submit">Entrar</button>
+        <button class="btn" type="submit" id="entrar">Entrar</button>
       </div>
     </form>
 

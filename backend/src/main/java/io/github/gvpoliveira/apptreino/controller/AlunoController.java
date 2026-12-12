@@ -1,0 +1,59 @@
+package io.github.gvpoliveira.apptreino.controller;
+
+import io.github.gvpoliveira.apptreino.dto.ExecucaoTreinoResponse;
+import io.github.gvpoliveira.apptreino.dto.IdResponse;
+import io.github.gvpoliveira.apptreino.dto.InicioAlunoResponse;
+import io.github.gvpoliveira.apptreino.dto.NovaSessaoRequest;
+import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
+import io.github.gvpoliveira.apptreino.service.ExecucaoTreinoService;
+import io.github.gvpoliveira.apptreino.service.InicioAlunoService;
+import io.github.gvpoliveira.apptreino.service.SessaoService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Rotas do aluno. Só quem tem o perfil ALUNO chega aqui (ver SecurityConfig).
+ * <p>
+ * O controller só recebe e devolve: as regras ficam nos services. O id do aluno
+ * vem sempre do usuário logado, nunca da URL ou do corpo.
+ */
+@RestController
+@RequestMapping("/api/aluno")
+public class AlunoController {
+
+    private final InicioAlunoService inicioAlunoService;
+    private final ExecucaoTreinoService execucaoTreinoService;
+    private final SessaoService sessaoService;
+
+    public AlunoController(InicioAlunoService inicioAlunoService, ExecucaoTreinoService execucaoTreinoService,
+                           SessaoService sessaoService) {
+        this.inicioAlunoService = inicioAlunoService;
+        this.execucaoTreinoService = execucaoTreinoService;
+        this.sessaoService = sessaoService;
+    }
+
+    @GetMapping("/inicio")
+    public InicioAlunoResponse inicio(@AuthenticationPrincipal UsuarioLogado aluno) {
+        return inicioAlunoService.montar(aluno.getId());
+    }
+
+    @GetMapping("/treinos/{id}/execucao")
+    public ExecucaoTreinoResponse execucao(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado aluno) {
+        return execucaoTreinoService.montar(aluno.getId(), id);
+    }
+
+    @PostMapping("/sessoes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public IdResponse registrarSessao(@RequestBody @Valid NovaSessaoRequest dados,
+                                      @AuthenticationPrincipal UsuarioLogado aluno) {
+        return new IdResponse(sessaoService.registrar(aluno.getId(), dados));
+    }
+}

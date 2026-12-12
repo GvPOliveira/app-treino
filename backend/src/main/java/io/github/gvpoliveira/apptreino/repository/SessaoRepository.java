@@ -1,0 +1,50 @@
+package io.github.gvpoliveira.apptreino.repository;
+
+import io.github.gvpoliveira.apptreino.model.Sessao;
+import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+public interface SessaoRepository extends JpaRepository<Sessao, Long> {
+
+    boolean existsByAlunoIdAndData(Long alunoId, LocalDate data);
+
+    /** Última sessão do aluno nesta rotina (a mais recente; no mesmo dia, a registrada por último). */
+    Optional<Sessao> findFirstByAlunoIdAndTreinoRotinaIdOrderByDataDescIdDesc(Long alunoId, Long rotinaId);
+
+    @Query("""
+            select distinct s.data from Sessao s
+            where s.aluno.id = :alunoId
+              and s.data between :inicio and :fim
+            """)
+    Set<LocalDate> buscarDatasComTreino(Long alunoId, LocalDate inicio, LocalDate fim);
+
+    // "select new ..." monta o record direto na consulta, sem carregar as sessões inteiras
+    @Query("""
+            select new io.github.gvpoliveira.apptreino.repository.UltimaDataDoTreino(s.treino.id, max(s.data))
+            from Sessao s
+            where s.aluno.id = :alunoId
+              and s.treino.rotina.id = :rotinaId
+            group by s.treino.id
+            """)
+    List<UltimaDataDoTreino> buscarUltimaDataPorTreino(Long alunoId, Long rotinaId);
+
+    /** Sessões do aluno que têm séries do exercício (do catálogo) e do tipo pedidos, da mais recente pra mais antiga. */
+    @Query("""
+            select s from Sessao s
+            where s.aluno.id = :alunoId
+              and exists (
+                  select 1 from SerieFeita sf
+                  where sf.sessao = s
+                    and sf.exercicio.id = :exercicioId
+                    and sf.previstoTipo = :tipo)
+            order by s.data desc, s.id desc
+            """)
+    List<Sessao> buscarComExercicio(Long alunoId, Long exercicioId, TipoSerie tipo, Limit limite);
+}

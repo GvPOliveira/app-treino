@@ -1,0 +1,24 @@
+package io.github.gvpoliveira.apptreino.dto;
+
+import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/** Resposta de GET /api/aluno/treinos/{id}/execucao: o treino pronto pra executar. */
+public record ExecucaoTreinoResponse(Long id, String letra, String nome, List<ExercicioDoTreino> exercicios) {
+
+    /** O id é o do exercício dentro do treino (ExercicioTreino), não o do catálogo. */
+    public record ExercicioDoTreino(Long id, int ordem, String nome, String grupoMuscular, boolean cargaPorHalter,
+                                    Integer descansoSegundos, String observacao, UltimaExecucao ultimaExecucao,
+                                    List<SerieDoTreino> series) {
+    }
+
+    /** Só séries de trabalho: a maior carga e as repetições de cada série. */
+    public record UltimaExecucao(LocalDate data, double carga, List<Integer> reps) {
+    }
+
+    public record SerieDoTreino(Long id, int ordem, TipoSerie tipo, int repsMin, int repsMax, Double carga,
+                                Integer sobraAlvo) {
+    }
+}
