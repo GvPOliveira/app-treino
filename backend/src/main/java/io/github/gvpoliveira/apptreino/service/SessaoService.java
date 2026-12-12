@@ -1,0 +1,93 @@
+package io.github.gvpoliveira.apptreino.service;
+
+import io.github.gvpoliveira.apptreino.dto.NovaSessaoRequest;
+import io.github.gvpoliveira.apptreino.exception.RegraDeNegocioException;
+import io.github.gvpoliveira.apptreino.model.Cardio;
+import io.github.gvpoliveira.apptreino.model.SeriePrevista;
+import io.github.gvpoliveira.apptreino.model.Sessao;
+import io.github.gvpoliveira.apptreino.model.Treino;
+import io.github.gvpoliveira.apptreino.repository.SessaoRepository;
+import io.github.gvpoliveira.apptreino.repository.TreinoRepository;
+import io.github.gvpoliveira.apptreino.repository.UsuarioRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Registra o treino que o aluno fez hoje. */
+@Service
+public class SessaoService {
+
+    private final TreinoRepository treinoRepository;
+    private final SessaoRepository sessaoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final Clock clock;
+
+    public SessaoService(TreinoRepository treinoRepository, SessaoRepository sessaoRepository,
+                         UsuarioRepository usuarioRepository, Clock clock) {
+        this.treinoRepository = treinoRepository;
+        this.sessaoRepository = sessaoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.clock = clock;
+    }
+
+    /**
+     * O formato já foi conferido pelo @Valid no controller. Aqui ficam as regras que
+     * dependem do banco: o treino tem que ser da rotina ativa do aluno, e cada série
+     * tem que ser desse treino.
+     *
+     * @return id da sessão criada
+     */
+    @Transactional
+    public Long registrar(Long alunoId, NovaSessaoRequest dados) {
+        Treino treino = treinoRepository.buscarDaRotinaAtiva(dados.treinoId(), alunoId)
+                .orElseThrow(() -> new RegraDeNegocioException("Treino inválido."));
+
+        // getReferenceById não consulta o banco: só cria uma referência pro aluno (basta o id pra gravar)
+        Sessao sessao = new Sessao(usuarioRepository.getReferenceById(alunoId), treino, LocalDate.now(clock),
+                Instant.now(clock), textoOuNulo(dados.observacao()));
+
+        Map<Long, SeriePrevista> seriesDoTreino = seriesPorId(treino);
+        Set<Long> seriesJaRegistradas = new HashSet<>();
+        for (NovaSessaoRequest.SerieFeita serie : dados.series()) {
+            SeriePrevista prevista = seriesDoTreino.get(serie.seriePrevistaId());
+            if (prevista == null) {
+                throw new RegraDeNegocioException("Uma das séries não é deste treino. Recarregue a página.");
+            }
+            if (!seriesJaRegistradas.add(prevista.getId())) {
+                throw new RegraDeNegocioException("A mesma série foi enviada duas vezes.");
+            }
+            sessao.registrarSerie(prevista, serie.carga(), serie.reps(), serie.sobra());
+        }
+
+        for (NovaSessaoRequest.Cardio cardio : dados.cardios()) {
+            sessao.adicionarCardio(new Cardio(cardio.tipo(), cardio.minutos(), cardio.velocidadeKmh(),
+                    cardio.distanciaKm()));
+        }
+
+        NovaSessaoRequest.Dor dor = dados.dor();
+        if (dor != null) {
+            sessao.registrarDor(dor.nivel(), Set.copyOf(dor.locais()), textoOuNulo(dor.outroLocal()));
+        }
+
+        return sessaoRepository.save(sessao).getId();
+    }
+
+    private static Map<Long, SeriePrevista> seriesPorId(Treino treino) {
+        return treino.getExercicios().stream()
+                .flatMap(exercicio -> exercicio.getSeries().stream())
+                .collect(Collectors.toMap(SeriePrevista::getId, Function.identity()));
+    }
+
+    /** Texto em branco vira nulo no banco. */
+    private static String textoOuNulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.strip();
+    }
+}

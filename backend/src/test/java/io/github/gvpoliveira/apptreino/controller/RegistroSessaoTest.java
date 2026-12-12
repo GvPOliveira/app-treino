@@ -1,0 +1,189 @@
+package io.github.gvpoliveira.apptreino.controller;
+
+import io.github.gvpoliveira.apptreino.TesteDeIntegracao;
+import io.github.gvpoliveira.apptreino.model.Rotina;
+import io.github.gvpoliveira.apptreino.model.SeriePrevista;
+import io.github.gvpoliveira.apptreino.model.Treino;
+import io.github.gvpoliveira.apptreino.model.Usuario;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.sql.Date;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** POST /api/aluno/sessoes */
+class RegistroSessaoTest extends TesteDeIntegracao {
+
+    private Usuario professora;
+    private Usuario aluno;
+    private Treino treinoB;
+    private SeriePrevista primeiraDoSupino;
+    private SeriePrevista segundaDoSupino;
+
+    @BeforeEach
+    void criarRotina() {
+        professora = cenario.professora();
+        aluno = cenario.aluno("Gabriel", "gabriel", professora);
+        Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE);
+        treinoB = rotina.getTreinos().get(1);
+        primeiraDoSupino = treinoB.getExercicios().get(0).getSeries().get(0);
+        segundaDoSupino = treinoB.getExercicios().get(0).getSeries().get(1);
+    }
+
+    private ResultActions registrar(String json) throws Exception {
+        return mvc.perform(post("/api/aluno/sessoes").with(logadoComo(aluno)).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void registraOTreinoDeHojeComCopiaDoPrevisto() throws Exception {
+        String json = """
+                {
+                  "treinoId": %d,
+                  "series": [
+                    { "seriePrevistaId": %d, "carga": 42.5, "reps": 10, "sobra": 1 },
+                    { "seriePrevistaId": %d, "carga": 42.5, "reps": 8, "sobra": null }
+                  ],
+                  "cardios": [ { "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null } ],
+                  "observacao": "  A polia estava ocupada.  ",
+                  "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": "" }
+                }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId(), segundaDoSupino.getId());
+
+        registrar(json)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber());
+
+        Map<String, Object> sessao = jdbc.queryForMap("select * from sessao");
+        assertThat(sessao.get("data")).isEqualTo(Date.valueOf(HOJE));
+        assertThat(sessao.get("aluno_id")).isEqualTo(aluno.getId());
+        assertThat(sessao.get("observacao")).isEqualTo("A polia estava ocupada.");
+        assertThat(sessao.get("dor_nivel")).isEqualTo(3);
+        assertThat(sessao.get("dor_outro_local")).isNull();
+        assertThat(jdbc.queryForList("select local_dor from sessao_dor_local", String.class))
+                .containsExactly("TORNOZELO");
+        assertThat(jdbc.queryForMap("select tipo, minutos, velocidade_kmh from sessao_cardio"))
+                .containsEntry("tipo", "ESTEIRA").containsEntry("minutos", 20).containsEntry("velocidade_kmh", 6.5);
+
+        Map<String, Object> serie = jdbc.queryForMap(
+                "select * from serie_feita where serie_prevista_id = ?", primeiraDoSupino.getId());
+        assertThat(serie)
+                .containsEntry("carga", 42.5)
+                .containsEntry("reps", 10)
+                .containsEntry("sobra", 1)
+                .containsEntry("previsto_tipo", "TRABALHO")
+                .containsEntry("previsto_reps_min", 8)
+                .containsEntry("previsto_reps_max", 10)
+                .containsEntry("previsto_carga", 40.0)
+                .containsEntry("previsto_sobra_alvo", 2);
+
+        // E o início do aluno já reflete o treino feito
+        mvc.perform(get("/api/aluno/inicio").with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.treinouHoje").value(true))
+                .andExpect(jsonPath("$.ultimoFeito.letra").value("B"));
+        mvc.perform(get("/api/aluno/treinos/{id}/execucao", treinoB.getId()).with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.carga").value(42.5))
+                .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.reps").value(contains(10, 8)));
+    }
+
+    @Test
+    void semDorOsLocaisSaoIgnorados() throws Exception {
+        registrar("""
+                { "treinoId": %d, "cardios": [ { "tipo": "CORRIDA", "minutos": 30, "distanciaKm": 5 } ],
+                  "dor": { "nivel": 0, "locais": ["JOELHO"], "outroLocal": "costas" } }
+                """.formatted(treinoB.getId()))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForObject("select dor_nivel from sessao", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from sessao_dor_local", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select dor_outro_local from sessao", String.class)).isNull();
+    }
+
+    /** Cada caso: um corpo inválido e a mensagem que o aluno deve ver. %1$d = treino, %2$d = série. */
+    static Stream<Arguments> corposInvalidos() {
+        return Stream.of(
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [], \"cardios\": [] }",
+                        "Registre pelo menos uma série ou um cardio."),
+                Arguments.of("{ \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": 10 } ] }",
+                        "Informe o treino."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": -1, \"reps\": 10 } ] }",
+                        "A carga não pode ser negativa."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": -1 } ] }",
+                        "As repetições não podem ser negativas."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"reps\": 10 } ] }",
+                        "Informe a carga de todas as séries feitas."),
+                Arguments.of("{ \"treinoId\": %1$d, \"cardios\": [ { \"tipo\": \"ESTEIRA\", \"velocidadeKmh\": 6 } ] }",
+                        "No cardio, informe o tempo."),
+                Arguments.of("{ \"treinoId\": %1$d, \"cardios\": [ { \"tipo\": \"ESTEIRA\", \"minutos\": 20 } ] }",
+                        "No cardio, informe a velocidade ou a distância."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": 10 } ], \"dor\": { \"nivel\": 11 } }",
+                        "O nível de dor vai de 0 a 10."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": 10 } ], \"dor\": { \"nivel\": 2, \"outroLocal\": \"" + "x".repeat(61) + "\" } }",
+                        "O outro local de dor pode ter no máximo 60 caracteres."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": 10 } ], \"observacao\": \"" + "x".repeat(1001) + "\" }",
+                        "A observação pode ter no máximo 1000 caracteres."));
+    }
+
+    @ParameterizedTest
+    @MethodSource("corposInvalidos")
+    void corpoInvalidoResponde400ComMensagem(String json, String mensagem) throws Exception {
+        registrar(json.formatted(treinoB.getId(), primeiraDoSupino.getId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(mensagem));
+
+        assertThat(jdbc.queryForObject("select count(*) from sessao", Integer.class)).isZero();
+    }
+
+    @Test
+    void serieDeOutroTreinoResponde400() throws Exception {
+        Treino treinoA = treinoB.getRotina().getTreinos().get(0);
+        registrar("""
+                { "treinoId": %d, "series": [ { "seriePrevistaId": %d, "carga": 40, "reps": 10 } ] }
+                """.formatted(treinoA.getId(), primeiraDoSupino.getId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Uma das séries não é deste treino. Recarregue a página."));
+    }
+
+    @Test
+    void mesmaSerieDuasVezesResponde400() throws Exception {
+        registrar("""
+                { "treinoId": %d, "series": [
+                    { "seriePrevistaId": %d, "carga": 40, "reps": 10 },
+                    { "seriePrevistaId": %d, "carga": 40, "reps": 9 } ] }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId(), primeiraDoSupino.getId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("A mesma série foi enviada duas vezes."));
+    }
+
+    @Test
+    void treinoDeOutroAlunoResponde400() throws Exception {
+        Usuario outroAluno = cenario.aluno("Maria", "maria", professora);
+        Treino treinoDaMaria = cenario.rotinaEmSequencia(outroAluno, professora, HOJE).getTreinos().get(2);
+
+        registrar("""
+                { "treinoId": %d, "cardios": [ { "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6 } ] }
+                """.formatted(treinoDaMaria.getId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Treino inválido."));
+    }
+
+    @Test
+    void jsonMalformadoResponde400() throws Exception {
+        registrar("{ \"treinoId\": ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Requisição inválida. Confira os dados enviados."));
+    }
+}

@@ -1,12 +1,13 @@
 # Contrato da API
 
-Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/server.js` responde exatamente estes formatos; o backend Spring Boot vai implementar as mesmas rotas.
+Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/server.js` responde os mesmos formatos, e o backend Spring Boot (pasta `backend/`) implementa estas rotas.
 
 - Base: `/api` (mesmo endereço do front, então sem CORS)
 - Autenticação: sessão do Spring Security (cookie). Sem sessão válida, qualquer rota responde `401`.
+- CSRF: o backend manda o cookie `XSRF-TOKEN`; todo `POST`, `PUT` e `DELETE` precisa repetir o valor dele no cabeçalho `X-XSRF-TOKEN`, senão recebe `403`. O `api.js` já faz isso.
 - Datas: `"AAAA-MM-DD"`, no fuso de São Paulo
 - Erros: status HTTP + `{ "mensagem": "texto para mostrar ao usuário" }`
-- Regra de acesso: o aluno só acessa os próprios treinos e sessões; a professora só os alunos vinculados a ela. O backend confere isso pelo usuário logado, nunca pelo id que veio na URL.
+- Regra de acesso: o aluno só acessa os próprios treinos e sessões; a professora só os alunos vinculados a ela. O backend confere isso pelo usuário logado, nunca pelo id que veio na URL. Rotas `/api/aluno/**` exigem o perfil `ALUNO` (`403` para os outros).
 
 ## Enums
 
@@ -21,7 +22,20 @@ Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/ser
 | LocalDor | `TORNOZELO`, `JOELHO`, `OUTRO` |
 | StatusDia | `TREINOU`, `FALTOU`, `PREVISTO`, `HOJE`, `SEM_TREINO` |
 
-## Aluno
+## Login
+
+### `POST /api/login`
+
+Formulário (`application/x-www-form-urlencoded`), não JSON: campos `login` e `senha`. O login ignora maiúsculas e espaços nas pontas.
+
+- `200` com o usuário logado (mesmo formato de `GET /api/me`) e o cookie de sessão;
+- `401` com `{ "mensagem": "Usuário ou senha incorretos." }`.
+
+Depois do login, o front manda a professora para `professor-inicio.html` e o aluno para `aluno/inicio.html`.
+
+### `POST /api/logout`
+
+Encerra a sessão. Responde `204`.
 
 ### `GET /api/me`
 
@@ -29,12 +43,16 @@ Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/ser
 { "id": 1, "nome": "Gabriel", "perfis": ["ALUNO"] }
 ```
 
+## Aluno
+
 ### `GET /api/aluno/inicio`
 
 Próximo treino, semana e rotina ativa.
 
 - Rotina `SEQUENCIA`: o próximo é o treino seguinte ao último feito (depois do último, volta pro primeiro). Faltar um dia não muda a ordem. A semana não tem `FALTOU` nem `PREVISTO`.
-- Rotina `DIA_DA_SEMANA`: o próximo é o treino do dia de hoje. Dia com treino e sem sessão, já passado, é `FALTOU`; futuro é `PREVISTO`.
+- Rotina `DIA_DA_SEMANA`: o próximo é o treino do dia de hoje. Se hoje não tem treino, ou se o aluno já treinou hoje, é o do próximo dia que tiver treino. Dia com treino e sem sessão, já passado, é `FALTOU`; futuro é `PREVISTO`. Dias antes do início da rotina nunca são `FALTOU`.
+- `TREINOU` vale para qualquer sessão do aluno naquele dia.
+- Sem rotina ativa (ou rotina sem treinos): `404` com a mensagem para mostrar.
 
 ```json
 {
@@ -94,8 +112,9 @@ O treino pronto para executar, com a última execução de cada exercício.
 ```
 
 - `id` do exercício é o id do exercício **dentro do treino** (com ordem, descanso e séries), não o id do catálogo.
-- `ultimaExecucao` considera só as séries de trabalho; é `null` se nunca foi feito.
-- `sobraAlvo` é opcional (`null`).
+- `ultimaExecucao` é a sessão mais recente em que o aluno fez o exercício do catálogo, em qualquer treino ou rotina (o histórico continua depois de trocar de rotina). Considera só as séries de trabalho: `carga` é a maior, `reps` são as de cada série, em ordem. É `null` se nunca foi feito.
+- `sobraAlvo` é opcional (`null`); `carga` também pode ser `null` (exercício sem carga).
+- Treino que não é da rotina ativa do aluno: `404`.
 
 ### `POST /api/aluno/sessoes`
 
@@ -120,7 +139,11 @@ Validações (`400` com mensagem):
 - pelo menos uma série ou um cardio;
 - `carga` ≥ 0 e `reps` ≥ 0 em toda série;
 - cardio com `minutos` e com `velocidadeKmh` ou `distanciaKm`;
-- `dor.nivel` de 0 a 10; `outroLocal` até 60 caracteres; `observacao` até 1000.
+- `dor.nivel` de 0 a 10; `outroLocal` até 60 caracteres; `observacao` até 1000;
+- o treino tem que ser da rotina ativa do aluno (`"Treino inválido."`);
+- cada `seriePrevistaId` tem que ser desse treino, sem repetir.
+
+`series`, `cardios` e `dor` podem faltar. Com `dor.nivel` 0, `locais` e `outroLocal` são ignorados. Textos em branco são gravados como vazios (`null`).
 
 O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) junto com cada série feita, pra que editar o treino depois não mude o histórico.
 

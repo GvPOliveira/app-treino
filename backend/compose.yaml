@@ -1,0 +1,18 @@
+# PostgreSQL local para desenvolvimento e testes.
+# Subir: docker compose up -d    Parar: docker compose down
+# Cria dois bancos: app_treino (para rodar o app) e app_treino_test (para os testes).
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app_treino
+      POSTGRES_PASSWORD: app_treino
+      POSTGRES_DB: app_treino
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados:/var/lib/postgresql/data
+      - ./docker/criar-banco-de-teste.sql:/docker-entrypoint-initdb.d/criar-banco-de-teste.sql:ro
+
+volumes:
+  dados:

@@ -1,0 +1,98 @@
+package io.github.gvpoliveira.apptreino.dto;
+
+import io.github.gvpoliveira.apptreino.model.enums.LocalDor;
+import io.github.gvpoliveira.apptreino.model.enums.TipoCardio;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+/**
+ * Corpo de POST /api/aluno/sessoes.
+ * <p>
+ * As anotações (Bean Validation) conferem o formato: campos obrigatórios, limites e tamanhos.
+ * O que depende do banco (o treino é do aluno? a série é desse treino?) fica no SessaoService.
+ */
+public record NovaSessaoRequest(
+        @NotNull(message = "Informe o treino.")
+        Long treinoId,
+
+        List<@NotNull @Valid SerieFeita> series,
+
+        List<@NotNull @Valid Cardio> cardios,
+
+        @Size(max = 1000, message = "A observação pode ter no máximo 1000 caracteres.")
+        String observacao,
+
+        @Valid
+        Dor dor) {
+
+    // Construtor compacto do record: troca listas ausentes (null) por listas vazias
+    public NovaSessaoRequest {
+        series = series == null ? List.of() : series;
+        cardios = cardios == null ? List.of() : cardios;
+    }
+
+    @AssertTrue(message = "Registre pelo menos uma série ou um cardio.")
+    public boolean isSerieOuCardioInformado() {
+        return !series.isEmpty() || !cardios.isEmpty();
+    }
+
+    public record SerieFeita(
+            @NotNull(message = "Informe a série prevista.")
+            Long seriePrevistaId,
+
+            @NotNull(message = "Informe a carga de todas as séries feitas.")
+            @PositiveOrZero(message = "A carga não pode ser negativa.")
+            Double carga,
+
+            @NotNull(message = "Informe as repetições de todas as séries feitas.")
+            @PositiveOrZero(message = "As repetições não podem ser negativas.")
+            Integer reps,
+
+            @PositiveOrZero(message = "As repetições que sobraram não podem ser negativas.")
+            Integer sobra) {
+    }
+
+    public record Cardio(
+            @NotNull(message = "Informe o tipo de cardio.")
+            TipoCardio tipo,
+
+            @NotNull(message = "No cardio, informe o tempo.")
+            @Positive(message = "No cardio, o tempo tem que ser maior que zero.")
+            Integer minutos,
+
+            @Positive(message = "No cardio, a velocidade tem que ser maior que zero.")
+            Double velocidadeKmh,
+
+            @Positive(message = "No cardio, a distância tem que ser maior que zero.")
+            Double distanciaKm) {
+
+        @AssertTrue(message = "No cardio, informe a velocidade ou a distância.")
+        public boolean isVelocidadeOuDistanciaInformada() {
+            return velocidadeKmh != null || distanciaKm != null;
+        }
+    }
+
+    public record Dor(
+            @NotNull(message = "Informe o nível de dor.")
+            @Min(value = 0, message = "O nível de dor vai de 0 a 10.")
+            @Max(value = 10, message = "O nível de dor vai de 0 a 10.")
+            Integer nivel,
+
+            List<@NotNull LocalDor> locais,
+
+            @Size(max = 60, message = "O outro local de dor pode ter no máximo 60 caracteres.")
+            String outroLocal) {
+
+        public Dor {
+            locais = locais == null ? List.of() : locais;
+        }
+    }
+}
