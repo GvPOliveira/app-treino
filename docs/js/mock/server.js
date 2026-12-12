@@ -289,32 +289,20 @@ function ultimaExecucao(exercicioId) {
   for (const sessao of sessoesOrdenadas().reverse()) {
     const feitas = sessao.series.filter((s) => s.exercicioId === exercicioId && s.tipo === TR);
     if (feitas.length) {
-      return { data: sessao.data, carga: Math.max(...feitas.map((s) => s.carga)), reps: feitas.map((s) => s.reps) };
+      return {
+        data: sessao.data,
+        carga: Math.max(...feitas.map((s) => s.carga)),
+        reps: feitas.map((s) => s.reps),
+        podeSubirCarga: podeSubir(feitas),
+      };
     }
   }
   return null;
 }
 
-// Exercícios em que o aluno bateu o máximo da faixa em todas as séries de trabalho (SugestaoDeCarga)
-function prontosPraSubir(series) {
-  const porExercicio = new Map();
-  for (const s of series.filter((s) => s.tipo === TR)) {
-    if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, []);
-    porExercicio.get(s.exercicioId).push(s);
-  }
-  const prontos = [];
-  for (const lista of porExercicio.values()) {
-    const bateu = lista.every((s) => s.reps >= s.previstoRepsMax && (s.previstoCarga == null || s.carga >= s.previstoCarga));
-    if (bateu) {
-      prontos.push({
-        exercicio: lista[0].nome,
-        carga: Math.min(...lista.map((s) => s.carga)),
-        reps: Math.max(...lista.map((s) => s.previstoRepsMax)),
-      });
-    }
-  }
-  return prontos;
-}
+// Na última vez bateu o máximo da faixa em todas as séries de trabalho, com a carga prevista (SugestaoDeCarga)
+const podeSubir = (feitas) =>
+  feitas.length > 0 && feitas.every((s) => s.reps >= s.previstoRepsMax && (s.previstoCarga == null || s.carga >= s.previstoCarga));
 
 // Guarda a sessão com uma cópia do previsto em cada série, como o backend faz:
 // assim editar o treino depois não muda o histórico
@@ -354,7 +342,6 @@ function resumo(sessao) {
     observacao: sessao.observacao,
     dor: sessao.dor,
     cardios: sessao.cardios,
-    subirCarga: prontosPraSubir(sessao.series),
   };
 }
 

@@ -1,6 +1,5 @@
 package io.github.gvpoliveira.apptreino.service;
 
-import io.github.gvpoliveira.apptreino.dto.ResumoSessao.SubirCarga;
 import io.github.gvpoliveira.apptreino.model.Exercicio;
 import io.github.gvpoliveira.apptreino.model.ExercicioTreino;
 import io.github.gvpoliveira.apptreino.model.Rotina;
@@ -43,47 +42,45 @@ class SugestaoDeCargaTest {
     }
 
     @Test
-    void maximoDaFaixaEmTodasAsSeriesDeTrabalhoComACargaPrevistaEstaPronto() {
+    void maximoDaFaixaEmTodasAsSeriesDeTrabalhoComACargaPrevistaPodeSubir() {
         registrar(supino, 0, 20, 5);  // aquecimento fraco não conta
         registrar(supino, 1, 40, 10);
         registrar(supino, 2, 42, 11);
 
-        assertThat(SugestaoDeCarga.prontosPraSubir(sessao.getSeries()))
-                .containsExactly(new SubirCarga("Supino", 40, 10)); // a menor carga usada
+        assertThat(SugestaoDeCarga.podeSubir(sessao.getSeries())).isTrue();
     }
 
     @Test
-    void umaSerieAbaixoDoMaximoNaoEstaPronto() {
+    void umaSerieAbaixoDoMaximoAindaNaoPode() {
         registrar(supino, 1, 40, 10);
         registrar(supino, 2, 40, 9);
 
-        assertThat(SugestaoDeCarga.prontosPraSubir(sessao.getSeries())).isEmpty();
+        assertThat(SugestaoDeCarga.podeSubir(sessao.getSeries())).isFalse();
     }
 
     @Test
-    void cargaAbaixoDaPrevistaNaoEstaPronto() {
+    void cargaAbaixoDaPrevistaAindaNaoPode() {
         registrar(supino, 1, 35, 10);
         registrar(supino, 2, 35, 10);
 
-        assertThat(SugestaoDeCarga.prontosPraSubir(sessao.getSeries())).isEmpty();
+        assertThat(SugestaoDeCarga.podeSubir(sessao.getSeries())).isFalse();
     }
 
     @Test
-    void cadaExercicioEhAvaliadoSeparadoNaOrdemEmQueFoiFeito() {
-        registrar(crucifixo, 0, 12, 12);
-        registrar(supino, 1, 40, 8);
-        registrar(supino, 2, 40, 8);
+    void exercicioSemCargaPrevistaSoOlhaAsRepeticoes() {
+        ExercicioTreino flexao = sessao.getTreino()
+                .adicionarExercicio(new Exercicio("Flexão", "Peito", false), 60, null)
+                .adicionarSerie(TRABALHO, 10, 15, null, null);
+        registrar(flexao, 0, 0, 15);
 
-        assertThat(SugestaoDeCarga.prontosPraSubir(sessao.getSeries()))
-                .extracting(SubirCarga::exercicio)
-                .containsExactly("Crucifixo");
+        assertThat(SugestaoDeCarga.podeSubir(sessao.getSeries())).isTrue();
     }
 
     @Test
-    void soAquecimentoNaoGeraSugestao() {
+    void soAquecimentoNaoGeraAviso() {
         registrar(supino, 0, 20, 15);
 
-        assertThat(SugestaoDeCarga.prontosPraSubir(sessao.getSeries())).isEmpty();
+        assertThat(SugestaoDeCarga.podeSubir(sessao.getSeries())).isFalse();
     }
 
     private void registrar(ExercicioTreino exercicio, int indiceDaSerie, double carga, int reps) {

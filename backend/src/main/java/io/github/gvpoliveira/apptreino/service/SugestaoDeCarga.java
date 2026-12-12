@@ -1,23 +1,18 @@
 package io.github.gvpoliveira.apptreino.service;
 
-import io.github.gvpoliveira.apptreino.dto.ResumoSessao.SubirCarga;
-import io.github.gvpoliveira.apptreino.model.Exercicio;
 import io.github.gvpoliveira.apptreino.model.SerieFeita;
 import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Quando a professora pode subir a carga de um exercício. É a mesma regra que o aluno
- * vê na tela de treino ("Hora de subir a carga"), calculada sobre o que ele registrou:
+ * Se o aluno já pode subir a carga de um exercício, olhando a última vez que ele fez:
  * <ul>
  *   <li>só as séries de trabalho contam (aquecimento não);</li>
  *   <li>em todas elas o aluno fez o máximo da faixa de repetições ou mais;</li>
  *   <li>e com a carga prevista ou mais (se ele baixou o peso, ainda não é hora).</li>
  * </ul>
+ * Só o aluno vê esse aviso, na tela do treino: quem decide subir a carga é ele.
  * Classe sem Spring e sem banco, pra testar com teste unitário puro.
  */
 final class SugestaoDeCarga {
@@ -25,24 +20,12 @@ final class SugestaoDeCarga {
     private SugestaoDeCarga() {
     }
 
-    static List<SubirCarga> prontosPraSubir(List<SerieFeita> series) {
-        // LinkedHashMap mantém a ordem em que os exercícios foram feitos
-        Map<Exercicio, List<SerieFeita>> trabalhoPorExercicio = new LinkedHashMap<>();
-        for (SerieFeita serie : series) {
-            if (serie.getPrevistoTipo() == TipoSerie.TRABALHO) {
-                trabalhoPorExercicio.computeIfAbsent(serie.getExercicio(), e -> new ArrayList<>()).add(serie);
-            }
-        }
-
-        List<SubirCarga> prontos = new ArrayList<>();
-        trabalhoPorExercicio.forEach((exercicio, trabalho) -> {
-            if (trabalho.stream().allMatch(SugestaoDeCarga::bateuOMaximo)) {
-                double carga = trabalho.stream().mapToDouble(SerieFeita::getCarga).min().orElseThrow();
-                int reps = trabalho.stream().mapToInt(SerieFeita::getPrevistoRepsMax).max().orElseThrow();
-                prontos.add(new SubirCarga(exercicio.getNome(), carga, reps));
-            }
-        });
-        return prontos;
+    /** {@code series}: as séries feitas de um exercício numa sessão. */
+    static boolean podeSubir(List<SerieFeita> series) {
+        List<SerieFeita> trabalho = series.stream()
+                .filter(serie -> serie.getPrevistoTipo() == TipoSerie.TRABALHO)
+                .toList();
+        return !trabalho.isEmpty() && trabalho.stream().allMatch(SugestaoDeCarga::bateuOMaximo);
     }
 
     private static boolean bateuOMaximo(SerieFeita serie) {

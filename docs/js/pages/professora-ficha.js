@@ -4,7 +4,7 @@
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import {
-  $, fromTemplate, fill, renderWeek, quando, quandoComHora, iniciais, num, paramNumero, toast, showError,
+  $, fromTemplate, fill, renderWeek, quando, quandoComHora, iniciais, paramNumero, toast, showError,
   OBJETIVOS, DIFICULDADES,
 } from "../ui.js";
 import { textoDaDor, textoDoCardio } from "./professora-comum.js";
@@ -55,11 +55,6 @@ function renderUltimo(t) {
   if (dor) {
     fill(card, { dor: `${dor}.` });
     card.querySelector('[data-role="dor"]').classList.remove("is-hidden");
-  }
-  for (const s of t.subirCarga) {
-    const aviso = fromTemplate("tpl-subir");
-    fill(aviso, { texto: `${s.exercicio}: ${s.reps} repetições ou mais em todas as séries de trabalho com ${num(s.carga)} kg.` });
-    card.append(aviso);
   }
   return card;
 }

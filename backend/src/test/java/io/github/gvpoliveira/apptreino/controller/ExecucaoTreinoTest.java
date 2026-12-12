@@ -65,7 +65,19 @@ class ExecucaoTreinoTest extends TesteDeIntegracao {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.data").value("2026-12-08"))
                 .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.carga").value(50.0))
-                .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.reps").value(contains(10, 9)));
+                .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.reps").value(contains(10, 9)))
+                // da última vez não fez 10 nas duas séries de trabalho (faixa de 8 a 10)
+                .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.podeSubirCarga").value(false));
+    }
+
+    @Test
+    void ultimaExecucaoAvisaQuandoOAlunoJaPodeSubirACarga() throws Exception {
+        Treino a = rotina.getTreinos().get(0);
+        cenario.treinou(aluno, a, HOJE.minusDays(2), 50, 10, 10); // máximo da faixa com a carga prevista
+
+        mvc.perform(get("/api/aluno/treinos/{id}/execucao", a.getId()).with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercicios[0].ultimaExecucao.podeSubirCarga").value(true));
     }
 
     @Test

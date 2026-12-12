@@ -104,7 +104,7 @@ O treino pronto para executar, com a última execução de cada exercício.
       "cargaPorHalter": true,
       "descansoSegundos": 60,
       "observacao": "Desce em 3 segundos",
-      "ultimaExecucao": { "data": "2026-12-05", "carga": 12, "reps": [12, 11, 10] },
+      "ultimaExecucao": { "data": "2026-12-05", "carga": 12, "reps": [12, 11, 10], "podeSubirCarga": false },
       "series": [
         { "id": 1012, "ordem": 1, "tipo": "TRABALHO", "repsMin": 10, "repsMax": 12, "carga": 12, "sobraAlvo": 2 }
       ]
@@ -114,7 +114,7 @@ O treino pronto para executar, com a última execução de cada exercício.
 ```
 
 - `id` do exercício é o id do exercício **dentro do treino** (com ordem, descanso e séries), não o id do catálogo.
-- `ultimaExecucao` é a sessão mais recente em que o aluno fez o exercício do catálogo, em qualquer treino ou rotina (o histórico continua depois de trocar de rotina). Considera só as séries de trabalho: `carga` é a maior, `reps` são as de cada série, em ordem. É `null` se nunca foi feito.
+- `ultimaExecucao` é a sessão mais recente em que o aluno fez o exercício do catálogo, em qualquer treino ou rotina (o histórico continua depois de trocar de rotina). Considera só as séries de trabalho: `carga` é a maior, `reps` são as de cada série, em ordem. `podeSubirCarga` é `true` quando, nessa vez, o aluno fez o máximo da faixa em todas as séries de trabalho com a carga prevista ou mais. É `null` se nunca foi feito.
 - `sobraAlvo` é opcional (`null`); `carga` também pode ser `null` (exercício sem carga).
 - Treino que não é da rotina ativa do aluno: `404`.
 
@@ -165,13 +165,12 @@ Formato do resumo de um treino feito (`ResumoSessao`), usado no início e na fic
   "registradaEm": "2026-12-10T21:30:00Z",
   "observacao": "A polia estava ocupada.",
   "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": null },
-  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }],
-  "subirCarga": [{ "exercicio": "Supino reto com barra", "carga": 40, "reps": 10 }]
+  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }]
 }
 ```
 
 - `dor` é `null` quando o aluno não respondeu.
-- `subirCarga`: exercícios em que o aluno fez o máximo da faixa em todas as séries de trabalho, com a carga prevista ou mais. `carga` é a menor carga usada e `reps` o máximo da faixa.
+- O aviso de subir a carga não aparece aqui: é só do aluno (`ultimaExecucao.podeSubirCarga`).
 
 ### `GET /api/professor/inicio`
 

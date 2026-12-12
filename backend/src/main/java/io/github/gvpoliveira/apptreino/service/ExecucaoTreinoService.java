@@ -76,6 +76,6 @@ public class ExecucaoTreinoService {
 
         double maiorCarga = seriesDeTrabalho.stream().mapToDouble(SerieFeita::getCarga).max().orElse(0);
         List<Integer> reps = seriesDeTrabalho.stream().map(SerieFeita::getReps).toList();
-        return new UltimaExecucao(sessao.getData(), maiorCarga, reps);
+        return new UltimaExecucao(sessao.getData(), maiorCarga, reps, SugestaoDeCarga.podeSubir(seriesDeTrabalho));
     }
 }
