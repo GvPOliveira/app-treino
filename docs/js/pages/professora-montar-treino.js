@@ -1,0 +1,471 @@
+// Página: montar ou editar um treino (professora/montar-treino.html)
+//   ?rotina=ROTINA_ID  treino novo   ->  POST /professor/rotinas/{id}/treinos
+//   ?id=TREINO_ID      editar treino ->  PUT  /professor/treinos/{id}  (e DELETE pra remover)
+// O catálogo vem de GET /professor/exercicios; exercício novo vai em POST /professor/exercicios.
+//
+// Como a tela funciona: o treino inteiro fica num array (exercicios). Digitar num campo só
+// atualiza o array; mudanças de estrutura (adicionar, remover, mover, trocar tipo da série)
+// atualizam o array e desenham a lista de novo a partir dele. Assim a tela nunca fica
+// diferente do que vai ser enviado.
+
+import { api } from "../api.js";
+import { exigirPerfil } from "../sessao.js";
+import { $, fromTemplate, fill, parseNum, paramNumero, toast, showError, DIAS_DA_SEMANA } from "../ui.js";
+import { proximaLetra } from "./professora-comum.js";
+
+const treinoId = paramNumero("id");
+const rotinaDoEndereco = paramNumero("rotina");
+const conteudo = $("#conteudo");
+
+let rotina;          // { id, nome, tipoDivisao, aluno, diasOcupados }
+let catalogo = [];   // [{ id, nome, grupoMuscular, cargaPorHalter }]
+let exercicios = []; // o treino sendo montado
+let alterado = false;
+let saindo = false;
+
+const TIPOS = {
+  AQUECIMENTO: { curto: "aquec.", longo: "aquecimento", classe: "set--warmup" },
+  TRABALHO: { curto: "trab.", longo: "trabalho", classe: "set--work" },
+};
+
+// ---------- Estado ----------
+
+function serie(tipo = "TRABALHO", repsMin = 10, repsMax = 12) {
+  // carga fica como texto enquanto ela digita ("22,5"); vira número só ao salvar
+  return { tipo, repsMin, repsMax, carga: "", sobraAlvo: null };
+}
+
+function novoExercicio(ex) {
+  const anterior = exercicios.at(-1);
+  return {
+    exercicio: ex,
+    descansoSegundos: anterior?.descansoSegundos ?? 60,
+    observacao: "",
+    series: [serie(), serie(), serie()],
+  };
+}
+
+function doServidor(e) {
+  return {
+    exercicio: e.exercicio,
+    descansoSegundos: e.descansoSegundos,
+    observacao: e.observacao ?? "",
+    series: e.series.map((s) => ({
+      ...s,
+      carga: s.carga == null ? "" : String(s.carga).replace(".", ","),
+    })),
+  };
+}
+
+const inteiroOuNulo = (valor) => (String(valor).trim() === "" ? null : Math.trunc(Number(valor)));
+
+// ---------- Exercícios ----------
+
+const metaDoExercicio = (ex) => `${ex.grupoMuscular}${ex.cargaPorHalter ? ", carga por halter" : ""}`;
+
+function renderSerie(s, j, nomeExercicio, sozinha) {
+  const tr = fromTemplate("tpl-serie");
+  const tipo = TIPOS[s.tipo];
+  const n = j + 1;
+  tr.classList.add(tipo.classe);
+  tr.dataset.serie = j;
+
+  const botaoTipo = tr.querySelector('[data-acao="trocar-tipo"]');
+  const small = document.createElement("small");
+  small.textContent = tipo.curto;
+  botaoTipo.append(String(n), small);
+  botaoTipo.setAttribute("aria-label", `Série ${n}, ${tipo.longo}. Toque para trocar o tipo`);
+
+  const campos = {
+    repsMin: `Mínimo de repetições da série ${n}`,
+    repsMax: `Máximo de repetições da série ${n}`,
+    carga: `Carga da série ${n} em kg (opcional)`,
+    sobraAlvo: `Repetições sobrando na série ${n} (opcional)`,
+  };
+  for (const [campo, rotulo] of Object.entries(campos)) {
+    const input = tr.querySelector(`[data-input="${campo}"]`);
+    input.value = s[campo] ?? "";
+    input.setAttribute("aria-label", `${rotulo}, ${nomeExercicio}`);
+  }
+
+  const remover = tr.querySelector('[data-acao="remover-serie"]');
+  remover.setAttribute("aria-label", `Remover série ${n}`);
+  remover.disabled = sozinha; // todo exercício precisa de pelo menos uma série
+  return tr;
+}
+
+function renderExercicio(item, i) {
+  const card = fromTemplate("tpl-exercicio");
+  const ex = item.exercicio;
+  card.dataset.indice = i;
+  fill(card, {
+    numero: i + 1,
+    nome: ex.nome,
+    meta: metaDoExercicio(ex),
+    colunaCarga: ex.cargaPorHalter ? "Kg/halter" : "Carga",
+  });
+
+  const acoes = {
+    subir: [`Mover ${ex.nome} para cima`, i === 0],
+    descer: [`Mover ${ex.nome} para baixo`, i === exercicios.length - 1],
+    "remover-exercicio": [`Remover ${ex.nome}`, false],
+  };
+  for (const [acao, [rotulo, desligado]] of Object.entries(acoes)) {
+    const b = card.querySelector(`[data-acao="${acao}"]`);
+    b.setAttribute("aria-label", rotulo);
+    b.disabled = desligado;
+  }
+
+  const tbody = card.querySelector('[data-role="series"]');
+  item.series.forEach((s, j) => tbody.append(renderSerie(s, j, ex.nome, item.series.length === 1)));
+
+  // Rótulos ligados aos campos por id (cada card precisa de ids diferentes)
+  for (const [campo, rotulo] of [["descansoSegundos", "descanso"], ["observacao", "observacao"]]) {
+    const input = card.querySelector(`[data-input="${campo}"]`);
+    input.id = `${rotulo}-${i}`;
+    input.value = item[campo] ?? "";
+    card.querySelector(`[data-for="${rotulo}"]`).htmlFor = input.id;
+  }
+  return card;
+}
+
+// Desenha a lista de novo. "foco" devolve o foco pra um controle depois de redesenhar,
+// senão quem usa leitor de tela ou teclado perde o lugar.
+function renderExercicios(foco) {
+  $("#exercicios").replaceChildren(...exercicios.map(renderExercicio));
+  $("#sem-exercicios").classList.toggle("is-hidden", exercicios.length > 0);
+  if (foco) {
+    const card = $(`#exercicios > [data-indice="${foco.indice}"]`);
+    const alvo = card?.querySelector(foco.seletor);
+    if (alvo && !alvo.disabled) alvo.focus();
+    else card?.querySelector("button:not(:disabled)")?.focus();
+  }
+}
+
+function mudou() {
+  alterado = true;
+  $("#erro").classList.add("is-hidden");
+}
+
+function aoDigitar(ev) {
+  const input = ev.target.closest("[data-input]");
+  const card = ev.target.closest("[data-indice]");
+  if (!input || !card) return;
+  const item = exercicios[Number(card.dataset.indice)];
+  const campo = input.dataset.input;
+  const linha = input.closest("[data-serie]");
+
+  if (linha) {
+    const s = item.series[Number(linha.dataset.serie)];
+    s[campo] = campo === "carga" ? input.value : inteiroOuNulo(input.value);
+  } else {
+    item[campo] = campo === "observacao" ? input.value : inteiroOuNulo(input.value);
+  }
+  mudou();
+}
+
+function aoClicar(ev) {
+  const botao = ev.target.closest("[data-acao]");
+  const card = ev.target.closest("[data-indice]");
+  if (!botao || !card) return;
+  const i = Number(card.dataset.indice);
+  const item = exercicios[i];
+  const j = Number(botao.closest("[data-serie]")?.dataset.serie);
+
+  switch (botao.dataset.acao) {
+    case "subir":
+      [exercicios[i - 1], exercicios[i]] = [exercicios[i], exercicios[i - 1]];
+      renderExercicios({ indice: i - 1, seletor: '[data-acao="subir"]' });
+      break;
+    case "descer":
+      [exercicios[i], exercicios[i + 1]] = [exercicios[i + 1], exercicios[i]];
+      renderExercicios({ indice: i + 1, seletor: '[data-acao="descer"]' });
+      break;
+    case "remover-exercicio":
+      if (!confirm(`Tirar ${item.exercicio.nome} do treino?`)) return;
+      exercicios.splice(i, 1);
+      renderExercicios({ indice: Math.min(i, exercicios.length - 1), seletor: '[data-acao="remover-exercicio"]' });
+      break;
+    case "adicionar-serie": {
+      // A série nova copia a última: normalmente é só mais uma igual
+      const ultima = item.series.at(-1);
+      item.series.push(ultima ? { ...ultima } : serie());
+      const k = item.series.length - 1;
+      renderExercicios({ indice: i, seletor: `[data-serie="${k}"] [data-input="repsMin"]` });
+      break;
+    }
+    case "remover-serie":
+      item.series.splice(j, 1);
+      renderExercicios({ indice: i, seletor: '[data-acao="adicionar-serie"]' });
+      break;
+    case "trocar-tipo": {
+      const s = item.series[j];
+      s.tipo = s.tipo === "TRABALHO" ? "AQUECIMENTO" : "TRABALHO";
+      renderExercicios({ indice: i, seletor: `[data-serie="${j}"] [data-acao="trocar-tipo"]` });
+      break;
+    }
+    default:
+      return;
+  }
+  mudou();
+}
+
+function adicionarAoTreino(ex) {
+  exercicios.push(novoExercicio(ex));
+  renderExercicios();
+  mudou();
+  const catalogoEl = $("#catalogo");
+  catalogoEl.open = false;
+  $("#busca").value = "";
+  renderCatalogo();
+  $(`#exercicios > [data-indice="${exercicios.length - 1}"]`).scrollIntoView({ behavior: "smooth", block: "center" });
+  toast(`${ex.nome} adicionado.`);
+}
+
+// ---------- Catálogo ----------
+
+// "Tríceps" e "triceps" acham a mesma coisa
+const normalizar = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+function renderCatalogo() {
+  const busca = normalizar($("#busca").value);
+  const grupos = new Map();
+  for (const ex of catalogo) {
+    if (busca && !normalizar(ex.nome).includes(busca)) continue;
+    if (!grupos.has(ex.grupoMuscular)) grupos.set(ex.grupoMuscular, []);
+    grupos.get(ex.grupoMuscular).push(ex);
+  }
+
+  const secoes = [];
+  for (const [grupo, lista] of grupos) {
+    const secao = fromTemplate("tpl-grupo");
+    fill(secao, { grupo });
+    const ul = secao.querySelector('[data-role="itens"]');
+    for (const ex of lista) {
+      const li = fromTemplate("tpl-item");
+      fill(li, { nome: ex.nome });
+      li.querySelector("button").addEventListener("click", () => adicionarAoTreino(ex));
+      ul.append(li);
+    }
+    secoes.push(secao);
+  }
+  $("#grupos").replaceChildren(...secoes);
+  $("#nada-encontrado").classList.toggle("is-hidden", secoes.length > 0);
+
+  const nomes = [...new Set(catalogo.map((ex) => ex.grupoMuscular))];
+  $("#grupos-existentes").replaceChildren(...nomes.map((g) => Object.assign(document.createElement("option"), { value: g })));
+}
+
+function mostrarFormNovo(mostrar) {
+  const form = $("#form-novo");
+  form.classList.toggle("is-hidden", !mostrar);
+  $("#abrir-novo").classList.toggle("is-hidden", mostrar);
+  $("#erro-novo").classList.add("is-hidden");
+  if (mostrar) {
+    form.nome.value = $("#busca").value.trim();
+    form.nome.focus();
+  } else {
+    form.reset();
+  }
+}
+
+async function criarExercicio(ev) {
+  ev.preventDefault();
+  const form = ev.target;
+  const erro = $("#erro-novo");
+  const botao = form.querySelector('[type="submit"]');
+  const dados = {
+    nome: form.nome.value.trim(),
+    grupoMuscular: form.grupoMuscular.value.trim(),
+    cargaPorHalter: form.cargaPorHalter.checked,
+  };
+  if (!dados.nome || !dados.grupoMuscular) {
+    erro.textContent = "Preencha o nome e o grupo muscular.";
+    erro.classList.remove("is-hidden");
+    return;
+  }
+  botao.disabled = true;
+  try {
+    const ex = await api.post("/professor/exercicios", dados);
+    catalogo.push(ex);
+    catalogo.sort((a, b) => a.grupoMuscular.localeCompare(b.grupoMuscular, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+    mostrarFormNovo(false);
+    adicionarAoTreino(ex);
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.classList.remove("is-hidden");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+// ---------- Salvar e remover ----------
+
+function mostrarErro(mensagem) {
+  const erro = $("#erro");
+  erro.textContent = mensagem;
+  erro.classList.remove("is-hidden");
+  erro.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// Monta o corpo do POST/PUT. Devolve uma mensagem se algo óbvio faltar
+// (o backend valida tudo de novo; aqui é só pra avisar antes, com uma mensagem melhor).
+function corpoDoTreino() {
+  const nome = $("#nome-treino").value.trim();
+  if (!nome) return { erro: "Dê um nome pro treino." };
+  if (!exercicios.length) return { erro: "Adicione pelo menos um exercício." };
+
+  const lista = [];
+  for (const item of exercicios) {
+    const nomeEx = item.exercicio.nome;
+    const series = [];
+    for (const s of item.series) {
+      if (s.repsMin == null || s.repsMax == null) return { erro: `Preencha as repetições de todas as séries de ${nomeEx}.` };
+      const carga = parseNum(s.carga);
+      if (String(s.carga).trim() !== "" && carga == null) return { erro: `A carga de ${nomeEx} não é um número.` };
+      series.push({ tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga, sobraAlvo: s.sobraAlvo });
+    }
+    lista.push({
+      exercicioId: item.exercicio.id,
+      descansoSegundos: item.descansoSegundos,
+      observacao: item.observacao,
+      series,
+    });
+  }
+  const diaSemana = rotina.tipoDivisao === "DIA_DA_SEMANA" ? $("#dia-semana").value || null : null;
+  return { corpo: { nome, diaSemana, exercicios: lista } };
+}
+
+function voltarPraRotina() {
+  saindo = true;
+  location.href = `rotina.html?id=${rotina.id}`;
+}
+
+async function salvar() {
+  const { corpo, erro } = corpoDoTreino();
+  if (erro) return mostrarErro(erro);
+  const botao = $("#salvar");
+  botao.disabled = true;
+  try {
+    if (treinoId) await api.put(`/professor/treinos/${treinoId}`, corpo);
+    else await api.post(`/professor/rotinas/${rotina.id}/treinos`, corpo);
+    voltarPraRotina();
+  } catch (e) {
+    mostrarErro(e.message);
+    botao.disabled = false;
+  }
+}
+
+async function remover() {
+  const nome = $("#nome-treino").value.trim() || "este treino";
+  if (!confirm(`Remover ${nome} da rotina? Isso não pode ser desfeito.`)) return;
+  try {
+    await api.delete(`/professor/treinos/${treinoId}`);
+    voltarPraRotina();
+  } catch (e) {
+    mostrarErro(e.message);
+  }
+}
+
+// ---------- Montagem da tela ----------
+
+function montarDia(diaAtual) {
+  if (rotina.tipoDivisao !== "DIA_DA_SEMANA") return;
+  const select = $("#dia-semana");
+  const vazio = Object.assign(document.createElement("option"), { value: "", textContent: "Escolha o dia" });
+  select.append(vazio);
+  for (const [valor, nome] of Object.entries(DIAS_DA_SEMANA)) {
+    const ocupado = rotina.diasOcupados.includes(valor);
+    select.append(Object.assign(document.createElement("option"), {
+      value: valor,
+      textContent: ocupado ? `${nome} (já tem treino)` : nome,
+      disabled: ocupado,
+    }));
+  }
+  select.value = diaAtual ?? "";
+  select.addEventListener("change", mudou);
+  $("#campo-dia").classList.remove("is-hidden");
+}
+
+function montarEditor(treino, letra) {
+  conteudo.replaceChildren(fromTemplate("tpl-editor"));
+  $("#voltar").href = `rotina.html?id=${rotina.id}`;
+  $("#voltar-texto").textContent = rotina.nome;
+  $("#contexto").textContent = `Treino ${letra} de ${rotina.aluno.nome}`;
+  const titulo = treino ? "Editar treino" : "Novo treino";
+  $("#titulo").textContent = titulo;
+  document.title = titulo;
+
+  const nome = $("#nome-treino");
+  nome.value = treino ? treino.nome : `Treino ${letra}: `;
+  nome.addEventListener("input", mudou);
+  montarDia(treino?.diaSemana);
+
+  exercicios = treino ? treino.exercicios.map(doServidor) : [];
+  renderExercicios();
+  renderCatalogo();
+
+  const lista = $("#exercicios");
+  lista.addEventListener("input", aoDigitar);
+  lista.addEventListener("click", aoClicar);
+  // Enter num campo fecharia o teclado salvando o treino sem querer: aqui ele só fecha o teclado
+  $("#form-treino").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.matches("input")) {
+      ev.preventDefault();
+      ev.target.blur();
+    }
+  });
+  $("#form-treino").addEventListener("submit", (ev) => ev.preventDefault());
+
+  $("#busca").addEventListener("input", renderCatalogo);
+  $("#abrir-novo button").addEventListener("click", () => mostrarFormNovo(true));
+  $("#cancelar-novo").addEventListener("click", () => mostrarFormNovo(false));
+  $("#form-novo").addEventListener("submit", criarExercicio);
+
+  if (treino) {
+    const botaoRemover = $("#remover");
+    botaoRemover.classList.remove("is-hidden");
+    botaoRemover.addEventListener("click", remover);
+  }
+  $("#salvar").addEventListener("click", salvar);
+  $("#barra").classList.remove("is-hidden");
+}
+
+// Avisa antes de sair com mudanças que não foram salvas
+window.addEventListener("beforeunload", (ev) => {
+  if (alterado && !saindo) ev.preventDefault();
+});
+
+async function carregar() {
+  if (!treinoId && !rotinaDoEndereco) {
+    location.replace("alunos.html");
+    return;
+  }
+  try {
+    await exigirPerfil("PROFESSOR");
+    const [lista, dados] = await Promise.all([
+      api.get("/professor/exercicios"),
+      treinoId ? api.get(`/professor/treinos/${treinoId}`) : api.get(`/professor/rotinas/${rotinaDoEndereco}`),
+    ]);
+    catalogo = lista;
+    if (treinoId) {
+      rotina = dados.rotina;
+      montarEditor(dados, dados.letra);
+    } else {
+      const letra = proximaLetra(dados.treinos.map((t) => t.letra));
+      if (!letra) throw Object.assign(new Error("Esta rotina já tem o máximo de treinos (até a letra Z)."), { status: 404 });
+      rotina = {
+        id: dados.id,
+        nome: dados.nome,
+        tipoDivisao: dados.tipoDivisao,
+        aluno: dados.aluno,
+        diasOcupados: dados.treinos.map((t) => t.diaSemana).filter(Boolean),
+      };
+      montarEditor(null, letra);
+    }
+  } catch (e) {
+    showError(conteudo, e.status === 404 ? e.message : "Não foi possível carregar o treino.", () => location.reload());
+  }
+}
+
+carregar();

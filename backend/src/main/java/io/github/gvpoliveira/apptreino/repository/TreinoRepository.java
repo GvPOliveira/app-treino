@@ -19,4 +19,12 @@ public interface TreinoRepository extends JpaRepository<Treino, Long> {
               and t.rotina.ativa = true
             """)
     Optional<Treino> buscarDaRotinaAtiva(Long treinoId, Long alunoId);
+
+    /** O treino só se for de um aluno desta professora. */
+    @Query("""
+            select t from Treino t
+            where t.id = :treinoId
+              and t.rotina.aluno.professor.id = :professorId
+            """)
+    Optional<Treino> buscarDaProfessora(Long treinoId, Long professorId);
 }

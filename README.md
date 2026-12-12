@@ -6,9 +6,9 @@ App web de treino para professor e aluno: a professora monta rotinas e treinos, 
 
 ## Status
 
-- **Aluno:** telas funcionando com o backend real (e com o mock no GitHub Pages).
-- **Professora:** protótipo estático, em conversão. As telas já só abrem para quem entra como professora.
-- **Backend:** Spring Boot + PostgreSQL. Prontos: login, contas por configuração e as rotas do aluno. Falta: as rotas da professora. O contrato está em [API.md](API.md).
+- **Aluno e professora:** todas as telas funcionando com o backend real (e com o mock no GitHub Pages).
+- **Backend:** Spring Boot + PostgreSQL, com login, contas por configuração e as rotas dos dois perfis. O contrato está em [API.md](API.md).
+- **Falta:** publicar na nuvem.
 
 ## Telas
 
@@ -18,12 +18,12 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 
 **Professora** (`docs/professora/`)
 
-- Início: resumo dos alunos e últimos treinos
+- Início: total de alunos e os últimos treinos feitos, com dor relatada e exercícios prontos pra subir carga
 - Alunos: lista com busca e data do último treino
-- Ficha do aluno: rotina atual, frequência da semana, último feedback e anotações
-- Nova rotina: objetivo, dificuldade e divisão dos treinos
-- Rotina: treinos de cada dia da semana
-- Montar treino: exercícios, séries, descanso e catálogo
+- Ficha do aluno: rotina atual, último treino, frequência da semana e anotações (só a professora vê)
+- Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
+- Rotina: os treinos, com o próximo do aluno e quando cada um foi feito
+- Montar treino: exercícios do catálogo, séries (aquecimento ou trabalho, faixa de repetições, carga e sobra), descanso e observação; dá pra criar exercício novo no catálogo
 
 **Aluno** (`docs/aluno/`)
 
@@ -115,13 +115,12 @@ Para começar do zero, apague as tabelas e suba o app de novo: com Docker, `dock
 ./mvnw test
 ```
 
-- `RegrasDaRotinaTest`: teste unitário das regras de próximo treino e da semana (sem Spring, sem banco);
-- `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026;
+- `RegrasDaRotinaTest` e `SugestaoDeCargaTest`: testes unitários das regras de próximo treino, da semana e de quando subir a carga (sem Spring, sem banco);
+- `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026. Cobrem as rotas do aluno e da professora, a separação de perfis e o acesso só aos próprios alunos;
 - `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração.
 
 ## Próximos passos
 
-- Rotas da professora (alunos, rotinas, treinos e catálogo) e converter as telas dela para dados dinâmicos
 - Publicar na nuvem (servidor Java + PostgreSQL gerenciado, contas por variáveis de ambiente)
 - "Lembrar de mim" no login, pra não precisar entrar de novo no celular
 - Ajustar as telas com o retorno de quem vai usar

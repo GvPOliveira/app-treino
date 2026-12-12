@@ -5,92 +5,72 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0F3533">
-  <title>Rotina de dezembro</title>
+  <title>Rotina</title>
   <link rel="stylesheet" href="../css/style.css">
-  <script type="module" src="../js/pages/professora.js"></script>
+  <script type="module" src="../js/pages/professora-rotina.js"></script>
 </head>
 <body>
 
+  <!-- Dados: GET /professor/rotinas/{id} (ver API.md) -->
   <header class="app-header">
-    <a class="back-link" href="aluno-ficha.html">
-      <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> Gabriel
+    <a class="back-link" id="voltar" href="alunos.html">
+      <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> <span id="voltar-texto">Alunos</span>
     </a>
-    <!-- Vem da API: rotina (nome, objetivo, dificuldade, tipo de divisão, meta semanal) -->
-    <h1 class="app-header__title">Rotina de dezembro</h1>
-    <div class="app-header__tags">
-      <span class="badge badge--on-dark">Hipertrofia</span>
-      <span class="badge badge--on-dark">Iniciante</span>
-      <span class="badge badge--on-dark">Em sequência, 3 por semana</span>
-    </div>
+    <h1 class="app-header__title" id="titulo">&nbsp;</h1>
+    <div class="app-header__tags" id="tags"></div>
   </header>
 
-  <main class="content">
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
 
+  <template id="tpl-orientacoes">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Orientações gerais</h2>
-        <a class="card__link" href="rotina-nova.html">
+        <a class="card__link" data-link="editar" href="#">
           <svg class="icon icon--sm"><use href="../img/icons.svg#i-edit"/></svg> Editar
         </a>
       </div>
-      <p>Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.</p>
+      <p data-field="orientacoes"></p>
     </section>
+  </template>
 
-    <!-- Treinos em sequência: o aluno faz o próximo que ainda não fez.
-         O "próximo" é calculado pela última sessão registrada. -->
+  <template id="tpl-treinos">
     <section class="card">
       <div class="card__head">
-        <h2 class="card__title">Sequência de treinos</h2>
+        <h2 class="card__title" data-field="titulo"></h2>
       </div>
-
-      <ol class="days">
-        <li>
-          <a class="day-row" href="#">
-            <span class="day-row__day">A</span>
-            <span>
-              <span class="list-item__title">Treino A: pernas</span>
-              <span class="list-item__meta">5 exercícios, feito na segunda</span>
-            </span>
-            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
-          </a>
-        </li>
-        <li>
-          <a class="day-row" href="montar-treino.html">
-            <span class="day-row__day">B</span>
-            <span>
-              <span class="list-item__title">Treino B: peito e tríceps</span>
-              <span class="list-item__meta">3 exercícios</span>
-            </span>
-            <span class="badge badge--ok">Próximo</span>
-          </a>
-        </li>
-        <li>
-          <a class="day-row" href="#">
-            <span class="day-row__day">C</span>
-            <span>
-              <span class="list-item__title">Treino C: costas e bíceps</span>
-              <span class="list-item__meta">4 exercícios</span>
-            </span>
-            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
-          </a>
-        </li>
-      </ol>
-
-      <div class="card__actions">
-        <button class="btn btn--soft btn--sm" type="button">
-          <svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Adicionar treino D
-        </button>
+      <p class="muted" data-role="vazio">Nenhum treino ainda. Adicione o primeiro.</p>
+      <ol class="days" data-role="lista"></ol>
+      <div class="card__actions" data-role="acoes">
+        <a class="btn btn--soft btn--sm" data-link="adicionar" href="#">
+          <svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg>
+          <span data-field="adicionar"></span>
+        </a>
       </div>
     </section>
+  </template>
 
-    <!-- Ainda sem destino: a tela do aluno agora só abre pra quem é aluno.
-         A prévia vai precisar de uma rota da professora que monte a mesma visão. -->
-    <a class="btn btn--outline" href="#">
-      <svg class="icon"><use href="../img/icons.svg#i-eye"/></svg>
-      Ver como o aluno vê
-    </a>
+  <template id="tpl-treino">
+    <li>
+      <a class="day-row" href="#">
+        <span class="day-row__day" data-field="letra"></span>
+        <span>
+          <span class="list-item__title" data-field="nome"></span>
+          <span class="list-item__meta" data-field="meta"></span>
+        </span>
+        <span class="badge badge--ok is-hidden" data-role="proximo">Próximo</span>
+        <svg class="icon" data-role="seta"><use href="../img/icons.svg#i-chevron-right"/></svg>
+      </a>
+    </li>
+  </template>
 
-  </main>
+  <template id="tpl-antiga">
+    <p class="callout callout--pain callout--topo">
+      Esta rotina não está mais ativa: o aluno segue outra rotina. Ela fica aqui pro histórico.
+    </p>
+  </template>
 
 </body>
 </html>

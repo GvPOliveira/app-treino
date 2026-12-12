@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0F3533">
   <title>Alunos</title>
   <link rel="stylesheet" href="../css/style.css">
-  <script type="module" src="../js/pages/professora.js"></script>
+  <script type="module" src="../js/pages/professora-alunos.js"></script>
 </head>
 <body>
 
@@ -16,66 +16,34 @@
       <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> Início
     </a>
     <h1 class="app-header__title">Alunos</h1>
-
-    <nav class="tabs" aria-label="Filtrar alunos">
-      <a class="tab" href="#" aria-current="page">Ativos (3)</a>
-      <a class="tab" href="#">Inativos (0)</a>
-    </nav>
   </header>
 
   <main class="content">
-
     <section class="card">
       <div class="search">
         <svg class="icon"><use href="../img/icons.svg#i-search"/></svg>
         <label class="sr-only" for="busca">Buscar aluno</label>
         <input class="input" id="busca" type="search" placeholder="Buscar pelo nome">
       </div>
-
-      <!-- Vem da API: alunos vinculados a esta professora, com a data do último treino -->
-      <ul class="list">
-        <li>
-          <a class="list-item" href="aluno-ficha.html">
-            <span class="avatar">G</span>
-            <span class="list-item__body">
-              <span class="list-item__title">Gabriel</span>
-              <span class="list-item__meta">Rotina de dezembro</span>
-            </span>
-            <span class="badge badge--ok">Treinou hoje</span>
-            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
-          </a>
-        </li>
-        <li>
-          <a class="list-item" href="#">
-            <span class="avatar avatar--blue">MC</span>
-            <span class="list-item__body">
-              <span class="list-item__title">Marina Costa</span>
-              <span class="list-item__meta">Rotina de hipertrofia</span>
-            </span>
-            <span class="badge badge--neutral">Há 3 dias</span>
-            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
-          </a>
-        </li>
-        <li>
-          <a class="list-item" href="#">
-            <span class="avatar avatar--orange">RL</span>
-            <span class="list-item__body">
-              <span class="list-item__title">Rafael Lima</span>
-              <span class="list-item__meta">Rotina de adaptação</span>
-            </span>
-            <span class="badge badge--warn">Há 12 dias</span>
-            <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
-          </a>
-        </li>
+      <ul class="list" id="lista">
+        <li><p class="state-msg">Carregando…</p></li>
       </ul>
     </section>
-
-    <a class="btn btn--outline" href="#">
-      <svg class="icon"><use href="../img/icons.svg#i-user-plus"/></svg>
-      Adicionar aluno
-    </a>
-
   </main>
+
+  <template id="tpl-aluno">
+    <li>
+      <a class="list-item">
+        <span class="avatar" data-field="iniciais"></span>
+        <span class="list-item__body">
+          <span class="list-item__title" data-field="nome"></span>
+          <span class="list-item__meta" data-field="rotina"></span>
+        </span>
+        <span class="badge" data-field="ultimo"></span>
+        <svg class="icon"><use href="../img/icons.svg#i-chevron-right"/></svg>
+      </a>
+    </li>
+  </template>
 
 </body>
 </html>

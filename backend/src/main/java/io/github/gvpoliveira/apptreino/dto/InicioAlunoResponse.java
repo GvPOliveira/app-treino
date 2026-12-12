@@ -1,7 +1,6 @@
 package io.github.gvpoliveira.apptreino.dto;
 
 import io.github.gvpoliveira.apptreino.model.enums.Objetivo;
-import io.github.gvpoliveira.apptreino.model.enums.StatusDia;
 import io.github.gvpoliveira.apptreino.model.enums.TipoDivisao;
 
 import java.time.LocalDate;
@@ -19,12 +18,6 @@ public record InicioAlunoResponse(
     }
 
     public record UltimoFeito(String letra, String nome, LocalDate data) {
-    }
-
-    public record Semana(int meta, int feitos, List<Dia> dias) {
-    }
-
-    public record Dia(LocalDate data, StatusDia status) {
     }
 
     public record RotinaResumo(Long id, String nome, Objetivo objetivo, TipoDivisao tipoDivisao,

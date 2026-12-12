@@ -62,6 +62,20 @@ public class Treino {
         return exercicioTreino;
     }
 
+    public void editar(String nome, DayOfWeek diaSemana) {
+        this.nome = nome;
+        this.diaSemana = diaSemana;
+    }
+
+    /**
+     * Tira todos os exercícios, pra montar o treino de novo do zero. As séries vão junto
+     * (cascade). O histórico do aluno não muda: cada série feita guarda uma cópia do
+     * previsto, e o banco só apaga o vínculo (serie_prevista_id fica nulo).
+     */
+    public void limparExercicios() {
+        exercicios.clear();
+    }
+
     public int totalExercicios() {
         return exercicios.size();
     }

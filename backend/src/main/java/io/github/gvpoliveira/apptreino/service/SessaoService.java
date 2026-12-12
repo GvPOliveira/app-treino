@@ -52,7 +52,7 @@ public class SessaoService {
 
         // getReferenceById não consulta o banco: só cria uma referência pro aluno (basta o id pra gravar)
         Sessao sessao = new Sessao(usuarioRepository.getReferenceById(alunoId), treino, LocalDate.now(clock),
-                Instant.now(clock), textoOuNulo(dados.observacao()));
+                Instant.now(clock), Textos.ouNulo(dados.observacao()));
 
         Map<Long, SeriePrevista> seriesDoTreino = seriesPorId(treino);
         Set<Long> seriesJaRegistradas = new HashSet<>();
@@ -74,7 +74,7 @@ public class SessaoService {
 
         NovaSessaoRequest.Dor dor = dados.dor();
         if (dor != null) {
-            sessao.registrarDor(dor.nivel(), Set.copyOf(dor.locais()), textoOuNulo(dor.outroLocal()));
+            sessao.registrarDor(dor.nivel(), Set.copyOf(dor.locais()), Textos.ouNulo(dor.outroLocal()));
         }
 
         return sessaoRepository.save(sessao).getId();
@@ -84,10 +84,5 @@ public class SessaoService {
         return treino.getExercicios().stream()
                 .flatMap(exercicio -> exercicio.getSeries().stream())
                 .collect(Collectors.toMap(SeriePrevista::getId, Function.identity()));
-    }
-
-    /** Texto em branco vira nulo no banco. */
-    private static String textoOuNulo(String texto) {
-        return texto == null || texto.isBlank() ? null : texto.strip();
     }
 }

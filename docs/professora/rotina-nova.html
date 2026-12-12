@@ -7,25 +7,28 @@
   <meta name="theme-color" content="#0F3533">
   <title>Nova rotina</title>
   <link rel="stylesheet" href="../css/style.css">
-  <script type="module" src="../js/pages/professora.js"></script>
+  <script type="module" src="../js/pages/professora-rotina-form.js"></script>
 </head>
 <body>
 
   <header class="app-header">
-    <a class="back-link" href="aluno-ficha.html">
-      <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> Gabriel
+    <a class="back-link" id="voltar" href="alunos.html">
+      <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> <span id="voltar-texto">Voltar</span>
     </a>
-    <p class="app-header__context">Aluno: Gabriel</p>
-    <h1 class="app-header__title">Nova rotina</h1>
+    <p class="app-header__context" id="contexto">&nbsp;</p>
+    <h1 class="app-header__title" id="titulo">Nova rotina</h1>
   </header>
 
-  <main class="content content--with-bar">
-    <!-- Os "value" em MAIÚSCULAS batem com os enums do backend -->
-    <form class="card" id="form-rotina" action="rotina.html">
+  <main class="content content--with-bar" id="conteudo">
+    <!-- Os "value" em MAIÚSCULAS batem com os enums do backend.
+         O envio é feito por js/pages/professora-rotina-form.js -->
+    <form class="card" id="form-rotina" novalidate>
+
+      <p class="callout callout--pain callout--topo is-hidden" id="aviso-substitui"></p>
 
       <div class="field">
         <label class="field__label" for="nome">Nome da rotina</label>
-        <input class="input" id="nome" name="nome" type="text" required
+        <input class="input" id="nome" name="nome" type="text" required maxlength="100"
                placeholder="Ex.: Rotina de dezembro">
       </div>
 
@@ -67,6 +70,9 @@
           Em sequência, o aluno vê sempre o próximo treino que ainda não fez.
           Se faltar um dia, continua de onde parou. Por dia da semana, cada treino tem um dia fixo.
         </p>
+        <p class="field__hint is-hidden" id="aviso-divisao">
+          A divisão não muda depois que a rotina é criada. Pra trocar, crie uma rotina nova.
+        </p>
       </fieldset>
 
       <!-- Só aparece com divisão em sequência: serve pra calcular a frequência da semana -->
@@ -78,15 +84,17 @@
 
       <div class="field">
         <label class="field__label" for="orientacoes">Orientações gerais <span class="muted">(opcional)</span></label>
-        <textarea class="input" id="orientacoes" name="orientacoes"
+        <textarea class="input" id="orientacoes" name="orientacoes" maxlength="2000"
                   placeholder="Ex.: descanso entre as séries, cuidados, aquecimento"></textarea>
       </div>
+
+      <p class="form-error is-hidden" id="erro" role="alert"></p>
 
     </form>
   </main>
 
   <div class="action-bar">
-    <button class="btn" type="submit" form="form-rotina">Criar rotina</button>
+    <button class="btn" type="submit" form="form-rotina" id="salvar">Criar rotina</button>
   </div>
 
 </body>

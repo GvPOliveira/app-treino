@@ -151,4 +151,178 @@ O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) jun
 
 ## Professora
 
-A definir na próxima etapa: alunos, ficha do aluno, rotinas, treinos e catálogo de exercícios.
+Todas as rotas exigem o perfil `PROFESSOR` e só enxergam os alunos vinculados à professora logada: aluno, rotina ou treino de outra professora responde `404`, como se não existisse.
+
+Formato do resumo de um treino feito (`ResumoSessao`), usado no início e na ficha:
+
+```json
+{
+  "id": 503,
+  "aluno": { "id": 1, "nome": "Gabriel" },
+  "letra": "B",
+  "treino": "Treino B: peito e tríceps",
+  "data": "2026-12-10",
+  "registradaEm": "2026-12-10T21:30:00Z",
+  "observacao": "A polia estava ocupada.",
+  "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": null },
+  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }],
+  "subirCarga": [{ "exercicio": "Supino reto com barra", "carga": 40, "reps": 10 }]
+}
+```
+
+- `dor` é `null` quando o aluno não respondeu.
+- `subirCarga`: exercícios em que o aluno fez o máximo da faixa em todas as séries de trabalho, com a carga prevista ou mais. `carga` é a menor carga usada e `reps` o máximo da faixa.
+
+### `GET /api/professor/inicio`
+
+```json
+{ "totalAlunos": 1, "ultimosTreinos": [ /* ResumoSessao, os 10 mais recentes */ ] }
+```
+
+### `GET /api/professor/alunos`
+
+```json
+[{ "id": 1, "nome": "Gabriel", "rotina": "Rotina de dezembro", "ultimoTreino": "2026-12-10" }]
+```
+
+`rotina` é o nome da rotina ativa e `ultimoTreino` a data da última sessão; os dois podem ser `null`.
+
+### `GET /api/professor/alunos/{id}`
+
+A ficha do aluno.
+
+```json
+{
+  "id": 1,
+  "nome": "Gabriel",
+  "anotacoes": "Torceu o tornozelo em outubro.",
+  "rotina": {
+    "id": 10, "nome": "Rotina de dezembro", "objetivo": "HIPERTROFIA", "dificuldade": "INICIANTE",
+    "tipoDivisao": "SEQUENCIA", "metaSemanal": 3, "letras": ["A", "B", "C"],
+    "proximoTreino": { "letra": "C", "nome": "Treino C: costas e bíceps" }
+  },
+  "semana": { "meta": 3, "feitos": 2, "dias": [ /* igual ao início do aluno */ ] },
+  "ultimoTreino": { /* ResumoSessao */ }
+}
+```
+
+Sem rotina ativa, `rotina` e `semana` vêm `null`. `proximoTreino` é `null` se a rotina ainda não tem treinos.
+
+### `PUT /api/professor/alunos/{id}/anotacoes`
+
+`{ "anotacoes": "texto" }`, até 2000 caracteres. Responde `204`. Só a professora vê.
+
+### `POST /api/professor/alunos/{id}/rotinas`
+
+Cria uma rotina **ativa**. A rotina ativa anterior do aluno é desativada (o histórico continua). Responde `201` com `{ "id": 11 }`.
+
+```json
+{
+  "nome": "Rotina de janeiro",
+  "objetivo": "HIPERTROFIA",
+  "dificuldade": "INICIANTE",
+  "tipoDivisao": "SEQUENCIA",
+  "treinosPorSemana": 3,
+  "orientacoes": "Descanse de 60 a 90 segundos."
+}
+```
+
+- `nome`, `objetivo`, `dificuldade` e `tipoDivisao` são obrigatórios.
+- `treinosPorSemana` (1 a 7) é obrigatório em `SEQUENCIA`. Em `DIA_DA_SEMANA` a meta da semana é o número de dias com treino.
+
+### `GET /api/professor/rotinas/{id}`
+
+Funciona também para rotinas antigas (`ativa: false`), que ficam para o histórico.
+
+```json
+{
+  "id": 10, "nome": "Rotina de dezembro", "objetivo": "HIPERTROFIA", "dificuldade": "INICIANTE",
+  "tipoDivisao": "SEQUENCIA", "treinosPorSemana": 3, "metaSemanal": 3,
+  "orientacoes": "Descanse de 60 a 90 segundos.", "ativa": true, "dataInicio": "2026-12-01",
+  "aluno": { "id": 1, "nome": "Gabriel" },
+  "treinos": [
+    { "id": 1, "letra": "A", "nome": "Treino A: pernas", "diaSemana": null,
+      "totalExercicios": 5, "totalSeries": 13, "ultimaData": "2026-12-10", "proximo": false }
+  ]
+}
+```
+
+`diaSemana` usa os nomes do `java.time.DayOfWeek` (`MONDAY` … `SUNDAY`) e só vem preenchido em `DIA_DA_SEMANA`. `proximo` é sempre `false` numa rotina inativa.
+
+### `PUT /api/professor/rotinas/{id}`
+
+Mesmo corpo da criação. Responde `204`. A divisão não muda depois de criada: mandar outro `tipoDivisao` responde `400` ("Pra trocar, crie uma rotina nova").
+
+### `POST /api/professor/rotinas/{id}/treinos`
+
+Adiciona um treino. A letra é a seguinte à maior que a rotina já tem (no máximo 26 treinos, até o Z). Responde `201` com `{ "id": 4 }`.
+
+```json
+{
+  "nome": "Treino D: ombros",
+  "diaSemana": null,
+  "exercicios": [
+    {
+      "exercicioId": 31,
+      "descansoSegundos": 60,
+      "observacao": "Sobe devagar",
+      "series": [
+        { "tipo": "AQUECIMENTO", "repsMin": 12, "repsMax": 15, "carga": 4, "sobraAlvo": null },
+        { "tipo": "TRABALHO", "repsMin": 10, "repsMax": 12, "carga": 8, "sobraAlvo": 2 }
+      ]
+    }
+  ]
+}
+```
+
+Validações (`400` com mensagem):
+
+- `nome` obrigatório; de 1 a 30 exercícios, cada um do catálogo e com 1 a 20 séries;
+- `repsMin` e `repsMax` de 1 a 100, com mínimo ≤ máximo; `carga` de 0 a 1000 (ou `null`, sem carga); `sobraAlvo` de 0 a 10 (opcional); `descansoSegundos` de 0 a 600;
+- em `DIA_DA_SEMANA`, `diaSemana` é obrigatório e não pode repetir o dia de outro treino da rotina. Em `SEQUENCIA` ele é ignorado.
+
+A ordem dos exercícios e das séries é a ordem da lista.
+
+### `GET /api/professor/treinos/{id}`
+
+O treino para editar, com os dias já usados pelos outros treinos da rotina.
+
+```json
+{
+  "id": 2, "letra": "B", "nome": "Treino B: peito e tríceps", "diaSemana": null,
+  "rotina": {
+    "id": 10, "nome": "Rotina de dezembro", "tipoDivisao": "SEQUENCIA",
+    "aluno": { "id": 1, "nome": "Gabriel" }, "diasOcupados": []
+  },
+  "exercicios": [
+    {
+      "exercicio": { "id": 1, "nome": "Supino reto com barra", "grupoMuscular": "Peito", "cargaPorHalter": false },
+      "descansoSegundos": 90,
+      "observacao": "Se bater 10 em todas, sobe 2 kg",
+      "series": [{ "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 40, "sobraAlvo": 2 }]
+    }
+  ]
+}
+```
+
+### `PUT /api/professor/treinos/{id}`
+
+Mesmo corpo do `POST`; substitui os exercícios e as séries. Responde `204`. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
+
+### `DELETE /api/professor/treinos/{id}`
+
+Responde `204`. Um treino que o aluno já fez faz parte do histórico e não pode ser removido (`400`): edite em vez de remover.
+
+### `GET /api/professor/exercicios`
+
+O catálogo, ordenado por grupo muscular e nome. Ele é compartilhado: o que a professora cria fica disponível em todos os treinos.
+
+```json
+[{ "id": 1, "nome": "Supino reto com barra", "grupoMuscular": "Peito", "cargaPorHalter": false }]
+```
+
+`cargaPorHalter`: a carga é anotada por halter (o aluno vê "Kg/halter").
+
+### `POST /api/professor/exercicios`
+
+`{ "nome": "Elevação pélvica unilateral", "grupoMuscular": "Glúteos", "cargaPorHalter": false }`. Responde `201` com o exercício criado. Nome repetido (sem diferenciar maiúsculas) responde `400`.

@@ -44,6 +44,9 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     private Set<Perfil> perfis = new HashSet<>();
 
+    /** Anotações da professora sobre este aluno. Só ela vê. */
+    private String anotacoes;
+
     /** Professora responsável pelo aluno. Nulo para a própria professora. */
     @ManyToOne(fetch = FetchType.LAZY)
     private Usuario professor;
@@ -69,6 +72,10 @@ public class Usuario {
 
     public void vincularProfessor(Usuario professor) {
         this.professor = professor;
+    }
+
+    public void anotar(String anotacoes) {
+        this.anotacoes = anotacoes;
     }
 
     public void alterarNome(String nome) {
@@ -97,6 +104,10 @@ public class Usuario {
 
     public Set<Perfil> getPerfis() {
         return Collections.unmodifiableSet(perfis);
+    }
+
+    public String getAnotacoes() {
+        return anotacoes;
     }
 
     public Usuario getProfessor() {

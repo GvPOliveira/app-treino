@@ -1401,6 +1401,11 @@ details[open] .exercise__chevron {
   background: var(--warn-soft);
 }
 
+/* Aviso no topo de um formulário */
+.callout--topo {
+  margin: 0 0 16px;
+}
+
 /* Escala de dor 0 a 10 */
 .pain-scale {
   display: grid;

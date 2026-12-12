@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0F3533">
   <title>Gabriel</title>
   <link rel="stylesheet" href="../css/style.css">
-  <script type="module" src="../js/pages/professora.js"></script>
+  <script type="module" src="../js/pages/professora-ficha.js"></script>
 </head>
 <body>
 
@@ -15,116 +15,113 @@
     <a class="back-link" href="alunos.html">
       <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> Alunos
     </a>
-    <!-- Vem da API: dados do aluno e do vínculo (desde quando é aluno dela) -->
     <div class="app-header__row">
-      <span class="avatar avatar--lg avatar--on-dark">G</span>
+      <span class="avatar avatar--lg avatar--on-dark" id="avatar"></span>
       <div>
-        <h1 class="app-header__title">Gabriel</h1>
-        <p class="app-header__context">Seu aluno desde dezembro de 2026</p>
+        <h1 class="app-header__title" id="nome">&nbsp;</h1>
+        <p class="app-header__context" id="contexto"></p>
       </div>
     </div>
   </header>
 
-  <main class="content">
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
 
-    <!-- Rotina ativa do aluno -->
+  <!-- ===== Templates ===== -->
+
+  <template id="tpl-rotina">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Rotina atual</h2>
-        <a class="card__link" href="rotina.html">Ver rotina
+        <a class="card__link" data-link="rotina">Ver rotina
           <svg class="icon icon--sm"><use href="../img/icons.svg#i-chevron-right"/></svg>
         </a>
       </div>
-      <p class="list-item__title">Rotina de dezembro</p>
-      <p class="list-item__meta">Treinos A, B e C em sequência, meta de 3 por semana. Próximo: Treino C.</p>
+      <p class="list-item__title" data-field="nome"></p>
+      <p class="list-item__meta" data-field="resumo"></p>
       <div class="tags">
-        <span class="badge badge--ok">Hipertrofia</span>
-        <span class="badge badge--neutral">Iniciante</span>
+        <span class="badge badge--ok" data-field="objetivo"></span>
+        <span class="badge badge--neutral" data-field="dificuldade"></span>
+      </div>
+      <div class="card__actions">
+        <a class="btn btn--soft btn--sm" data-link="nova">
+          <svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Nova rotina
+        </a>
       </div>
     </section>
+  </template>
 
-    <!-- Último treino: feedback, dor, cardio e sugestões calculadas no backend -->
+  <template id="tpl-sem-rotina">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Rotina</h2>
+      </div>
+      <p class="list-item__meta">Este aluno ainda não tem rotina. Crie uma pra ele começar a treinar.</p>
+      <div class="card__actions">
+        <a class="btn btn--sm" data-link="nova">
+          <svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Criar rotina
+        </a>
+      </div>
+    </section>
+  </template>
+
+  <template id="tpl-ultimo">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Último treino</h2>
-        <span class="list-item__meta">Hoje, 6h52</span>
+        <span class="list-item__meta" data-field="quando"></span>
       </div>
-      <p class="list-item__meta">Treino B: peito e tríceps, com 20 min de esteira a 6,5 km/h</p>
-      <p class="quote">A polia estava ocupada, troquei a ordem dos exercícios.</p>
-
-      <div class="callout callout--pain">
+      <p class="list-item__meta" data-field="resumo"></p>
+      <p class="quote is-hidden" data-field="observacao"></p>
+      <div class="callout callout--pain is-hidden" data-role="dor">
         <svg class="icon"><use href="../img/icons.svg#i-alert"/></svg>
-        <span><strong>Dor 3 de 10 no tornozelo</strong>
-        Relatada no fim do treino.</span>
-      </div>
-
-      <div class="callout callout--up">
-        <svg class="icon"><use href="../img/icons.svg#i-arrow-up"/></svg>
-        <span><strong>Pronto pra subir a carga</strong>
-        Supino reto com barra: 10 repetições em todas as séries de trabalho com 40 kg.</span>
+        <span><strong data-field="dor"></strong> Relatada no fim do treino.</span>
       </div>
     </section>
+  </template>
 
-    <!-- Calculado no backend a partir das sessões de treino -->
+  <template id="tpl-subir">
+    <div class="callout callout--up">
+      <svg class="icon"><use href="../img/icons.svg#i-arrow-up"/></svg>
+      <span><strong>Pronto pra subir a carga</strong> <span data-field="texto"></span></span>
+    </div>
+  </template>
+
+  <template id="tpl-semana">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Frequência da semana</h2>
       </div>
-
-      <ol class="week">
-        <li class="day day--done" aria-label="Segunda: treinou">
-          <span class="day__mark"><svg class="icon"><use href="../img/icons.svg#i-check"/></svg></span>
-          <span class="day__label">Seg</span>
-        </li>
-        <li class="day day--rest" aria-label="Terça: sem treino">
-          <span class="day__mark"></span><span class="day__label">Ter</span>
-        </li>
-        <li class="day day--done" aria-label="Quarta, hoje: treinou">
-          <span class="day__mark"><svg class="icon"><use href="../img/icons.svg#i-check"/></svg></span>
-          <span class="day__label">Hoje</span>
-        </li>
-        <li class="day day--rest" aria-label="Quinta">
-          <span class="day__mark"></span><span class="day__label">Qui</span>
-        </li>
-        <li class="day day--rest" aria-label="Sexta">
-          <span class="day__mark"></span><span class="day__label">Sex</span>
-        </li>
-        <li class="day day--rest" aria-label="Sábado">
-          <span class="day__mark"></span><span class="day__label">Sáb</span>
-        </li>
-        <li class="day day--rest" aria-label="Domingo">
-          <span class="day__mark"></span><span class="day__label">Dom</span>
-        </li>
-      </ol>
-
+      <ol class="week"></ol>
       <div class="stats">
         <div>
           <p class="stat__label">Último treino</p>
-          <p class="stat__value">Hoje</p>
+          <p class="stat__value" data-field="ultimo"></p>
         </div>
         <div>
           <p class="stat__label">Nesta semana</p>
-          <p class="stat__value">2 de 3</p>
+          <p class="stat__value" data-field="feitos"></p>
         </div>
       </div>
     </section>
+  </template>
 
-    <!-- Anotações ficam no vínculo professora–aluno: cada professora tem as suas -->
-    <section class="card">
+  <!-- Anotações: só a professora vê -->
+  <template id="tpl-anotacoes">
+    <form class="card" id="form-anotacoes">
       <div class="card__head">
         <h2 class="card__title">Anotações</h2>
         <span class="list-item__meta">Só você vê</span>
       </div>
       <label class="sr-only" for="anotacoes">Anotações sobre o aluno</label>
-      <textarea class="input" id="anotacoes" placeholder="Ex.: objetivos, cuidados, combinados">Quer ganhar força no supino. Prefere treinos de até 1 hora.</textarea>
+      <textarea class="input" id="anotacoes" maxlength="2000" placeholder="Ex.: objetivos, cuidados, combinados"></textarea>
+      <p class="form-error is-hidden" role="alert" data-role="erro"></p>
       <div class="card__actions">
-        <button class="btn btn--soft btn--sm" type="button">Salvar anotações</button>
+        <button class="btn btn--soft btn--sm" type="submit">Salvar anotações</button>
       </div>
-    </section>
-
-    <button class="btn-text btn-text--danger" type="button">Desativar aluno</button>
-
-  </main>
+    </form>
+  </template>
 
 </body>
 </html>
