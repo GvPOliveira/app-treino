@@ -67,11 +67,12 @@ async function carregar() {
   try {
     // Primeiro confere o perfil: a professora que abrir esta tela vai pro início dela
     const me = await exigirPerfil("ALUNO");
-    const dados = await api.get("/aluno/inicio");
-
+    // Preenche o cabeçalho antes de buscar os treinos: assim o nome aparece mesmo sem rotina
     $("#saudacao").textContent = saudacao();
     $("#nome").textContent = me.nome;
     $("#avatar").textContent = me.nome.charAt(0).toUpperCase();
+
+    const dados = await api.get("/aluno/inicio");
 
     const partes = [renderProximo(dados), renderSemana(dados.semana)];
     if (dados.rotina.orientacoes) {
@@ -80,11 +81,13 @@ async function carregar() {
     partes.push(renderRotina(dados.rotina));
     conteudo.replaceChildren(...partes);
   } catch (e) {
-    // 404: o aluno ainda não tem rotina (a mensagem vem da API)
-    const mensagem = e.status === 404
-      ? e.message
-      : "Não foi possível carregar seus treinos. Confira a internet e tente de novo.";
-    showError(conteudo, mensagem, carregar);
+    if (e.status === 404) {
+      // Sem rotina ou rotina sem treinos: não é erro, é só esperar a professora montar.
+      // A mensagem vem da API; "Tentar de novo" não resolveria nada, então não aparece.
+      showError(conteudo, e.message);
+      return;
+    }
+    showError(conteudo, "Não foi possível carregar seus treinos. Confira a internet e tente de novo.", carregar);
   }
 }
 
