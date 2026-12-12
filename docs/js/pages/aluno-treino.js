@@ -6,7 +6,7 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError, duracao } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
 const treinoId = Number(params.get("id"));
@@ -68,7 +68,8 @@ function textoUltimaVez(ex) {
   const u = ex.ultimaExecucao;
   if (!u) return "";
   const kg = `${num(u.carga)} kg${ex.cargaPorHalter ? " por halter" : ""}`;
-  return `Última vez, ${quando(u.data)}: ${kg}, ${juntar(u.reps.map(String))} repetições`;
+  // Ex.: "Na última vez (ontem), você fez 22 kg por halter: 12, 12 e 10 repetições."
+  return `Na última vez (${quando(u.data)}), você fez ${kg}: ${juntar(u.reps.map(String))} repetições.`;
 }
 
 const faixa = (s) => (s.repsMin === s.repsMax ? `${s.repsMin}` : `${s.repsMin}–${s.repsMax}`);
@@ -132,7 +133,7 @@ function renderExercicio(ex) {
     nome: ex.nome,
     meta: descreverSeries(ex),
     observacao: ex.observacao,
-    descanso: `Descanso de ${ex.descansoSegundos} s entre as séries`,
+    descanso: `Descanso de ${duracao(ex.descansoSegundos)} entre as séries`,
     ultimaVez: textoUltimaVez(ex),
   });
   if (ex.observacao) card.querySelector('[data-role="recado"]').classList.remove("is-hidden");

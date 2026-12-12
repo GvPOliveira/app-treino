@@ -10,7 +10,7 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, fromTemplate, fill, parseNum, paramNumero, toast, showError, DIAS_DA_SEMANA } from "../ui.js";
+import { $, fromTemplate, fill, parseNum, paramNumero, toast, showError, DIAS_DA_SEMANA, duracao } from "../ui.js";
 import { proximaLetra } from "./professora-comum.js";
 
 const treinoId = paramNumero("id");
@@ -119,6 +119,8 @@ function renderExercicio(item, i) {
   const tbody = card.querySelector('[data-role="series"]');
   item.series.forEach((s, j) => tbody.append(renderSerie(s, j, ex.nome, item.series.length === 1)));
 
+  preencherDescansos(card.querySelector('[data-input="descansoSegundos"]'), item.descansoSegundos);
+
   // Rótulos ligados aos campos por id (cada card precisa de ids diferentes)
   for (const [campo, rotulo] of [["descansoSegundos", "descanso"], ["observacao", "observacao"]]) {
     const input = card.querySelector(`[data-input="${campo}"]`);
@@ -127,6 +129,17 @@ function renderExercicio(item, i) {
     card.querySelector(`[data-for="${rotulo}"]`).htmlFor = input.id;
   }
   return card;
+}
+
+// Descanso numa lista de opções em vez de um número solto: com o campo livre em segundos,
+// "2" pensando em minutos virava 2 segundos. Um valor antigo fora da lista continua aparecendo.
+const DESCANSOS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
+
+function preencherDescansos(select, atual) {
+  const valores = DESCANSOS.includes(atual) || atual == null
+    ? DESCANSOS
+    : [...DESCANSOS, atual].sort((a, b) => a - b);
+  select.replaceChildren(...valores.map((s) => new Option(duracao(s), s)));
 }
 
 // Desenha a lista de novo. "foco" devolve o foco pra um controle depois de redesenhar,
