@@ -57,13 +57,23 @@
       <fieldset class="field fieldset">
         <legend class="field__label">Divisão dos treinos</legend>
         <div class="choice">
-          <input class="sr-only" type="radio" id="div-1" name="tipoDivisao" value="DIA_DA_SEMANA" checked>
+          <input class="sr-only" type="radio" id="div-1" name="tipoDivisao" value="DIA_DA_SEMANA">
           <label for="div-1">Por dia da semana</label>
-          <input class="sr-only" type="radio" id="div-2" name="tipoDivisao" value="SEQUENCIA">
+          <input class="sr-only" type="radio" id="div-2" name="tipoDivisao" value="SEQUENCIA" checked>
           <label for="div-2">Em sequência (A, B, C)</label>
         </div>
-        <p class="field__hint">Em sequência, o aluno faz o próximo treino da lista, sem dia fixo.</p>
+        <p class="field__hint">
+          Em sequência, o aluno vê sempre o próximo treino que ainda não fez.
+          Se faltar um dia, continua de onde parou. Por dia da semana, cada treino tem um dia fixo.
+        </p>
       </fieldset>
+
+      <!-- Só aparece com divisão em sequência: serve pra calcular a frequência da semana -->
+      <div class="field field--weekly">
+        <label class="field__label" for="meta-semana">Treinos por semana</label>
+        <input class="input" id="meta-semana" name="treinosPorSemana" type="number"
+               inputmode="numeric" min="1" max="7" value="3">
+      </div>
 
       <div class="field">
         <label class="field__label" for="orientacoes">Orientações gerais <span class="muted">(opcional)</span></label>

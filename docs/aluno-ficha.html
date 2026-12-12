@@ -35,51 +35,66 @@
         </a>
       </div>
       <p class="list-item__title">Rotina de dezembro</p>
-      <p class="list-item__meta">3 treinos por semana: segunda, quarta e sexta</p>
+      <p class="list-item__meta">Treinos A, B e C em sequência, meta de 3 por semana. Próximo: Treino C.</p>
       <div class="tags">
         <span class="badge badge--ok">Hipertrofia</span>
         <span class="badge badge--neutral">Iniciante</span>
       </div>
     </section>
 
-    <!-- Calculado no backend a partir das sessões de treino + dias da rotina -->
+    <!-- Último treino: feedback, dor, cardio e sugestões calculadas no backend -->
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Último treino</h2>
+        <span class="list-item__meta">Hoje, 6h52</span>
+      </div>
+      <p class="list-item__meta">Treino B: peito e tríceps, com 20 min de esteira a 6,5 km/h</p>
+      <p class="quote">A polia estava ocupada, troquei a ordem dos exercícios.</p>
+
+      <div class="callout callout--pain">
+        <svg class="icon"><use href="img/icons.svg#i-alert"/></svg>
+        <span><strong>Dor 3 de 10 no tornozelo</strong>
+        Relatada no fim do treino.</span>
+      </div>
+
+      <div class="callout callout--up">
+        <svg class="icon"><use href="img/icons.svg#i-arrow-up"/></svg>
+        <span><strong>Pronto pra subir a carga</strong>
+        Supino reto com barra: 10 repetições em todas as séries de trabalho com 40 kg.</span>
+      </div>
+    </section>
+
+    <!-- Calculado no backend a partir das sessões de treino -->
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Frequência da semana</h2>
       </div>
 
       <ol class="week">
-        <li class="day day--missed" aria-label="Segunda: faltou">
-          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-close"/></svg></span>
+        <li class="day day--done" aria-label="Segunda: treinou">
+          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-check"/></svg></span>
           <span class="day__label">Seg</span>
         </li>
-        <li class="day day--rest" aria-label="Terça: descanso">
+        <li class="day day--rest" aria-label="Terça: sem treino">
           <span class="day__mark"></span><span class="day__label">Ter</span>
         </li>
         <li class="day day--done" aria-label="Quarta, hoje: treinou">
           <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-check"/></svg></span>
           <span class="day__label">Hoje</span>
         </li>
-        <li class="day day--rest" aria-label="Quinta: descanso">
+        <li class="day day--rest" aria-label="Quinta">
           <span class="day__mark"></span><span class="day__label">Qui</span>
         </li>
-        <li class="day day--planned" aria-label="Sexta: treino previsto">
+        <li class="day day--rest" aria-label="Sexta">
           <span class="day__mark"></span><span class="day__label">Sex</span>
         </li>
-        <li class="day day--rest" aria-label="Sábado: descanso">
+        <li class="day day--rest" aria-label="Sábado">
           <span class="day__mark"></span><span class="day__label">Sáb</span>
         </li>
-        <li class="day day--rest" aria-label="Domingo: descanso">
+        <li class="day day--rest" aria-label="Domingo">
           <span class="day__mark"></span><span class="day__label">Dom</span>
         </li>
       </ol>
-
-      <div class="legend" aria-hidden="true">
-        <span class="l-done">Treinou</span>
-        <span class="l-missed">Faltou</span>
-        <span class="l-planned">Previsto</span>
-        <span class="l-rest">Descanso</span>
-      </div>
 
       <div class="stats">
         <div>
@@ -88,19 +103,9 @@
         </div>
         <div>
           <p class="stat__label">Nesta semana</p>
-          <p class="stat__value">1 de 3</p>
+          <p class="stat__value">2 de 3</p>
         </div>
       </div>
-    </section>
-
-    <!-- Vem da API: observação da última sessão ("Como foi o treino?") -->
-    <section class="card">
-      <div class="card__head">
-        <h2 class="card__title">Último feedback</h2>
-        <span class="list-item__meta">Hoje, 6h52</span>
-      </div>
-      <p class="list-item__meta">Treino B: peito e tríceps</p>
-      <p class="quote">A polia estava ocupada, troquei a ordem dos exercícios.</p>
     </section>
 
     <!-- Anotações ficam no vínculo professora–aluno: cada professora tem as suas -->

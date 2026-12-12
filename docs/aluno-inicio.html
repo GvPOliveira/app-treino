@@ -23,44 +23,46 @@
 
   <main class="content">
 
-    <!-- Vem da API: treino da rotina ativa para o dia de hoje -->
+    <!-- Vem da API. Rotina em sequência: próximo treino que ainda não foi feito.
+         Rotina por dia da semana: o treino fixo de hoje. -->
     <section class="card">
-      <p class="list-item__meta">Treino de hoje, quarta-feira</p>
+      <p class="list-item__meta">Próximo da sequência</p>
       <h2 class="today__title">Treino B: peito e tríceps</h2>
-      <p class="list-item__meta">3 exercícios, 10 séries</p>
+      <p class="list-item__meta">3 exercícios, 10 séries. O último foi o Treino A, na segunda.</p>
       <a class="btn today__cta" href="meu-treino.html">
         <svg class="icon"><use href="img/icons.svg#i-dumbbell"/></svg>
         Começar treino
       </a>
     </section>
 
+    <!-- Em sequência não existe "faltou": a semana mostra os dias treinados e a meta -->
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Sua semana</h2>
-        <span class="list-item__meta">0 de 3 feitos</span>
+        <span class="list-item__meta">1 de 3 treinos</span>
       </div>
 
       <ol class="week">
-        <li class="day day--missed" aria-label="Segunda: faltou">
-          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-close"/></svg></span>
+        <li class="day day--done" aria-label="Segunda: treinou">
+          <span class="day__mark"><svg class="icon"><use href="img/icons.svg#i-check"/></svg></span>
           <span class="day__label">Seg</span>
         </li>
-        <li class="day day--rest" aria-label="Terça: descanso">
+        <li class="day day--rest" aria-label="Terça: sem treino">
           <span class="day__mark"></span><span class="day__label">Ter</span>
         </li>
-        <li class="day day--today" aria-label="Quarta, hoje: treino previsto">
+        <li class="day day--today" aria-label="Quarta, hoje: ainda não treinou">
           <span class="day__mark"></span><span class="day__label">Hoje</span>
         </li>
-        <li class="day day--rest" aria-label="Quinta: descanso">
+        <li class="day day--rest" aria-label="Quinta">
           <span class="day__mark"></span><span class="day__label">Qui</span>
         </li>
-        <li class="day day--planned" aria-label="Sexta: treino previsto">
+        <li class="day day--rest" aria-label="Sexta">
           <span class="day__mark"></span><span class="day__label">Sex</span>
         </li>
-        <li class="day day--rest" aria-label="Sábado: descanso">
+        <li class="day day--rest" aria-label="Sábado">
           <span class="day__mark"></span><span class="day__label">Sáb</span>
         </li>
-        <li class="day day--rest" aria-label="Domingo: descanso">
+        <li class="day day--rest" aria-label="Domingo">
           <span class="day__mark"></span><span class="day__label">Dom</span>
         </li>
       </ol>
@@ -78,30 +80,30 @@
         <span class="badge badge--ok">Hipertrofia</span>
       </div>
 
-      <ul class="days">
+      <ol class="days">
         <li>
           <a class="day-row" href="#">
-            <span class="day-row__day">Seg</span>
+            <span class="day-row__day">A</span>
             <span>
               <span class="list-item__title">Treino A: pernas</span>
-              <span class="list-item__meta">5 exercícios</span>
+              <span class="list-item__meta">Feito na segunda</span>
             </span>
             <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
           </a>
         </li>
         <li>
           <a class="day-row" href="meu-treino.html">
-            <span class="day-row__day">Qua</span>
+            <span class="day-row__day">B</span>
             <span>
               <span class="list-item__title">Treino B: peito e tríceps</span>
               <span class="list-item__meta">3 exercícios</span>
             </span>
-            <span class="badge badge--ok">Hoje</span>
+            <span class="badge badge--ok">Próximo</span>
           </a>
         </li>
         <li>
           <a class="day-row" href="#">
-            <span class="day-row__day">Sex</span>
+            <span class="day-row__day">C</span>
             <span>
               <span class="list-item__title">Treino C: costas e bíceps</span>
               <span class="list-item__meta">4 exercícios</span>
@@ -109,7 +111,7 @@
             <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
           </a>
         </li>
-      </ul>
+      </ol>
     </section>
 
   </main>

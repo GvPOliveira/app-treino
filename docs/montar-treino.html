@@ -14,7 +14,7 @@
     <a class="back-link" href="rotina.html">
       <svg class="icon icon--sm"><use href="img/icons.svg#i-back"/></svg> Rotina de dezembro
     </a>
-    <p class="app-header__context">Quarta-feira, para o Gabriel</p>
+    <p class="app-header__context">Treino B da sequência, para o Gabriel</p>
     <h1 class="app-header__title">Montar treino</h1>
   </header>
 
@@ -27,10 +27,16 @@
           <input class="input" id="nome-treino" name="nome" type="text"
                  value="Treino B: peito e tríceps">
         </div>
+        <p class="sets-legend">
+          Reps é a faixa de repetições (mínimo e máximo). Sobra é quantas repetições
+          devem sobrar no fim da série; é opcional. Toque no número da série para
+          trocar entre aquecimento e trabalho.
+        </p>
       </section>
 
       <!-- Exercícios do treino.
-           Dados de exemplo: ao editar, vêm da API; ao criar, a lista começa vazia. -->
+           Dados de exemplo: ao editar, vêm da API; ao criar, a lista começa vazia.
+           "Kg/halter" aparece quando o exercício do catálogo usa halteres. -->
 
       <!-- ===== Exercício 1 ===== -->
       <section class="card">
@@ -38,7 +44,7 @@
           <span class="exercise__number">1</span>
           <div>
             <h2 class="exercise__name">Supino reto com barra</h2>
-            <p class="exercise__meta">Peito</p>
+            <p class="exercise__meta">Peito, barra</p>
           </div>
           <div class="exercise__actions">
             <button type="button" class="icon-btn" aria-label="Mover para cima"><svg class="icon"><use href="img/icons.svg#i-up"/></svg></button>
@@ -50,48 +56,62 @@
         <table class="sets">
           <thead>
             <tr>
-              <th class="col-n" scope="col"><span class="sr-only">Série</span>#</th>
-              <th class="col-type" scope="col">Tipo</th>
-              <th class="col-reps" scope="col">Reps</th>
+              <th class="col-setn" scope="col">Série</th>
+              <th class="col-range" scope="col">Reps</th>
               <th class="col-load" scope="col">Carga</th>
+              <th class="col-rir" scope="col">Sobra</th>
               <th class="col-remove" scope="col"><span class="sr-only">Remover</span></th>
             </tr>
           </thead>
           <tbody>
             <tr class="set set--warmup">
-              <td>1</td>
-              <td><button type="button" class="type-chip type-chip--warmup" aria-label="Tipo: aquecimento. Toque para trocar">Aquec.</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="15" aria-label="Repetições da série 1"></td>
+              <td><button type="button" class="set-n" aria-label="Série 1, aquecimento. Toque para trocar o tipo">1<small>aquec.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Mínimo de repetições da série 1">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="15" aria-label="Máximo de repetições da série 1">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="20" aria-label="Carga da série 1 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" placeholder="–" aria-label="Repetições sobrando na série 1 (opcional)"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 1"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--warmup">
-              <td>2</td>
-              <td><button type="button" class="type-chip type-chip--warmup" aria-label="Tipo: aquecimento. Toque para trocar">Aquec.</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Repetições da série 2"></td>
+              <td><button type="button" class="set-n" aria-label="Série 2, aquecimento. Toque para trocar o tipo">2<small>aquec.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="8" aria-label="Mínimo de repetições da série 2">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Máximo de repetições da série 2">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="30" aria-label="Carga da série 2 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" placeholder="–" aria-label="Repetições sobrando na série 2 (opcional)"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 2"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--work">
-              <td>3</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Repetições da série 3"></td>
+              <td><button type="button" class="set-n" aria-label="Série 3, trabalho. Toque para trocar o tipo">3<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="8" aria-label="Mínimo de repetições da série 3">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Máximo de repetições da série 3">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="40" aria-label="Carga da série 3 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="2" aria-label="Repetições sobrando na série 3"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 3"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--work">
-              <td>4</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="8" aria-label="Repetições da série 4"></td>
-              <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="45" aria-label="Carga da série 4 em kg"><span class="unit__label">kg</span></div></td>
+              <td><button type="button" class="set-n" aria-label="Série 4, trabalho. Toque para trocar o tipo">4<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="8" aria-label="Mínimo de repetições da série 4">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Máximo de repetições da série 4">
+              </div></td>
+              <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="40" aria-label="Carga da série 4 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="2" aria-label="Repetições sobrando na série 4"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 4"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
           </tbody>
         </table>
 
-        <button type="button" class="btn-text">
-          <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar série
-        </button>
+        <button type="button" class="btn-text"><svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar série</button>
 
         <div class="exercise__extras">
           <div class="field field--compact">
@@ -100,7 +120,7 @@
           </div>
           <div class="field field--compact">
             <label class="field__label field__label--sm" for="obs-1">Observação</label>
-            <input class="input" id="obs-1" type="text" value="Se a última sair fácil, sobe 10%">
+            <input class="input" id="obs-1" type="text" value="Se bater 10 em todas, sobe 2 kg">
           </div>
         </div>
       </section>
@@ -111,7 +131,7 @@
           <span class="exercise__number">2</span>
           <div>
             <h2 class="exercise__name">Crucifixo com halteres</h2>
-            <p class="exercise__meta">Peito</p>
+            <p class="exercise__meta">Peito, halteres</p>
           </div>
           <div class="exercise__actions">
             <button type="button" class="icon-btn" aria-label="Mover para cima"><svg class="icon"><use href="img/icons.svg#i-up"/></svg></button>
@@ -123,41 +143,51 @@
         <table class="sets">
           <thead>
             <tr>
-              <th class="col-n" scope="col"><span class="sr-only">Série</span>#</th>
-              <th class="col-type" scope="col">Tipo</th>
-              <th class="col-reps" scope="col">Reps</th>
-              <th class="col-load" scope="col">Carga</th>
+              <th class="col-setn" scope="col">Série</th>
+              <th class="col-range" scope="col">Reps</th>
+              <th class="col-load" scope="col">Kg/halter</th>
+              <th class="col-rir" scope="col">Sobra</th>
               <th class="col-remove" scope="col"><span class="sr-only">Remover</span></th>
             </tr>
           </thead>
           <tbody>
             <tr class="set set--work">
-              <td>1</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Repetições da série 1"></td>
+              <td><button type="button" class="set-n" aria-label="Série 1, trabalho. Toque para trocar o tipo">1<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Mínimo de repetições da série 1">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Máximo de repetições da série 1">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="12" aria-label="Carga da série 1 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="2" aria-label="Repetições sobrando na série 1"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 1"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--work">
-              <td>2</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Repetições da série 2"></td>
+              <td><button type="button" class="set-n" aria-label="Série 2, trabalho. Toque para trocar o tipo">2<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Mínimo de repetições da série 2">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Máximo de repetições da série 2">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="12" aria-label="Carga da série 2 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="2" aria-label="Repetições sobrando na série 2"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 2"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--work">
-              <td>3</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Repetições da série 3"></td>
+              <td><button type="button" class="set-n" aria-label="Série 3, trabalho. Toque para trocar o tipo">3<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Mínimo de repetições da série 3">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Máximo de repetições da série 3">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="12" aria-label="Carga da série 3 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="2" aria-label="Repetições sobrando na série 3"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 3"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
           </tbody>
         </table>
 
-        <button type="button" class="btn-text">
-          <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar série
-        </button>
+        <button type="button" class="btn-text"><svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar série</button>
 
         <div class="exercise__extras">
           <div class="field field--compact">
@@ -177,7 +207,7 @@
           <span class="exercise__number">3</span>
           <div>
             <h2 class="exercise__name">Tríceps na polia com corda</h2>
-            <p class="exercise__meta">Tríceps</p>
+            <p class="exercise__meta">Tríceps, polia</p>
           </div>
           <div class="exercise__actions">
             <button type="button" class="icon-btn" aria-label="Mover para cima"><svg class="icon"><use href="img/icons.svg#i-up"/></svg></button>
@@ -189,41 +219,51 @@
         <table class="sets">
           <thead>
             <tr>
-              <th class="col-n" scope="col"><span class="sr-only">Série</span>#</th>
-              <th class="col-type" scope="col">Tipo</th>
-              <th class="col-reps" scope="col">Reps</th>
+              <th class="col-setn" scope="col">Série</th>
+              <th class="col-range" scope="col">Reps</th>
               <th class="col-load" scope="col">Carga</th>
+              <th class="col-rir" scope="col">Sobra</th>
               <th class="col-remove" scope="col"><span class="sr-only">Remover</span></th>
             </tr>
           </thead>
           <tbody>
             <tr class="set set--warmup">
-              <td>1</td>
-              <td><button type="button" class="type-chip type-chip--warmup" aria-label="Tipo: aquecimento. Toque para trocar">Aquec.</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="15" aria-label="Repetições da série 1"></td>
+              <td><button type="button" class="set-n" aria-label="Série 1, aquecimento. Toque para trocar o tipo">1<small>aquec.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Mínimo de repetições da série 1">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="15" aria-label="Máximo de repetições da série 1">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="10" aria-label="Carga da série 1 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" placeholder="–" aria-label="Repetições sobrando na série 1 (opcional)"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 1"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--work">
-              <td>2</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Repetições da série 2"></td>
+              <td><button type="button" class="set-n" aria-label="Série 2, trabalho. Toque para trocar o tipo">2<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Mínimo de repetições da série 2">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Máximo de repetições da série 2">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="20" aria-label="Carga da série 2 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="1" aria-label="Repetições sobrando na série 2"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 2"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
             <tr class="set set--work">
-              <td>3</td>
-              <td><button type="button" class="type-chip type-chip--work" aria-label="Tipo: trabalho. Toque para trocar">Trabalho</button></td>
-              <td><input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Repetições da série 3"></td>
+              <td><button type="button" class="set-n" aria-label="Série 3, trabalho. Toque para trocar o tipo">3<small>trab.</small></button></td>
+              <td><div class="range">
+                <input class="cell-input" type="number" inputmode="numeric" value="10" aria-label="Mínimo de repetições da série 3">
+                <span class="range__sep">–</span>
+                <input class="cell-input" type="number" inputmode="numeric" value="12" aria-label="Máximo de repetições da série 3">
+              </div></td>
               <td><div class="unit"><input class="cell-input" type="number" inputmode="decimal" value="20" aria-label="Carga da série 3 em kg"><span class="unit__label">kg</span></div></td>
+              <td><input class="cell-input" type="number" inputmode="numeric" min="0" max="4" value="1" aria-label="Repetições sobrando na série 3"></td>
               <td><button type="button" class="icon-btn" aria-label="Remover série 3"><svg class="icon icon--sm"><use href="img/icons.svg#i-close"/></svg></button></td>
             </tr>
           </tbody>
         </table>
 
-        <button type="button" class="btn-text">
-          <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar série
-        </button>
+        <button type="button" class="btn-text"><svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar série</button>
 
         <div class="exercise__extras">
           <div class="field field--compact">

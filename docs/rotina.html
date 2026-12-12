@@ -14,12 +14,12 @@
     <a class="back-link" href="aluno-ficha.html">
       <svg class="icon icon--sm"><use href="img/icons.svg#i-back"/></svg> Gabriel
     </a>
-    <!-- Vem da API: rotina (nome, objetivo, dificuldade, tipo de divisão) -->
+    <!-- Vem da API: rotina (nome, objetivo, dificuldade, tipo de divisão, meta semanal) -->
     <h1 class="app-header__title">Rotina de dezembro</h1>
     <div class="app-header__tags">
       <span class="badge badge--on-dark">Hipertrofia</span>
       <span class="badge badge--on-dark">Iniciante</span>
-      <span class="badge badge--on-dark">Por dia da semana</span>
+      <span class="badge badge--on-dark">Em sequência, 3 por semana</span>
     </div>
   </header>
 
@@ -35,54 +35,37 @@
       <p>Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.</p>
     </section>
 
-    <!-- Treinos da rotina, um por dia da semana -->
+    <!-- Treinos em sequência: o aluno faz o próximo que ainda não fez.
+         O "próximo" é calculado pela última sessão registrada. -->
     <section class="card">
       <div class="card__head">
-        <h2 class="card__title">Treinos da semana</h2>
+        <h2 class="card__title">Sequência de treinos</h2>
       </div>
 
-      <ul class="days">
+      <ol class="days">
         <li>
           <a class="day-row" href="#">
-            <span class="day-row__day">Seg</span>
+            <span class="day-row__day">A</span>
             <span>
               <span class="list-item__title">Treino A: pernas</span>
-              <span class="list-item__meta">5 exercícios</span>
+              <span class="list-item__meta">5 exercícios, feito na segunda</span>
             </span>
             <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
           </a>
         </li>
         <li>
-          <div class="day-row day-row--empty">
-            <span class="day-row__day">Ter</span>
-            <span class="list-item__title">Sem treino</span>
-            <button class="btn-text" type="button" aria-label="Adicionar treino na terça">
-              <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar
-            </button>
-          </div>
-        </li>
-        <li>
           <a class="day-row" href="montar-treino.html">
-            <span class="day-row__day">Qua</span>
+            <span class="day-row__day">B</span>
             <span>
               <span class="list-item__title">Treino B: peito e tríceps</span>
               <span class="list-item__meta">3 exercícios</span>
             </span>
-            <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
+            <span class="badge badge--ok">Próximo</span>
           </a>
         </li>
         <li>
-          <div class="day-row day-row--empty">
-            <span class="day-row__day">Qui</span>
-            <span class="list-item__title">Sem treino</span>
-            <button class="btn-text" type="button" aria-label="Adicionar treino na quinta">
-              <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar
-            </button>
-          </div>
-        </li>
-        <li>
           <a class="day-row" href="#">
-            <span class="day-row__day">Sex</span>
+            <span class="day-row__day">C</span>
             <span>
               <span class="list-item__title">Treino C: costas e bíceps</span>
               <span class="list-item__meta">4 exercícios</span>
@@ -90,25 +73,13 @@
             <svg class="icon"><use href="img/icons.svg#i-chevron-right"/></svg>
           </a>
         </li>
-        <li>
-          <div class="day-row day-row--empty">
-            <span class="day-row__day">Sáb</span>
-            <span class="list-item__title">Sem treino</span>
-            <button class="btn-text" type="button" aria-label="Adicionar treino no sábado">
-              <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar
-            </button>
-          </div>
-        </li>
-        <li>
-          <div class="day-row day-row--empty">
-            <span class="day-row__day">Dom</span>
-            <span class="list-item__title">Sem treino</span>
-            <button class="btn-text" type="button" aria-label="Adicionar treino no domingo">
-              <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar
-            </button>
-          </div>
-        </li>
-      </ul>
+      </ol>
+
+      <div class="card__actions">
+        <button class="btn btn--soft btn--sm" type="button">
+          <svg class="icon icon--sm"><use href="img/icons.svg#i-plus"/></svg> Adicionar treino D
+        </button>
+      </div>
     </section>
 
     <a class="btn btn--outline" href="aluno-inicio.html">

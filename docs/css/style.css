@@ -764,6 +764,11 @@ button {
   margin-bottom: 8px;
 }
 
+/* "Treinos por semana" só faz sentido quando a divisão é em sequência */
+form:has(#div-1:checked) .field--weekly {
+  display: none;
+}
+
 .field__hint {
   font-size: 13px;
   color: var(--text-soft);
@@ -925,8 +930,9 @@ select.input {
   border-bottom: 1px solid var(--line);
 }
 
-.sets th.col-reps,
-.sets th.col-load {
+.sets th.col-range,
+.sets th.col-load,
+.sets th.col-rir {
   text-align: center;
 }
 
@@ -937,13 +943,11 @@ select.input {
 }
 
 /* Larguras das colunas */
-.col-n      { width: 24px; }
-.col-type   { width: 96px; }
-.col-reps   { width: 58px; }
-.col-load   { width: 74px; }
-.col-remove { width: 34px; }
-.col-set    { width: 52px; }
-.col-check  { width: 44px; }
+.col-setn   { width: 46px; }
+.col-range  { width: 92px; }
+.col-load   { width: 72px; }
+.col-rir    { width: 52px; }
+.col-remove { width: 30px; }
 
 /* Marca colorida de cada série (cores de anilha) */
 .set td:first-child {
@@ -1011,6 +1015,58 @@ input[type="number"]::-webkit-outer-spin-button {
   color: var(--text-soft);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+
+/* Número da série que também troca o tipo (aquecimento/trabalho) */
+.set-n {
+  display: grid;
+  justify-items: start;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  font-family: var(--font-number);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: left;
+  background: none;
+  border: none;
+}
+
+.set-n small {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+/* Faixa de repetições: mínimo – máximo */
+.range {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.range .cell-input {
+  padding: 0 2px;
+}
+
+.range__sep {
+  flex: none;
+  color: var(--text-soft);
+}
+
+.cell-empty {
+  display: block;
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.sets-legend {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-soft);
 }
 
 /* Botão que alterna aquecimento/trabalho */
@@ -1242,6 +1298,154 @@ details[open] .exercise__chevron {
 }
 
 
+
+/* Série no treino do aluno: previsto em cima, registro embaixo */
+.set-list {
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  gap: 6px 8px;
+  align-items: center;
+  padding: 10px 0 12px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.set-row--warmup { box-shadow: inset 3px 0 var(--warmup); }
+.set-row--work   { box-shadow: inset 3px 0 var(--work); }
+
+.set-row__n {
+  font-family: var(--font-number);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.set-row__n small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+.set-row__plan {
+  font-family: var(--font-number);
+  font-weight: 600;
+}
+
+.set-row__plan small {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+.set-row__inputs {
+  grid-column: 2 / 4;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.set-row__inputs--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 1fr;
+}
+
+.mini-field {
+  display: grid;
+  gap: 2px;
+}
+
+.mini-field label {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+/* Aviso: bateu o máximo da faixa em todas as séries de trabalho */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  border-radius: var(--radius);
+}
+
+.callout strong {
+  display: block;
+}
+
+.callout--up {
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+}
+
+.callout--up .icon {
+  color: var(--primary);
+}
+
+.callout--pain {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* Escala de dor 0 a 10 */
+.pain-scale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 12px;
+}
+
+.pain-scale input[type="range"] {
+  width: 100%;
+  height: var(--tap);
+  margin: 0;
+  accent-color: var(--warn);
+}
+
+.pain-scale output {
+  font-family: var(--font-number);
+  font-size: 20px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.pain-scale__ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+/* Campos lado a lado (cardio) */
+.grid-2,
+.grid-3 {
+  display: grid;
+  gap: 10px;
+}
+
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.grid-2 .field + .field,
+.grid-3 .field + .field {
+  margin-top: 0;
+}
+
+.subhead {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+
 /* ---------- 13. Catálogo de exercícios ---------- */
 
 .catalog > summary {
@@ -1354,4 +1558,24 @@ details[open] .exercise__chevron {
   .exercise__chevron {
     transition: transform 0.2s ease;
   }
+}
+
+
+/* ---------- 15. Ajustes do treino do aluno ---------- */
+
+.subhead-gap {
+  margin-top: 10px;
+}
+
+.exercise__head .badge {
+  margin-top: 6px;
+}
+
+/* Campo "Qual local?" só aparece com "Outro" marcado */
+.field--other {
+  margin-top: 8px;
+}
+
+.fieldset:not(:has(#local-3:checked)) .field--other {
+  display: none;
 }
