@@ -56,7 +56,8 @@ public abstract class TesteDeIntegracao {
     void limparBanco() {
         jdbc.execute("""
                 truncate table usuario, usuario_perfil, exercicio, rotina, treino, exercicio_treino,
-                               serie_prevista, sessao, sessao_dor_local, sessao_cardio, serie_feita
+                               serie_prevista, sessao, sessao_dor_local, sessao_cardio, serie_feita,
+                               spring_session, spring_session_attributes
                 restart identity cascade
                 """);
         // O contexto do Spring é reaproveitado entre os testes: sem isso, senhas erradas de um teste

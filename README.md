@@ -134,6 +134,8 @@ Variáveis de ambiente do app:
 
 O perfil `prod` usa a porta da variável `PORT`, entende o HTTPS do proxy da plataforma (`X-Forwarded-*`), marca o cookie de sessão como seguro e usa poucas conexões com o banco. Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
 
+As sessões de login ficam no PostgreSQL (Spring Session JDBC, tabelas da migração V3), e não na memória do app: no plano grátis o Render põe o app para dormir depois de 15 minutos parado, e assim ninguém é deslogado quando ele acorda. A sessão dura 30 dias sem uso. Na tela de montar treino, o que a professora monta fica guardado como rascunho no navegador até ser salvo.
+
 No plano grátis do Render o app dorme depois de 15 minutos sem uso, e o primeiro acesso depois disso demora cerca de 1 minuto.
 
 ## Próximos passos

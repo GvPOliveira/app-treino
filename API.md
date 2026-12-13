@@ -3,7 +3,7 @@
 Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/server.js` responde os mesmos formatos, e o backend Spring Boot (pasta `backend/`) implementa estas rotas.
 
 - Base: `/api` (mesmo endereço do front, então sem CORS)
-- Autenticação: sessão do Spring Security (cookie). Sem sessão válida, qualquer rota responde `401`.
+- Autenticação: sessão do Spring Security (cookie `SESSION`). A sessão fica guardada no banco (Spring Session JDBC), então sobrevive quando o app reinicia, e dura 30 dias sem uso. Sem sessão válida, qualquer rota responde `401`; o front manda para `login.html?voltar=<página>` e, depois de entrar, volta para a página.
 - CSRF: o backend manda o cookie `XSRF-TOKEN`; todo `POST`, `PUT` e `DELETE` precisa repetir o valor dele no cabeçalho `X-XSRF-TOKEN`, senão recebe `403`. O `api.js` já faz isso.
 - Datas: `"AAAA-MM-DD"`, no fuso de São Paulo
 - Erros: status HTTP + `{ "mensagem": "texto para mostrar ao usuário" }`
