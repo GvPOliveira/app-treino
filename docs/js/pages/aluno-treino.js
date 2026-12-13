@@ -83,7 +83,7 @@ function renderSerie(ex, s) {
 
   fill(li, {
     ordem: s.ordem,
-    tipo: s.tipo === "AQUECIMENTO" ? "aquec." : "",
+    tipo: s.tipo === "AQUECIMENTO" ? "Aquec." : "Trab.",
     previsto: `${faixa(s)} × ${num(s.carga)}`,
     unidade: ex.cargaPorHalter ? "kg/halter" : "kg",
     sobraAlvo: s.sobraAlvo != null ? `sobrando ${s.sobraAlvo}` : "",

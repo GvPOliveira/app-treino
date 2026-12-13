@@ -52,8 +52,8 @@
           </div>
           <p class="sets-legend">
             Reps é a faixa de repetições (mínimo e máximo). Sobra é quantas repetições
-            devem sobrar no fim da série; é opcional. Toque no número da série para
-            trocar entre aquecimento e trabalho.
+            devem sobrar no fim da série; é opcional. Toque no selo
+            <strong>Aquec.</strong> ou <strong>Trab.</strong> de uma série para trocar o tipo.
           </p>
         </section>
 
@@ -144,7 +144,10 @@
         <tbody data-role="series"></tbody>
       </table>
 
-      <button type="button" class="btn-text" data-acao="adicionar-serie"><svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Adicionar série</button>
+      <div class="add-sets">
+        <button type="button" class="btn-text" data-acao="adicionar-aquecimento"><svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Aquecimento</button>
+        <button type="button" class="btn-text" data-acao="adicionar-trabalho"><svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Série de trabalho</button>
+      </div>
 
       <div class="exercise__extras">
         <div class="field field--compact">

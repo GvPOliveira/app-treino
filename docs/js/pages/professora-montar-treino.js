@@ -24,8 +24,8 @@ let alterado = false;
 let saindo = false;
 
 const TIPOS = {
-  AQUECIMENTO: { curto: "aquec.", longo: "aquecimento", classe: "set--warmup" },
-  TRABALHO: { curto: "trab.", longo: "trabalho", classe: "set--work" },
+  AQUECIMENTO: { curto: "Aquec.", longo: "aquecimento", classe: "set--warmup" },
+  TRABALHO: { curto: "Trab.", longo: "trabalho", classe: "set--work" },
 };
 
 // ---------- Estado ----------
@@ -199,17 +199,27 @@ function aoClicar(ev) {
       exercicios.splice(i, 1);
       renderExercicios({ indice: Math.min(i, exercicios.length - 1), seletor: '[data-acao="remover-exercicio"]' });
       break;
-    case "adicionar-serie": {
-      // A série nova copia a última: normalmente é só mais uma igual
-      const ultima = item.series.at(-1);
-      item.series.push(ultima ? { ...ultima } : serie());
+    case "adicionar-aquecimento": {
+      // Aquecimento entra depois do último aquecimento (antes das séries de trabalho),
+      // copiando o último aquecimento; sem nenhum, uma série leve de 12 a 15
+      const ultimoAq = item.series.findLastIndex((x) => x.tipo === "AQUECIMENTO");
+      const nova = ultimoAq >= 0 ? { ...item.series[ultimoAq] } : { ...serie("AQUECIMENTO", 12, 15) };
+      const k = ultimoAq + 1;
+      item.series.splice(k, 0, nova);
+      renderExercicios({ indice: i, seletor: `[data-serie="${k}"] [data-input="repsMin"]` });
+      break;
+    }
+    case "adicionar-trabalho": {
+      // Trabalho vai pro fim, copiando a última de trabalho: normalmente é só mais uma igual
+      const ultimaTr = item.series.findLast((x) => x.tipo === "TRABALHO");
+      item.series.push(ultimaTr ? { ...ultimaTr } : serie());
       const k = item.series.length - 1;
       renderExercicios({ indice: i, seletor: `[data-serie="${k}"] [data-input="repsMin"]` });
       break;
     }
     case "remover-serie":
       item.series.splice(j, 1);
-      renderExercicios({ indice: i, seletor: '[data-acao="adicionar-serie"]' });
+      renderExercicios({ indice: i, seletor: '[data-acao="adicionar-trabalho"]' });
       break;
     case "trocar-tipo": {
       const s = item.series[j];
