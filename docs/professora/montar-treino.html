@@ -37,6 +37,14 @@
   <!-- Editor: o script coloca isto dentro do <main> quando os dados chegam -->
   <template id="tpl-editor">
     <div class="content-stack">
+      <!-- Aparece quando havia um rascunho guardado neste navegador -->
+      <div class="callout callout--up callout--topo is-hidden" id="aviso-rascunho" role="status">
+        <div>
+          <strong>Rascunho recuperado</strong>
+          <span id="aviso-rascunho-texto">As mudanças que não foram salvas voltaram.</span>
+          <button class="btn-text" type="button" id="descartar-rascunho">Descartar rascunho</button>
+        </div>
+      </div>
       <form id="form-treino" class="content-stack" novalidate>
 
         <section class="card">

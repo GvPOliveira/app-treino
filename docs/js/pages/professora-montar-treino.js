@@ -23,6 +23,45 @@ let exercicios = []; // o treino sendo montado
 let alterado = false;
 let saindo = false;
 
+// ---------- Rascunho ----------
+// Enquanto ela monta, o treino fica guardado no próprio navegador (localStorage), um
+// rascunho por treino. Se o salvamento falhar (sessão expirada, sem internet, página
+// fechada sem querer), ao abrir de novo a tela o treino volta como estava.
+// Sai do navegador quando o treino é salvo ou removido, ou quando ela descarta.
+const CHAVE_RASCUNHO = `aryfit:rascunho-treino:${treinoId ? `treino-${treinoId}` : `rotina-${rotinaDoEndereco}`}`;
+
+function guardarRascunho() {
+  const dia = $("#dia-semana");
+  const rascunho = {
+    nome: $("#nome-treino").value,
+    diaSemana: dia ? dia.value || null : null,
+    exercicios,
+    guardadoEm: new Date().toISOString(),
+  };
+  try {
+    localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(rascunho));
+  } catch { /* navegador sem espaço ou em modo privado: segue sem rascunho */ }
+}
+
+function lerRascunho() {
+  try {
+    const r = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO));
+    return r && Array.isArray(r.exercicios) ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+function apagarRascunho() {
+  localStorage.removeItem(CHAVE_RASCUNHO);
+}
+
+// A API vai mandar pro login (sessão expirada): o rascunho já está guardado,
+// então não precisa perguntar "sair sem salvar?"
+window.addEventListener("sessao-expirada", () => {
+  saindo = true;
+});
+
 const TIPOS = {
   AQUECIMENTO: { curto: "Aquec.", longo: "aquecimento", classe: "set--warmup" },
   TRABALHO: { curto: "Trab.", longo: "trabalho", classe: "set--work" },
@@ -158,6 +197,7 @@ function renderExercicios(foco) {
 function mudou() {
   alterado = true;
   $("#erro").classList.add("is-hidden");
+  guardarRascunho();
 }
 
 function aoDigitar(ev) {
@@ -361,6 +401,7 @@ function corpoDoTreino() {
 
 function voltarPraRotina() {
   saindo = true;
+  apagarRascunho();
   location.href = `rotina.html?id=${rotina.id}`;
 }
 
@@ -425,6 +466,22 @@ function montarEditor(treino, letra) {
   montarDia(treino?.diaSemana);
 
   exercicios = treino ? treino.exercicios.map(doServidor) : [];
+  const rascunho = lerRascunho();
+  if (rascunho) {
+    nome.value = rascunho.nome;
+    if (rascunho.diaSemana && rotina.tipoDivisao === "DIA_DA_SEMANA") $("#dia-semana").value = rascunho.diaSemana;
+    exercicios = rascunho.exercicios;
+    alterado = true;
+    const hora = new Date(rascunho.guardadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    $("#aviso-rascunho-texto").textContent = `As mudanças de ${hora} que não foram salvas voltaram. Confira e salve.`;
+    $("#aviso-rascunho").classList.remove("is-hidden");
+    $("#descartar-rascunho").addEventListener("click", () => {
+      if (!confirm("Descartar o rascunho e voltar ao treino como está salvo?")) return;
+      apagarRascunho();
+      saindo = true;
+      location.reload();
+    });
+  }
   renderExercicios();
   renderCatalogo();
 

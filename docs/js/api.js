@@ -53,8 +53,15 @@ async function servidor(method, path, body) {
 async function request(method, path, body) {
   const { status, data } = await (USE_MOCK ? mock : servidor)(method, path, body);
 
-  // Sem login (ou a sessão de 8 horas acabou): volta pra tela de entrar
-  if (status === 401) return irPara(PAGINA_DE_LOGIN);
+  // Sem login (ou a sessão de 30 dias acabou): vai pra tela de entrar e, depois
+  // do login, volta pra esta mesma página. O evento avisa a página antes de sair
+  // (a de montar treino usa isso pra não perguntar "sair sem salvar?": o rascunho já está guardado).
+  if (status === 401) {
+    window.dispatchEvent(new Event("sessao-expirada"));
+    const login = new URL(PAGINA_DE_LOGIN);
+    login.searchParams.set("voltar", location.pathname + location.search);
+    return irPara(login.href);
+  }
   if (status >= 400) throw new ApiError(status, data?.mensagem || "Erro ao falar com o servidor");
   return data;
 }
@@ -88,7 +95,7 @@ export async function entrar(login, senha) {
 }
 
 // Encerra a sessão no servidor. Se a rede falhar, segue mesmo assim: quem chama
-// manda pro login, e a sessão expira sozinha depois de 8 horas.
+// manda pro login, e a sessão expira sozinha depois de 30 dias sem uso.
 export async function sair() {
   try {
     if (USE_MOCK) {
