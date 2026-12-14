@@ -1789,3 +1789,167 @@ details > .rest-timer {
 .btn:disabled {
   opacity: 0.6;
 }
+
+
+/* ---------- Estatísticas (aluno/estatisticas.html e professora/estatisticas.html) ---------- */
+
+/* Período no topo: as abas são botões */
+button.tab {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tab[aria-current="true"] {
+  background: var(--card);
+  color: var(--text);
+}
+
+/* Três números lado a lado */
+.resumo {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.evolucao > p {
+  margin-top: 8px;
+}
+
+.evolucao .badge {
+  vertical-align: middle;
+}
+
+.card > select.input {
+  margin-bottom: 8px;
+}
+
+.atencao {
+  display: grid;
+  gap: 10px;
+}
+
+.atencao .callout {
+  margin-top: 0;
+}
+
+.detalhes {
+  margin-top: 12px;
+}
+
+.detalhes summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--primary-ink);
+  cursor: pointer;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabela th,
+.tabela td {
+  padding: 8px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela th {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+/* Gráficos (js/graficos.js) */
+.chart {
+  position: relative;
+}
+
+.chart svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart__grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart__tick {
+  font-size: 11px;
+  fill: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__bar {
+  fill: var(--primary);
+}
+
+.chart__line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Ponto com anel da cor do fundo, pra destacar onde cruza a linha */
+.chart__dot {
+  fill: var(--primary);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.chart__end {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+/* Meta: linha tracejada na cor de texto secundário, nunca na cor da marca */
+.chart__ref {
+  stroke: var(--text-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.chart__ref-label {
+  font-size: 11px;
+  fill: var(--text-soft);
+}
+
+.chart__cross {
+  stroke: var(--text-soft);
+  stroke-width: 1;
+}
+
+.chart__hit {
+  fill: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.chart__tip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--text);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+#dica-pdf {
+  margin-top: 10px;
+}

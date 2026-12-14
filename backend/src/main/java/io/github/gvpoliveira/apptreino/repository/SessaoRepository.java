@@ -56,6 +56,20 @@ public interface SessaoRepository extends JpaRepository<Sessao, Long> {
             """)
     List<UltimaDataDoTreino> buscarUltimaDataPorTreino(Long alunoId, Long rotinaId);
 
+    /**
+     * Todos os treinos do aluno, do mais antigo pro mais novo, já com as séries, o exercício de cada
+     * série e o treino. O "join fetch" traz tudo numa consulta só, em vez de uma por sessão (o problema N+1).
+     */
+    @Query("""
+            select distinct s from Sessao s
+            join fetch s.treino
+            left join fetch s.series sf
+            left join fetch sf.exercicio
+            where s.aluno.id = :alunoId
+            order by s.data, s.id
+            """)
+    List<Sessao> buscarComSeries(Long alunoId);
+
     /** Sessões do aluno que têm séries do exercício (do catálogo) e do tipo pedidos, da mais recente pra mais antiga. */
     @Query("""
             select s from Sessao s

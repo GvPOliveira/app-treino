@@ -2,11 +2,13 @@ package io.github.gvpoliveira.apptreino.controller;
 
 import io.github.gvpoliveira.apptreino.dto.AlunoDaListaResponse;
 import io.github.gvpoliveira.apptreino.dto.AnotacoesRequest;
+import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse;
 import io.github.gvpoliveira.apptreino.dto.ExercicioCatalogoResponse;
 import io.github.gvpoliveira.apptreino.dto.FichaAlunoResponse;
 import io.github.gvpoliveira.apptreino.dto.IdResponse;
 import io.github.gvpoliveira.apptreino.dto.InicioProfessoraResponse;
 import io.github.gvpoliveira.apptreino.dto.NovoExercicioRequest;
+import io.github.gvpoliveira.apptreino.dto.Periodo;
 import io.github.gvpoliveira.apptreino.dto.RotinaRequest;
 import io.github.gvpoliveira.apptreino.dto.RotinaResponse;
 import io.github.gvpoliveira.apptreino.dto.TreinoEdicaoResponse;
@@ -14,10 +16,13 @@ import io.github.gvpoliveira.apptreino.dto.TreinoRequest;
 import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
 import io.github.gvpoliveira.apptreino.service.AcompanhamentoService;
 import io.github.gvpoliveira.apptreino.service.CatalogoService;
+import io.github.gvpoliveira.apptreino.service.EstatisticasService;
+import io.github.gvpoliveira.apptreino.service.RelatorioDeEvolucao;
 import io.github.gvpoliveira.apptreino.service.RotinaService;
 import io.github.gvpoliveira.apptreino.service.TreinoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +31,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,13 +51,18 @@ public class ProfessoraController {
     private final RotinaService rotinaService;
     private final TreinoService treinoService;
     private final CatalogoService catalogoService;
+    private final EstatisticasService estatisticasService;
+    private final RelatorioDeEvolucao relatorio;
 
     public ProfessoraController(AcompanhamentoService acompanhamento, RotinaService rotinaService,
-                                TreinoService treinoService, CatalogoService catalogoService) {
+                                TreinoService treinoService, CatalogoService catalogoService,
+                                EstatisticasService estatisticasService, RelatorioDeEvolucao relatorio) {
         this.acompanhamento = acompanhamento;
         this.rotinaService = rotinaService;
         this.treinoService = treinoService;
         this.catalogoService = catalogoService;
+        this.estatisticasService = estatisticasService;
+        this.relatorio = relatorio;
     }
 
     // ---------- Alunos ----------
@@ -76,6 +87,21 @@ public class ProfessoraController {
     public void anotar(@PathVariable Long id, @RequestBody @Valid AnotacoesRequest dados,
                        @AuthenticationPrincipal UsuarioLogado professora) {
         acompanhamento.anotar(professora.getId(), id, dados.anotacoes());
+    }
+
+    @GetMapping("/alunos/{id}/estatisticas")
+    public EstatisticasResponse estatisticas(@PathVariable Long id,
+                                             @RequestParam(defaultValue = "MESES_3") Periodo periodo,
+                                             @AuthenticationPrincipal UsuarioLogado professora) {
+        return estatisticasService.daProfessora(professora.getId(), id, periodo);
+    }
+
+    @GetMapping("/alunos/{id}/estatisticas/pdf")
+    public ResponseEntity<byte[]> estatisticasPdf(@PathVariable Long id,
+                                                  @RequestParam(defaultValue = "MESES_3") Periodo periodo,
+                                                  @AuthenticationPrincipal UsuarioLogado professora) {
+        EstatisticasResponse dados = estatisticasService.daProfessora(professora.getId(), id, periodo);
+        return RespostaPdf.evolucao(dados, relatorio.gerar(dados));
     }
 
     // ---------- Rotinas ----------
