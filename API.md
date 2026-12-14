@@ -129,7 +129,7 @@ O treino pronto para executar, com a última execução de cada exercício.
 
 ### `POST /api/aluno/sessoes`
 
-Registra o treino feito hoje. Responde `201` com `{ "id": 503 }`.
+Registra um treino feito. Responde `201` com `{ "id": 503 }`, ou `200` com o mesmo corpo quando o `idCliente` já tinha sido gravado (envio repetido).
 
 ```json
 {
@@ -141,9 +141,16 @@ Registra o treino feito hoje. Responde `201` com `{ "id": 503 }`.
     { "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "inclinacao": 3, "nivel": null, "distanciaKm": null }
   ],
   "observacao": "A polia estava ocupada, troquei a ordem.",
-  "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": "" }
+  "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": "" },
+  "data": "2026-12-14",
+  "idCliente": "5f0c7a52-1e5b-4b9e-9a8e-1f2d3c4b5a69"
 }
 ```
+
+`data` e `idCliente` são opcionais e existem para o treino finalizado sem internet, que fica guardado no celular e é enviado depois:
+
+- `data`: o dia em que o treino foi feito. Sem ela, vale hoje. Não pode ser no futuro nem de mais de 30 dias atrás.
+- `idCliente`: UUID gerado pelo celular. Enviar de novo o mesmo `idCliente` não cria outro treino: devolve o id do que já existe (idempotência). Assim o app pode tentar de novo sem medo quando a resposta se perde no caminho.
 
 Validações (`400` com mensagem):
 

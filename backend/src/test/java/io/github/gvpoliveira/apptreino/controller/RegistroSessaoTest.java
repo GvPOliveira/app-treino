@@ -235,4 +235,52 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensagem").value("Requisição inválida. Confira os dados enviados."));
     }
+
+    // ---------- Treino feito sem internet, enviado depois ----------
+
+    private String treinoGuardadoNoCelular(String data, String idCliente) {
+        return """
+                {
+                  "treinoId": %d,
+                  "series": [ { "seriePrevistaId": %d, "carga": 40, "reps": 10 } ],
+                  "data": %s,
+                  "idCliente": "%s"
+                }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId(),
+                data == null ? "null" : "\"" + data + "\"", idCliente);
+    }
+
+    @Test
+    void mesmoTreinoEnviadoDuasVezesGravaUmaSo() throws Exception {
+        String json = treinoGuardadoNoCelular(null, "5f0c7a52-1e5b-4b9e-9a8e-1f2d3c4b5a69");
+
+        String primeira = registrar(json).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        // A resposta se perdeu e o celular tentou de novo: 200 com o mesmo id, sem duplicar
+        String segunda = registrar(json).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(segunda).isEqualTo(primeira);
+        assertThat(jdbc.queryForObject("select count(*) from sessao", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from serie_feita", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void treinoEnviadoDepoisGuardaODiaEmQueFoiFeito() throws Exception {
+        registrar(treinoGuardadoNoCelular(HOJE.minusDays(2).toString(), "0b9e2c1d-7a4f-4c3e-8d2b-6f5e4d3c2b1a"))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForObject("select data from sessao", Date.class)).isEqualTo(Date.valueOf(HOJE.minusDays(2)));
+    }
+
+    @Test
+    void dataNoFuturoOuAntigaDemaisResponde400() throws Exception {
+        registrar(treinoGuardadoNoCelular(HOJE.plusDays(1).toString(), "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("A data do treino não pode ser no futuro."));
+        registrar(treinoGuardadoNoCelular(HOJE.minusDays(31).toString(), "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Esse treino é de mais de 30 dias atrás e não pode mais ser enviado."));
+        assertThat(jdbc.queryForObject("select count(*) from sessao", Integer.class)).isZero();
+    }
 }

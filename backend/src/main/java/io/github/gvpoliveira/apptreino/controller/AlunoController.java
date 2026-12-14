@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -61,11 +60,13 @@ public class AlunoController {
         return execucaoTreinoService.montar(aluno.getId(), id);
     }
 
+    /** 201 quando grava o treino; 200 quando ele já tinha sido gravado (mesmo idCliente enviado de novo). */
     @PostMapping("/sessoes")
-    @ResponseStatus(HttpStatus.CREATED)
-    public IdResponse registrarSessao(@RequestBody @Valid NovaSessaoRequest dados,
-                                      @AuthenticationPrincipal UsuarioLogado aluno) {
-        return new IdResponse(sessaoService.registrar(aluno.getId(), dados));
+    public ResponseEntity<IdResponse> registrarSessao(@RequestBody @Valid NovaSessaoRequest dados,
+                                                      @AuthenticationPrincipal UsuarioLogado aluno) {
+        SessaoService.Registro registro = sessaoService.registrar(aluno.getId(), dados);
+        return ResponseEntity.status(registro.nova() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(new IdResponse(registro.id()));
     }
 
     @GetMapping("/estatisticas")

@@ -1953,3 +1953,31 @@ button.tab {
 #dica-pdf {
   margin-top: 10px;
 }
+
+/* ===== Sem internet ===== */
+
+/* Aviso de dados salvos no celular, no topo do cabeçalho (js/offline.js) */
+.aviso-offline {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* Treino finalizado sem internet, esperando pra ser enviado (aluno/inicio.html) */
+.card--guardado {
+  border-left: 4px solid var(--warn);
+}
+
+.card--guardado .btn {
+  margin-top: 10px;
+}

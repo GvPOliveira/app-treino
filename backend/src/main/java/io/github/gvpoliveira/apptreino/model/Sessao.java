@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** Um treino feito pelo aluno num dia: séries, cardio, observação e dor. */
 @Entity
@@ -59,6 +60,9 @@ public class Sessao {
     /** Momento exato do registro (o "data" acima é o dia que conta pro aluno). */
     private Instant registradaEm;
 
+    /** Identificador gerado pelo celular: impede gravar duas vezes o mesmo treino. Nulo em treinos antigos. */
+    private UUID idCliente;
+
     @OneToMany(mappedBy = "sessao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
     private List<SerieFeita> series = new ArrayList<>();
@@ -73,6 +77,12 @@ public class Sessao {
     }
 
     public Sessao(Usuario aluno, Treino treino, LocalDate data, Instant registradaEm, String observacao) {
+        this(aluno, treino, data, registradaEm, observacao, null);
+    }
+
+    public Sessao(Usuario aluno, Treino treino, LocalDate data, Instant registradaEm, String observacao,
+                  UUID idCliente) {
+        this.idCliente = idCliente;
         this.aluno = aluno;
         this.treino = treino;
         this.data = data;

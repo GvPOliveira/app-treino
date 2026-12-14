@@ -3,6 +3,7 @@
 
 import { USE_MOCK, API_BASE } from "./config.js";
 import { handle } from "./mock/server.js";
+import { avisarSemInternet, avisarDadosNovos, limparDadosSalvos } from "./offline.js";
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -45,7 +46,12 @@ async function servidor(method, path, body) {
       ...(method === "GET" ? {} : csrfHeader()),
     },
     body: body ? JSON.stringify(body) : undefined,
+    // Sinal fraco pode deixar o pedido pendurado: depois de 20 s desiste (e a tela trata como sem internet)
+    signal: AbortSignal.timeout?.(20000),
   });
+  // Sem internet, o service worker responde com a última resposta salva e marca este cabeçalho
+  if (res.headers.get("X-Usado-Sem-Rede")) avisarSemInternet(res.headers.get("X-Salvo-Em"));
+  else avisarDadosNovos();
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   return { status: res.status, data };
 }
@@ -91,6 +97,7 @@ export async function entrar(login, senha) {
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data?.mensagem || "Não foi possível entrar.");
+  await limparDadosSalvos(); // os dados guardados no celular eram de quem estava logado antes
   return data;
 }
 
@@ -104,4 +111,5 @@ export async function sair() {
       await fetch(API_BASE + "/logout", { method: "POST", credentials: "same-origin", headers: csrfHeader() });
     }
   } catch { /* sem rede: ignora */ }
+  await limparDadosSalvos();
 }

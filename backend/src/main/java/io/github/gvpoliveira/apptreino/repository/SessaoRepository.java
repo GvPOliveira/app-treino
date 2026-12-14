@@ -9,11 +9,14 @@ import org.springframework.data.jpa.repository.Query;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.Set;
 
 public interface SessaoRepository extends JpaRepository<Sessao, Long> {
 
     boolean existsByAlunoIdAndData(Long alunoId, LocalDate data);
+
+    Optional<Sessao> findByAlunoIdAndIdCliente(Long alunoId, UUID idCliente);
 
     boolean existsByTreinoId(Long treinoId);
 
