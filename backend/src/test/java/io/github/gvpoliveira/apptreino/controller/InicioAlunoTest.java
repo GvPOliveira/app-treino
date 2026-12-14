@@ -63,6 +63,7 @@ class InicioAlunoTest extends TesteDeIntegracao {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.proximoTreino.letra").value("C"))
                 .andExpect(jsonPath("$.proximoTreino.nome").value("Treino C: costas"))
+                .andExpect(jsonPath("$.proximoTreino.diaSemana").value(nullValue()))
                 .andExpect(jsonPath("$.treinouHoje").value(false))
                 .andExpect(jsonPath("$.ultimoFeito.letra").value("B"))
                 .andExpect(jsonPath("$.ultimoFeito.data").value("2026-12-08"))
@@ -111,6 +112,7 @@ class InicioAlunoTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.semana.dias[*].status").value(contains(
                         "TREINOU", "SEM_TREINO", "FALTOU", "HOJE", "PREVISTO", "SEM_TREINO", "SEM_TREINO")))
                 // Quinta não tem treino: o próximo é o de sexta
-                .andExpect(jsonPath("$.proximoTreino.letra").value("C"));
+                .andExpect(jsonPath("$.proximoTreino.letra").value("C"))
+                .andExpect(jsonPath("$.proximoTreino.diaSemana").value("FRIDAY"));
     }
 }

@@ -60,7 +60,7 @@ Próximo treino, semana e rotina ativa.
 
 ```json
 {
-  "proximoTreino": { "id": 2, "letra": "B", "nome": "Treino B: peito e tríceps", "totalExercicios": 3, "totalSeries": 10 },
+  "proximoTreino": { "id": 2, "letra": "B", "nome": "Treino B: peito e tríceps", "totalExercicios": 3, "totalSeries": 10, "diaSemana": null },
   "treinouHoje": false,
   "ultimoFeito": { "letra": "A", "nome": "Treino A: pernas", "data": "2026-12-10" },
   "semana": {
@@ -87,6 +87,8 @@ Próximo treino, semana e rotina ativa.
 ```
 
 `semana.dias` sempre tem os 7 dias, de segunda a domingo (o exemplo mostra só 3).
+
+`proximoTreino.diaSemana` só vem preenchido em `DIA_DA_SEMANA` (`MONDAY` … `SUNDAY`). A tela usa para saber se o treino é de hoje ou se hoje é dia de descanso.
 
 ### `GET /api/aluno/treinos/{id}/execucao`
 

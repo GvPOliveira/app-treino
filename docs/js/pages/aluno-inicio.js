@@ -3,7 +3,7 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, fromTemplate, fill, renderWeek, quando, contar, toast, showError, OBJETIVOS } from "../ui.js";
+import { $, fromTemplate, fill, renderWeek, quando, contar, toast, showError, OBJETIVOS, DIAS_DA_SEMANA } from "../ui.js";
 
 const conteudo = $("#conteudo");
 
@@ -14,24 +14,49 @@ function saudacao() {
   return "Boa noite";
 }
 
-function renderProximo(dados) {
-  const { proximoTreino: t, ultimoFeito, treinouHoje, rotina } = dados;
+const DIAS_JAVA = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+
+// O treino que a API devolve é o de hoje, a não ser que o aluno já tenha treinado hoje
+// ou que a rotina seja por dia da semana e hoje não tenha treino
+function treinoEhDeHoje({ proximoTreino: t, treinouHoje }) {
+  if (treinouHoje) return false;
+  return !t.diaSemana || t.diaSemana === DIAS_JAVA[new Date().getDay()];
+}
+
+// "na quarta", "no sábado"
+function noDia(diaSemana) {
+  const dia = DIAS_DA_SEMANA[diaSemana].toLowerCase();
+  return dia === "sábado" || dia === "domingo" ? `no ${dia}` : `na ${dia}`;
+}
+
+function renderTreinoDoDia(dados) {
+  const { proximoTreino: t, ultimoFeito, treinouHoje } = dados;
   const card = fromTemplate("tpl-proximo");
+  const deHoje = treinoEhDeHoje(dados);
+
+  let rotulo;
+  if (deHoje) {
+    rotulo = "Treino do dia";
+  } else if (treinouHoje) {
+    rotulo = t.diaSemana
+      ? `Treino de hoje feito! O próximo é ${noDia(t.diaSemana)}:`
+      : "Treino de hoje feito! O próximo é:";
+  } else {
+    rotulo = `Hoje é dia de descanso. O próximo treino é ${noDia(t.diaSemana)}:`;
+  }
 
   let detalhe = `${contar(t.totalExercicios, "exercício", "exercícios")}, ${contar(t.totalSeries, "série", "séries")}.`;
-  if (ultimoFeito) detalhe += ` O último foi o Treino ${ultimoFeito.letra}, ${quando(ultimoFeito.data)}.`;
+  if (ultimoFeito && !treinouHoje) detalhe += ` O último foi o Treino ${ultimoFeito.letra}, ${quando(ultimoFeito.data)}.`;
 
   fill(card, {
-    rotulo: treinouHoje
-      ? "Você já treinou hoje. O próximo é"
-      : rotina.tipoDivisao === "SEQUENCIA" ? "Próximo da sequência" : "Próximo treino",
+    rotulo,
     nome: t.nome,
     detalhe,
-    acao: treinouHoje ? "Ver o próximo treino" : "Começar treino",
+    acao: deHoje ? "Começar treino" : `Ver o Treino ${t.letra}`,
   });
   const link = card.querySelector('[data-link="treino"]');
   link.href = `treino.html?id=${t.id}`;
-  if (treinouHoje) link.classList.add("btn--outline");
+  if (!deHoje) link.classList.add("btn--outline");
   return card;
 }
 
@@ -42,7 +67,7 @@ function renderSemana(semana) {
   return card;
 }
 
-function renderRotina(rotina) {
+function renderRotina(rotina, deHoje) {
   const card = fromTemplate("tpl-rotina");
   fill(card, { objetivo: OBJETIVOS[rotina.objetivo] ?? rotina.objetivo });
   const lista = card.querySelector(".days");
@@ -55,7 +80,9 @@ function renderRotina(rotina) {
     });
     item.querySelector("a").href = `treino.html?id=${t.id}`;
     if (t.proximo) {
-      item.querySelector('[data-role="proximo"]').classList.remove("is-hidden");
+      const selo = item.querySelector('[data-role="proximo"]');
+      selo.textContent = deHoje ? "Hoje" : "Próximo";
+      selo.classList.remove("is-hidden");
       item.querySelector('[data-role="seta"]').classList.add("is-hidden");
     }
     lista.append(item);
@@ -74,11 +101,11 @@ async function carregar() {
 
     const dados = await api.get("/aluno/inicio");
 
-    const partes = [renderProximo(dados), renderSemana(dados.semana)];
+    const partes = [renderTreinoDoDia(dados), renderSemana(dados.semana)];
     if (dados.rotina.orientacoes) {
       partes.push(fill(fromTemplate("tpl-recado"), { texto: dados.rotina.orientacoes }));
     }
-    partes.push(renderRotina(dados.rotina));
+    partes.push(renderRotina(dados.rotina, treinoEhDeHoje(dados)));
     conteudo.replaceChildren(...partes);
   } catch (e) {
     if (e.status === 404) {
