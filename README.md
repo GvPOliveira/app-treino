@@ -99,7 +99,7 @@ Abra http://localhost:8080 e entre com uma das contas do `segredos.properties`. 
 Não existe tela de cadastro: só entram as duas contas configuradas, uma professora e um aluno. Ao subir, o app cria as contas que faltam e atualiza o nome e a senha das que mudaram. A senha é guardada só como hash (BCrypt).
 
 - **No computador:** arquivo `backend/segredos.properties`, copiado do `segredos.exemplo.properties`. Ele está no `.gitignore` e nunca vai para o GitHub.
-- **Na nuvem:** variáveis de ambiente com os mesmos nomes em maiúsculas: `APP_USUARIOS_PROFESSORA_LOGIN`, `APP_USUARIOS_PROFESSORA_SENHA`, `APP_USUARIOS_PROFESSORA_NOME` e o mesmo com `ALUNO`.
+- **Na nuvem:** variáveis de ambiente com os mesmos nomes em maiúsculas: `APP_USUARIOS_PROFESSORA_LOGIN`, `APP_USUARIOS_PROFESSORA_SENHA`, `APP_USUARIOS_PROFESSORA_NOME` e o mesmo com `ALUNO`. Um segundo aluno, opcional, usa `ALUNO2`; os dois ficam vinculados à professora.
 
 Se faltar a senha de uma conta, ou as duas tiverem o mesmo login, o app não sobe e diz o motivo no log.
 
@@ -131,6 +131,7 @@ Variáveis de ambiente do app:
 | `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | usuário e senha do banco |
 | `APP_USUARIOS_PROFESSORA_NOME` / `_LOGIN` / `_SENHA` | conta da professora |
 | `APP_USUARIOS_ALUNO_NOME` / `_LOGIN` / `_SENHA` | conta do aluno |
+| `APP_USUARIOS_ALUNO2_NOME` / `_LOGIN` / `_SENHA` | segundo aluno (opcional) |
 | `APP_PUSH_CHAVE_PUBLICA` / `APP_PUSH_CHAVE_PRIVADA` | opcional: chaves VAPID das notificações. Sem elas, o app gera um par na primeira vez que sobe e guarda no banco (tabela `chave_vapid`) |
 
 O perfil `prod` usa a porta da variável `PORT`, entende o HTTPS do proxy da plataforma (`X-Forwarded-*`), marca o cookie de sessão como seguro e usa poucas conexões com o banco. Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
