@@ -11,7 +11,9 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Corpo de POST /api/aluno/sessoes.
@@ -31,7 +33,13 @@ public record NovaSessaoRequest(
         String observacao,
 
         @Valid
-        Dor dor) {
+        Dor dor,
+
+        // Os dois abaixo são opcionais. Vêm do celular quando o treino foi feito sem internet:
+        // a data em que foi feito e um identificador único, pra não gravar o mesmo treino duas vezes.
+        LocalDate data,
+
+        UUID idCliente) {
 
     // Construtor compacto do record: troca listas ausentes (null) por listas vazias
     public NovaSessaoRequest {

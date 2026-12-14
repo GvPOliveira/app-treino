@@ -119,6 +119,16 @@ Para começar do zero, apague as tabelas e suba o app de novo: com Docker, `dock
 - `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026. Cobrem as rotas do aluno e da professora, a separação de perfis e o acesso só aos próprios alunos;
 - `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração.
 
+## Funcionar sem internet
+
+O app instalado no celular abre na hora e funciona sem sinal:
+
+- **Telas:** o service worker (`docs/sw.js`) guarda no celular todos os arquivos das telas. O backend entrega o `sw.js` com a lista de arquivos e uma versão (hash do conteúdo), em `ServiceWorkerController`: quando um deploy muda qualquer arquivo, o celular baixa a versão nova sozinho.
+- **Dados:** as respostas da API (GET) ficam guardadas. Sem internet, ou se a rede demorar mais de 4 segundos, a tela mostra a última resposta salva, com o aviso "Sem internet". Os dados salvos são apagados ao entrar e ao sair.
+- **Treino finalizado sem internet:** fica numa fila no celular (`docs/js/fila.js`) e é enviado quando a conexão volta. Cada treino leva um `idCliente` (UUID): se o mesmo treino chegar duas vezes, o backend não grava a cópia.
+
+No modo demonstração (GitHub Pages) nada disso liga: lá não existe backend.
+
 ## Publicar na nuvem
 
 O `Dockerfile` na raiz gera a imagem: compila o backend (sem os testes, que precisam de banco) e roda o `.jar` com o perfil `prod`. Sugestão de hospedagem grátis: o app no **Render** (Web Service com Docker) e o banco no **Neon** (PostgreSQL).

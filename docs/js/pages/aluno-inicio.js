@@ -3,9 +3,11 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
+import * as fila from "../fila.js";
 import { $, fromTemplate, fill, renderWeek, quando, contar, toast, showError, OBJETIVOS, DIAS_DA_SEMANA } from "../ui.js";
 
 const conteudo = $("#conteudo");
+let me = null; // aluno logado
 
 function saudacao() {
   const h = new Date().getHours();
@@ -90,10 +92,58 @@ function renderRotina(rotina, deHoje) {
   return card;
 }
 
+// ---------- Treinos guardados no celular (finalizados sem internet) ----------
+
+function renderPendentes() {
+  const itens = fila.pendentes(me.id);
+  const esperando = itens.filter((i) => !i.erro);
+  const cards = [];
+
+  if (esperando.length) {
+    const card = fromTemplate("tpl-guardados");
+    fill(card, {
+      texto: esperando.length === 1
+        ? "1 treino ficou guardado no celular. Ele vai ser enviado quando a internet voltar."
+        : `${esperando.length} treinos ficaram guardados no celular. Eles vão ser enviados quando a internet voltar.`,
+    });
+    card.querySelector('[data-acao="enviar"]').addEventListener("click", (ev) => {
+      ev.currentTarget.disabled = true;
+      enviarGuardados(true);
+    });
+    cards.push(card);
+  }
+
+  for (const item of itens.filter((i) => i.erro)) {
+    const card = fromTemplate("tpl-recusado");
+    fill(card, { texto: `O treino de ${quando(item.corpo.data)} não foi aceito pelo servidor: ${item.erro}` });
+    card.querySelector('[data-acao="descartar"]').addEventListener("click", () => {
+      fila.descartar(item.corpo.idCliente);
+      card.remove();
+    });
+    cards.push(card);
+  }
+  return cards;
+}
+
+// Tenta enviar sem travar a tela: o início já apareceu, e com sinal fraco o envio pode demorar
+async function enviarGuardados(avisarSeFalhar = false) {
+  if (!me || !fila.pendentes(me.id).some((i) => !i.erro)) return;
+  const enviados = await fila.enviarPendentes(me.id);
+  if (enviados) {
+    toast(enviados === 1 ? "O treino guardado foi enviado." : `${enviados} treinos guardados foram enviados.`);
+    carregar(); // a semana e o treino do dia mudam com o treino enviado
+  } else if (avisarSeFalhar) {
+    toast("Ainda sem internet. O treino continua guardado.");
+    carregar();
+  }
+}
+
+window.addEventListener("online", () => enviarGuardados());
+
 async function carregar() {
   try {
     // Primeiro confere o perfil: a professora que abrir esta tela vai pro início dela
-    const me = await exigirPerfil("ALUNO");
+    me = await exigirPerfil("ALUNO");
     // Preenche o cabeçalho antes de buscar os treinos: assim o nome aparece mesmo sem rotina
     $("#saudacao").textContent = saudacao();
     $("#nome").textContent = me.nome;
@@ -101,12 +151,13 @@ async function carregar() {
 
     const dados = await api.get("/aluno/inicio");
 
-    const partes = [renderTreinoDoDia(dados), renderSemana(dados.semana)];
+    const partes = [...renderPendentes(), renderTreinoDoDia(dados), renderSemana(dados.semana)];
     if (dados.rotina.orientacoes) {
       partes.push(fill(fromTemplate("tpl-recado"), { texto: dados.rotina.orientacoes }));
     }
     partes.push(renderRotina(dados.rotina, treinoEhDeHoje(dados)));
     conteudo.replaceChildren(...partes);
+    enviarGuardados();
   } catch (e) {
     if (e.status === 404) {
       // Sem rotina ou rotina sem treinos: não é erro, é só esperar a professora montar.
@@ -122,6 +173,9 @@ async function carregar() {
 const params = new URLSearchParams(location.search);
 if (params.get("finalizado") === "1") {
   toast("Treino registrado. Bom trabalho!");
+  history.replaceState(null, "", location.pathname);
+} else if (params.get("finalizado") === "guardado") {
+  toast("Sem internet: o treino ficou guardado no celular.");
   history.replaceState(null, "", location.pathname);
 }
 

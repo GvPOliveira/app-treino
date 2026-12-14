@@ -2,12 +2,14 @@
 // Dados: GET /aluno/treinos/{id}/execucao  ->  POST /aluno/sessoes
 //
 // O que o aluno digita fica salvo como rascunho no navegador enquanto ele
-// treina: se a página fechar no meio do treino, nada se perde.
+// treina: se a página fechar no meio do treino, nada se perde. Sem internet
+// ao finalizar, o treino vai pra fila do celular (fila.js) e é enviado depois.
 
 import { api } from "../api.js";
+import * as fila from "../fila.js";
 import { exigirPerfil } from "../sessao.js";
 import * as aviso from "../notificacoes.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError, duracao, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, isoLocal, showError, duracao, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
 const treinoId = Number(params.get("id"));
@@ -17,6 +19,7 @@ const listaExercicios = $("#exercicios");
 const erro = $("#erro");
 const botaoFinalizar = $("#finalizar");
 
+let usuario = null;       // aluno logado ({ id, nome, perfis })
 let treino = null;        // treino vindo da API
 let rascunho = null;      // o que o aluno já preencheu
 let uid = 0;              // ids únicos pros labels
@@ -536,7 +539,12 @@ form.addEventListener("submit", async (ev) => {
       locais: dor > 0 ? $$('input[name="localDor"]:checked').map((c) => c.value) : [],
       outroLocal: dor > 0 ? $("#local-outro").value.trim() : "",
     },
+    // Dia em que foi feito (se for enviado depois, sem internet) e um id único pra não gravar duas vezes.
+    // O id fica no rascunho: tentar finalizar de novo manda o mesmo id.
+    data: isoLocal(new Date()),
+    idCliente: (rascunho.idCliente ??= novoId()),
   };
+  salvarRascunho();
 
   botaoFinalizar.disabled = true;
   botaoFinalizar.textContent = "Salvando…";
@@ -546,11 +554,29 @@ form.addEventListener("submit", async (ev) => {
     apagarRascunho();
     location.href = "inicio.html?finalizado=1";
   } catch (err) {
+    if (fila.valeTentarDeNovo(err)) {
+      // Sem internet (ou servidor fora do ar): guarda no celular e segue. O início envia quando der.
+      fila.guardar(usuario.id, body);
+      pararDescanso();
+      apagarRascunho();
+      location.href = "inicio.html?finalizado=guardado";
+      return;
+    }
     mostrarErro(err.message || "Não foi possível salvar. Seu preenchimento continua guardado; tente de novo.");
     botaoFinalizar.disabled = false;
     botaoFinalizar.textContent = "Finalizar treino";
   }
 });
+
+// UUID v4. randomUUID só existe em HTTPS (e localhost); o resto é reserva pra navegadores antigos.
+function novoId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 function mostrarErro(msg) {
   erro.textContent = msg;
@@ -565,7 +591,7 @@ async function carregar() {
     return;
   }
   try {
-    await exigirPerfil("ALUNO");
+    usuario = await exigirPerfil("ALUNO");
     treino = await api.get(`/aluno/treinos/${treinoId}/execucao`);
   } catch (err) {
     $("#titulo").textContent = "Treino";
