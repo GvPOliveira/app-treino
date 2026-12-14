@@ -391,6 +391,11 @@ function montarAviso() {
     return card.classList.add("is-hidden");
   }
   if (estado === "indisponivel") {
+    if (aviso.iPhoneInstalado()) {
+      texto.textContent = "Este iPhone não deixou o AryFit mandar notificações. Elas precisam do iOS 16.4 ou mais novo (veja em Ajustes, Geral, Sobre). Se o seu já é, remova o ícone do AryFit e adicione de novo pelo Safari.";
+      botao.classList.add("is-hidden");
+      return card.classList.remove("is-hidden");
+    }
     if (!aviso.iPhoneSemInstalar()) return card.classList.add("is-hidden");
     texto.textContent = "Pra receber o aviso com a tela bloqueada, instale o app: no Safari, toque em Compartilhar e em \"Adicionar à Tela de Início\". Depois abra o AryFit pelo ícone.";
     botao.classList.add("is-hidden");
@@ -491,6 +496,12 @@ form.addEventListener("change", (ev) => {
     }
   }
   guardarCardios();
+});
+
+// "Pular" no contador: encerra o descanso e cancela a notificação
+form.addEventListener("click", (ev) => {
+  if (!ev.target.closest('[data-acao="pular-descanso"]')) return;
+  pararDescanso();
 });
 
 form.addEventListener("submit", async (ev) => {

@@ -141,7 +141,10 @@
   <template id="tpl-descanso">
     <div class="rest-timer" role="timer" aria-live="off">
       <span data-field="rotulo">Descanso</span>
-      <span class="rest-timer__tempo" data-field="tempo"></span>
+      <span class="rest-timer__fim">
+        <span class="rest-timer__tempo" data-field="tempo"></span>
+        <button type="button" class="rest-timer__pular" data-acao="pular-descanso">Pular</button>
+      </span>
     </div>
   </template>
 
