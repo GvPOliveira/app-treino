@@ -131,6 +131,7 @@ Variáveis de ambiente do app:
 | `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | usuário e senha do banco |
 | `APP_USUARIOS_PROFESSORA_NOME` / `_LOGIN` / `_SENHA` | conta da professora |
 | `APP_USUARIOS_ALUNO_NOME` / `_LOGIN` / `_SENHA` | conta do aluno |
+| `APP_PUSH_CHAVE_PUBLICA` / `APP_PUSH_CHAVE_PRIVADA` | opcional: chaves VAPID das notificações. Sem elas, o app gera um par na primeira vez que sobe e guarda no banco (tabela `chave_vapid`) |
 
 O perfil `prod` usa a porta da variável `PORT`, entende o HTTPS do proxy da plataforma (`X-Forwarded-*`), marca o cookie de sessão como seguro e usa poucas conexões com o banco. Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
 

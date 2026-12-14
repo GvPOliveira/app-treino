@@ -8,6 +8,7 @@
   <title>Treino</title>
   <link rel="icon" type="image/png" href="../img/favicon.png">
   <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
   <meta name="apple-mobile-web-app-title" content="AryFit">
   <link rel="stylesheet" href="../css/style.css">
   <script type="module" src="../js/pages/aluno-treino.js"></script>
@@ -30,6 +31,15 @@
         <div class="barbell" role="img" id="barra" aria-label="Progresso do treino"></div>
         <p class="progress__text"><strong id="progresso-num">–</strong> exercícios feitos</p>
       </div>
+    </section>
+
+    <!-- Aviso de fim do descanso por notificação (só aparece enquanto não está ligado) -->
+    <section class="card is-hidden" id="card-aviso">
+      <h2 class="card__title">Aviso de descanso</h2>
+      <p class="muted subhead-gap" id="aviso-texto">
+        Receba uma notificação quando o descanso acabar, mesmo com a tela bloqueada ou em outro app.
+      </p>
+      <button type="button" class="btn btn--soft btn--sm subhead-gap" id="ligar-aviso">Ativar aviso</button>
     </section>
 
     <form id="form-execucao" class="content-stack" novalidate>
@@ -126,6 +136,13 @@
 
       <ol class="set-list"></ol>
     </details>
+  </template>
+
+  <template id="tpl-descanso">
+    <div class="rest-timer" role="timer" aria-live="off">
+      <span data-field="rotulo">Descanso</span>
+      <span class="rest-timer__tempo" data-field="tempo"></span>
+    </div>
   </template>
 
   <template id="tpl-serie">

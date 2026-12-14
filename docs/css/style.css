@@ -1519,6 +1519,37 @@ details[open] .exercise__chevron {
   color: var(--text-soft);
 }
 
+/* Contador de descanso: aparece em cima da próxima série (ou do próximo exercício) */
+.rest-timer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+  border-radius: var(--radius-sm);
+}
+
+.rest-timer__tempo {
+  font-family: var(--font-number);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-timer--fim {
+  color: #fff;
+  background: #1F9D55;
+}
+
+/* No começo de um exercício (descanso entre um exercício e outro) */
+details > .rest-timer {
+  margin-top: 10px;
+}
+
 /* Um cardio (montar treino e treino do aluno): separados por uma linha */
 .cardio + .cardio {
   margin-top: 16px;

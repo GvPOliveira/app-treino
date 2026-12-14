@@ -56,7 +56,7 @@ public abstract class TesteDeIntegracao {
     void limparBanco() {
         jdbc.execute("""
                 truncate table usuario, usuario_perfil, exercicio, rotina, treino, exercicio_treino,
-                               serie_prevista, sessao, sessao_dor_local, sessao_cardio, serie_feita, treino_cardio,
+                               serie_prevista, sessao, sessao_dor_local, sessao_cardio, serie_feita, treino_cardio, inscricao_push,
                                spring_session, spring_session_attributes
                 restart identity cascade
                 """);
