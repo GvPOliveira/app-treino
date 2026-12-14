@@ -6,6 +6,7 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
+import * as aviso from "../notificacoes.js";
 import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError, duracao, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
@@ -285,6 +286,143 @@ function cardiosFeitos() {
   });
 }
 
+// ---------- Descanso ----------
+// Ao marcar uma série, começa o descanso do exercício: o contador aparece em cima da
+// próxima série (ou do próximo exercício) e, com o aviso ligado, o backend manda uma
+// notificação quando acabar.
+//
+// O contador não diminui 1 por segundo: guarda o horário em que o descanso começou e
+// calcula o que falta pelo relógio. Com a tela bloqueada o navegador congela o
+// JavaScript; ao voltar, a conta continua certa.
+
+let tickDescanso = null;
+let vibrou = false;
+
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function comecarDescanso(li) {
+  const card = li.closest("details");
+  const indice = $$("#exercicios > details").indexOf(card);
+  const ex = treino.exercicios[indice];
+  if (!ex.descansoSegundos) return pararDescanso();
+
+  // Próxima série ainda não feita deste exercício; se não tiver, o próximo exercício que falta
+  const proximaSerie = $$(".set-row", card).find((l) => l !== li && !l.querySelector('[data-input="feita"]').checked);
+  let alvo;
+  let texto;
+  if (proximaSerie) {
+    const s = ex.series.find((x) => String(x.id) === proximaSerie.dataset.serieId);
+    alvo = { serieId: proximaSerie.dataset.serieId };
+    texto = `série ${s.ordem} de ${ex.nome}`;
+  } else {
+    const proximoCard = $$("#exercicios > details").find((d, i) => i > indice && !d.classList.contains("exercise--done"));
+    if (!proximoCard) return pararDescanso(); // era a última série do treino
+    const proximo = treino.exercicios[$$("#exercicios > details").indexOf(proximoCard)];
+    alvo = { exercicioId: proximoCard.dataset.exercicioId };
+    texto = `primeira série de ${proximo.nome}`;
+  }
+
+  rascunho.descanso = { inicio: Date.now(), segundos: ex.descansoSegundos, origem: li.dataset.serieId, ...alvo };
+  salvarRascunho();
+  aviso.avisarDescanso(ex.descansoSegundos, texto, treinoId);
+  mostrarDescanso();
+}
+
+function pararDescanso({ avisarServidor = true } = {}) {
+  if (rascunho?.descanso && avisarServidor) aviso.cancelarAviso();
+  if (rascunho) {
+    rascunho.descanso = null;
+    salvarRascunho();
+  }
+  clearInterval(tickDescanso);
+  tickDescanso = null;
+  $(".rest-timer")?.remove();
+}
+
+function mostrarDescanso() {
+  const d = rascunho.descanso;
+  $(".rest-timer")?.remove();
+  clearInterval(tickDescanso);
+  if (!d) return;
+
+  const timer = fromTemplate("tpl-descanso");
+  if (d.serieId) {
+    const li = $(`.set-row[data-serie-id="${d.serieId}"]`);
+    if (!li) return pararDescanso();
+    li.prepend(timer);
+  } else {
+    const card = $(`#exercicios > details[data-exercicio-id="${d.exercicioId}"]`);
+    if (!card) return pararDescanso();
+    card.querySelector("summary").after(timer);
+  }
+  vibrou = Date.now() - d.inicio >= d.segundos * 1000; // já tinha acabado (ex.: recarregou a página)
+  atualizarDescanso();
+  tickDescanso = setInterval(atualizarDescanso, 1000);
+}
+
+function atualizarDescanso() {
+  const d = rascunho.descanso;
+  const timer = $(".rest-timer");
+  if (!d || !timer) return;
+  const passou = Math.floor((Date.now() - d.inicio) / 1000);
+  const falta = d.segundos - passou;
+  if (falta > 0) {
+    fill(timer, { rotulo: "Descanso", tempo: mmss(falta) });
+    return;
+  }
+  // Acabou: fica verde e mostra quanto passou do tempo
+  timer.classList.add("rest-timer--fim");
+  fill(timer, { rotulo: "Descanso acabou", tempo: `+${mmss(-falta)}` });
+  if (!vibrou) {
+    vibrou = true;
+    navigator.vibrate?.([200, 100, 200]); // Android; o iPhone não deixa site vibrar
+  }
+  if (-falta > 15 * 60) pararDescanso({ avisarServidor: false }); // esqueceu aberto: some depois de 15 min
+}
+
+// Card pra ligar o aviso por notificação
+function montarAviso() {
+  const card = $("#card-aviso");
+  const texto = $("#aviso-texto");
+  const botao = $("#ligar-aviso");
+  const estado = aviso.situacao();
+  if (estado === "ligado") {
+    aviso.conferir();
+    return card.classList.add("is-hidden");
+  }
+  if (estado === "indisponivel") {
+    if (!aviso.iPhoneSemInstalar()) return card.classList.add("is-hidden");
+    texto.textContent = "Pra receber o aviso com a tela bloqueada, instale o app: no Safari, toque em Compartilhar e em \"Adicionar à Tela de Início\". Depois abra o AryFit pelo ícone.";
+    botao.classList.add("is-hidden");
+  } else if (estado === "bloqueado") {
+    texto.textContent = "As notificações estão bloqueadas. Pra ligar, vá nos Ajustes do celular, em Notificações, e permita o AryFit.";
+    botao.classList.add("is-hidden");
+  }
+  card.classList.remove("is-hidden");
+}
+
+$("#ligar-aviso").addEventListener("click", async (ev) => {
+  const botao = ev.currentTarget;
+  botao.disabled = true;
+  try {
+    const estado = await aviso.ligar();
+    if (estado === "ligado") {
+      $("#aviso-texto").textContent = "Aviso ligado. Quando o descanso acabar, chega uma notificação.";
+      botao.classList.add("is-hidden");
+      // Se já tem um descanso rodando, agenda o aviso dele também
+      const d = rascunho.descanso;
+      const falta = d ? Math.ceil(d.segundos - (Date.now() - d.inicio) / 1000) : 0;
+      if (falta > 0) aviso.avisarDescanso(falta, "próxima série", treinoId);
+    } else {
+      montarAviso();
+    }
+  } catch {
+    $("#aviso-texto").textContent = "Não foi possível ligar o aviso agora. Tente de novo mais tarde.";
+  } finally {
+    botao.disabled = false;
+  }
+});
+
 // ---------- Dor ----------
 
 function atualizarDor() {
@@ -315,8 +453,12 @@ form.addEventListener("input", (ev) => {
 
 // Marcou a série sem digitar: assume o sugerido e já mostra nos campos
 form.addEventListener("change", (ev) => {
-  if (ev.target.dataset.input !== "feita" || !ev.target.checked) return;
+  if (ev.target.dataset.input !== "feita") return;
   const li = ev.target.closest(".set-row");
+  if (!ev.target.checked) {
+    if (rascunho.descanso?.origem === li.dataset.serieId) pararDescanso();
+    return;
+  }
   for (const name of ["carga", "reps", "sobra"]) {
     const input = li.querySelector(`[data-input="${name}"]`);
     if (input && input.value === "") input.value = input.placeholder;
@@ -335,6 +477,7 @@ form.addEventListener("change", (ev) => {
       proximo.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
+  comecarDescanso(li);
 });
 
 // Marcar o cardio como feito também guarda no rascunho
@@ -388,6 +531,7 @@ form.addEventListener("submit", async (ev) => {
   botaoFinalizar.textContent = "Salvando…";
   try {
     await api.post("/aluno/sessoes", body);
+    pararDescanso();
     apagarRascunho();
     location.href = "inicio.html?finalizado=1";
   } catch (err) {
@@ -437,6 +581,8 @@ async function carregar() {
   for (const c of $$('input[name="localDor"]')) c.checked = rascunho.locais.includes(c.value);
   $("#local-outro").value = rascunho.outroLocal;
   atualizarDor();
+  mostrarDescanso();
+  montarAviso();
 }
 
 carregar();

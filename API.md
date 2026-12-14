@@ -157,6 +157,40 @@ O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) jun
 
 Carga maior que a estipulada numa série de trabalho vira o novo estipulado dessa série: o próximo treino já sugere ela, e a professora vê a progressão no resumo do treino (`progressoes`). Carga menor não muda nada.
 
+### `POST /api/aluno/descanso`
+
+Começou um descanso: o backend manda uma notificação para os aparelhos inscritos do aluno daqui a `segundos`. Responde `204`. Cada aluno tem no máximo um aviso pendente: um novo substitui o anterior.
+
+```json
+{ "segundos": 90, "proximo": "série 2 de Supino reto com barra", "treinoId": 2 }
+```
+
+- `segundos` de 1 a 900; `proximo` obrigatório, até 120 caracteres. A notificação diz "Descanso acabou" e "Hora da {proximo}.".
+- `treinoId` é opcional: tocar na notificação abre esse treino.
+- O aviso fica só na memória do servidor: se o app reiniciar durante o descanso, ele se perde.
+
+### `DELETE /api/aluno/descanso`
+
+Cancela o aviso pendente (o aluno desmarcou a série ou finalizou o treino). Responde `204`.
+
+## Notificações
+
+Web Push com chaves VAPID. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+).
+
+### `GET /api/notificacoes/chave`
+
+`{ "chavePublica": "BP4z..." }`: a chave pública VAPID (Base64 URL), que o navegador usa em `pushManager.subscribe()`.
+
+### `POST /api/notificacoes/inscricoes`
+
+Guarda a inscrição do aparelho, no formato de `subscription.toJSON()`. Responde `204`. Se o aparelho já estava inscrito, atualiza as chaves e o dono.
+
+```json
+{ "endpoint": "https://web.push.apple.com/...", "keys": { "p256dh": "BCVx...", "auth": "BTBZ..." } }
+```
+
+Só aceita `https` dos serviços de notificação conhecidos (Apple, Google, Mozilla, Microsoft): `400` "Endereço de notificação inválido." para qualquer outro endereço. Inscrições que o serviço responder com `404` ou `410` são apagadas.
+
 ## Professora
 
 Todas as rotas exigem o perfil `PROFESSOR` e só enxergam os alunos vinculados à professora logada: aluno, rotina ou treino de outra professora responde `404`, como se não existisse.
