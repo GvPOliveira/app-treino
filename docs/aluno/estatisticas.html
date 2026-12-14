@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0B1F3D">
+  <title>Sua evolução</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/estatisticas.js"></script>
+</head>
+<!-- A mesma tela pros dois perfis: o data-perfil diz quem é (ver js/pages/estatisticas.js) -->
+<body class="tema-aluno" data-perfil="ALUNO">
+
+  <header class="app-header">
+    <a class="back-link" id="voltar" href="inicio.html">
+      <svg class="icon icon--sm"><use href="../img/icons.svg#i-back"/></svg> Início
+    </a>
+    <div class="app-header__row">
+      <div>
+        <h1 class="app-header__title" id="titulo">Sua evolução</h1>
+        <p class="app-header__context" id="contexto">&nbsp;</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Período">
+      <button type="button" class="tab" data-periodo="SEMANAS_4">4 semanas</button>
+      <button type="button" class="tab" data-periodo="MESES_3">3 meses</button>
+      <button type="button" class="tab" data-periodo="TUDO">Tudo</button>
+    </nav>
+  </header>
+
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+</body>
+</html>

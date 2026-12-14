@@ -7,8 +7,8 @@
 // As regras aqui são uma versão simplificada das do backend (pacote service).
 // Quem vale de verdade é o backend: o mock só serve pra ver as telas funcionando.
 
-const STORAGE_KEY = "app-treino:mock-db:v3";
-const STORAGE_KEY_ANTIGA = "app-treino:mock-db:v1";
+const STORAGE_KEY = "app-treino:mock-db:v4";
+const STORAGE_KEY_ANTIGA = "app-treino:mock-db:v3";
 const SESSAO_KEY = "app-treino:mock-sessao"; // perfil de quem "entrou": ALUNO ou PROFESSOR
 
 // ---------- Datas (sempre no fuso local, nunca toISOString) ----------
@@ -133,6 +133,14 @@ function seed() {
   const feitas = (treino, ajuste = () => null) => treino.exercicios.flatMap((e) =>
     e.series.map((s) => ajuste(e, s) || { seriePrevistaId: s.id, carga: s.carga, reps: s.repsMax, sobra: s.sobraAlvo }));
 
+  for (const [dias, carga] of [[35, 34], [28, 36], [21, 36], [14, 38]]) {
+    registrar({
+      treinoId: 2,
+      series: feitas(treinoB, (e, s) => (e.exercicio.nome === "Supino reto com barra" && s.tipo === TR
+        ? { seriePrevistaId: s.id, carga, reps: 10, sobra: 1 } : null)),
+      cardios: [], observacao: "", dor: null,
+    }, daysAgo(dias));
+  }
   registrar({
     treinoId: 2,
     series: feitas(treinoB, (e, s) => {
@@ -162,6 +170,119 @@ function seed() {
     },
     nextId,
   };
+}
+
+// ---------- Estatísticas (no backend: CalculoDeEstatisticas) ----------
+
+const PERIODOS = ["SEMANAS_4", "MESES_3", "TUDO"];
+
+function estatisticas(periodo = "MESES_3") {
+  if (!PERIODOS.includes(periodo)) return badRequest("Período inválido.");
+  const hoje = isoLocal(new Date());
+  const todas = sessoesOrdenadas();
+  const inicioDate = new Date();
+  if (periodo === "SEMANAS_4") inicioDate.setDate(inicioDate.getDate() - 27);
+  if (periodo === "MESES_3") { inicioDate.setMonth(inicioDate.getMonth() - 3); inicioDate.setDate(inicioDate.getDate() + 1); }
+  const inicio = periodo === "TUDO" ? (todas[0]?.data && todas[0].data < hoje ? todas[0].data : hoje) : isoLocal(inicioDate);
+  const noPeriodo = (data) => data >= inicio && data <= hoje;
+  const doPeriodo = todas.filter((s) => noPeriodo(s.data));
+
+  // Frequência por semana (segunda a domingo)
+  const porSemana = new Map();
+  for (let d = startOfWeek(parseIso(inicio)); isoLocal(d) <= hoje; d.setDate(d.getDate() + 7)) porSemana.set(isoLocal(d), 0);
+  for (const s of doPeriodo) {
+    const chave = isoLocal(startOfWeek(parseIso(s.data)));
+    porSemana.set(chave, (porSemana.get(chave) ?? 0) + 1);
+  }
+  const dias = Math.round((parseIso(hoje) - parseIso(inicio)) / 86400000) + 1;
+  const rotina = rotinaAtiva();
+
+  // História de cada exercício: as séries de trabalho de cada treino e a melhor delas
+  const melhor = (a, b) => (b.carga > a.carga || (b.carga === a.carga && b.reps > a.reps) ? b : a);
+  const historia = new Map();
+  for (const sessao of todas) {
+    const doDia = new Map();
+    for (const f of sessao.series.filter((x) => x.tipo === TR)) {
+      if (!doDia.has(f.exercicioId)) doDia.set(f.exercicioId, []);
+      doDia.get(f.exercicioId).push(f);
+    }
+    for (const [exercicioId, trabalho] of doDia) {
+      if (!historia.has(exercicioId)) historia.set(exercicioId, { info: trabalho[0], treinos: [] });
+      historia.get(exercicioId).treinos.push({ data: sessao.data, trabalho, melhor: trabalho.reduce(melhor) });
+    }
+  }
+
+  const exercicios = [];
+  const estagnados = [];
+  const abaixoDaFaixa = [];
+  for (const [exercicioId, { info, treinos }] of historia) {
+    const semCarga = treinos.every((t) => t.melhor.carga === 0);
+    const periodoEx = treinos.filter((t) => noPeriodo(t.data));
+    if (periodoEx.length) {
+      const pontos = periodoEx.map((t) => ({
+        data: t.data, carga: t.melhor.carga, reps: t.melhor.reps,
+        series: t.trabalho.map((f) => ({ carga: f.carga, reps: f.reps })),
+      }));
+      const recordeT = treinos.reduce((a, b) => (melhor(a.melhor, b.melhor) === a.melhor ? a : b));
+      const primeiro = pontos[0];
+      const ultimo = pontos.at(-1);
+      exercicios.push({
+        id: exercicioId, nome: info.nome, cargaPorHalter: info.cargaPorHalter, semCarga, pontos,
+        recorde: { data: recordeT.data, carga: recordeT.melhor.carga, reps: recordeT.melhor.reps },
+        variacao: pontos.length > 1 ? (semCarga ? ultimo.reps - primeiro.reps : ultimo.carga - primeiro.carga) : null,
+      });
+
+      // Parado: treinos desde que a carga passou da maior até então
+      if (!semCarga && noPeriodo(treinos.at(-1).data)) {
+        let ultimaSubida = 0;
+        let teto = treinos[0].melhor.carga;
+        treinos.forEach((t, i) => { if (t.melhor.carga > teto) { ultimaSubida = i; teto = t.melhor.carga; } });
+        const semSubir = treinos.length - ultimaSubida;
+        if (semSubir >= 4) estagnados.push({ exercicio: info.nome, cargaPorHalter: info.cargaPorHalter, treinos: semSubir, carga: teto });
+      }
+
+      // Abaixo da faixa em pelo menos metade dos treinos (mínimo 2)
+      const media = (lista) => lista.reduce((n, x) => n + x, 0) / lista.length;
+      const abaixo = periodoEx.filter((t) => t.trabalho[0].previstoRepsMin != null
+        && media(t.trabalho.map((f) => f.reps)) < media(t.trabalho.map((f) => f.previstoRepsMin)));
+      if (abaixo.length >= 2 && abaixo.length * 2 >= periodoEx.length) {
+        const ref = periodoEx.at(-1).trabalho[0];
+        abaixoDaFaixa.push({
+          exercicio: info.nome, vezes: abaixo.length, treinos: periodoEx.length,
+          mediaReps: Math.round(media(periodoEx.flatMap((t) => t.trabalho.map((f) => f.reps))) * 10) / 10,
+          repsMin: ref.previstoRepsMin, repsMax: ref.previstoRepsMax,
+        });
+      }
+    }
+  }
+  exercicios.sort((a, b) => b.pontos.length - a.pontos.length || a.nome.localeCompare(b.nome, "pt-BR"));
+
+  const dores = doPeriodo.filter((s) => s.dor?.nivel > 0).reverse().map((s) => ({
+    data: s.data, treinoLetra: s.letra, treinoNome: s.treino, nivel: s.dor.nivel, locais: s.dor.locais, outroLocal: s.dor.outroLocal,
+  }));
+
+  const cardioPorTipo = new Map();
+  for (const c of doPeriodo.flatMap((s) => s.cardios ?? [])) {
+    const t = cardioPorTipo.get(c.tipo) ?? { tipo: c.tipo, vezes: 0, minutos: 0 };
+    t.vezes++;
+    t.minutos += c.minutos;
+    cardioPorTipo.set(c.tipo, t);
+  }
+  const porTipo = [...cardioPorTipo.values()].sort((a, b) => b.minutos - a.minutos);
+
+  return ok({
+    aluno: { id: db.usuario.id, nome: db.usuario.nome },
+    periodo, inicio, fim: hoje,
+    frequencia: {
+      metaSemanal: rotina ? metaSemanal(rotina) : null,
+      treinos: doPeriodo.length,
+      mediaPorSemana: Math.round(doPeriodo.length / Math.max(1, dias / 7) * 10) / 10,
+      semanas: [...porSemana].map(([inicioSemana, n]) => ({ inicio: inicioSemana, treinos: n })),
+    },
+    exercicios,
+    atencao: { estagnados, abaixoDaFaixa, dores },
+    cardio: { vezes: porTipo.reduce((n, t) => n + t.vezes, 0), minutos: porTipo.reduce((n, t) => n + t.minutos, 0), porTipo },
+  });
 }
 
 // ---------- Persistência no navegador ----------
@@ -327,7 +448,7 @@ function registrar(body, data = isoLocal(new Date())) {
       const { e, s } = previstas.get(f.seriePrevistaId);
       return {
         exercicioId: e.exercicio.id, nome: e.exercicio.nome, cargaPorHalter: e.exercicio.cargaPorHalter, tipo: s.tipo,
-        previstoRepsMax: s.repsMax, previstoCarga: s.carga, carga: f.carga, reps: f.reps, sobra: f.sobra,
+        previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga, carga: f.carga, reps: f.reps, sobra: f.sobra,
       };
     }),
   };
@@ -549,6 +670,11 @@ const routes = [
     rotina: rotinaAtiva()?.nome ?? null,
     ultimoTreino: sessoesOrdenadas().at(-1)?.data ?? null,
   }])],
+
+  ["GET", /^\/aluno\/estatisticas(?:\?periodo=(\w+))?$/, (m) => estatisticas(m[1])],
+
+  ["GET", /^\/professor\/alunos\/(\d+)\/estatisticas(?:\?periodo=(\w+))?$/, (m) =>
+    alunoNaoEncontrado(Number(m[1])) ?? estatisticas(m[2])],
 
   ["GET", /^\/professor\/alunos\/(\d+)$/, (m) => {
     const erro = alunoNaoEncontrado(Number(m[1]));

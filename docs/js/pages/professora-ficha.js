@@ -67,6 +67,7 @@ function renderUltimo(t) {
 function renderSemana(ficha) {
   const card = fromTemplate("tpl-semana");
   renderWeek(card.querySelector(".week"), ficha.semana.dias);
+  card.querySelector('[data-link="evolucao"]').href = `estatisticas.html?aluno=${ficha.id}`;
   const ultimo = ficha.ultimoTreino ? quando(ficha.ultimoTreino.data) : "Nunca";
   fill(card, {
     ultimo: ultimo.charAt(0).toUpperCase() + ultimo.slice(1),

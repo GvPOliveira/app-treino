@@ -22,6 +22,7 @@ Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/ser
 | MomentoCardio | `ANTES`, `DEPOIS` (da musculação) |
 | LocalDor | `TORNOZELO`, `JOELHO`, `OUTRO` |
 | StatusDia | `TREINOU`, `FALTOU`, `PREVISTO`, `HOJE`, `SEM_TREINO` |
+| Periodo | `SEMANAS_4`, `MESES_3`, `TUDO` (desde o primeiro treino) |
 
 ## Login
 
@@ -173,6 +174,56 @@ Começou um descanso: o backend manda uma notificação para os aparelhos inscri
 
 Cancela o aviso pendente (o aluno desmarcou a série ou finalizou o treino). Responde `204`.
 
+### `GET /api/aluno/estatisticas?periodo=MESES_3`
+
+As estatísticas de evolução do aluno logado no período (contado até hoje). `periodo` é opcional (padrão `MESES_3`); valor inválido responde `400`.
+
+```json
+{
+  "aluno": { "id": 1, "nome": "Gabriel" },
+  "periodo": "MESES_3",
+  "inicio": "2026-09-15",
+  "fim": "2026-12-14",
+  "frequencia": {
+    "metaSemanal": 3,
+    "treinos": 8,
+    "mediaPorSemana": 0.6,
+    "semanas": [{ "inicio": "2026-09-14", "treinos": 0 }, { "inicio": "2026-12-07", "treinos": 2 }]
+  },
+  "exercicios": [
+    {
+      "id": 1004,
+      "nome": "Supino reto com barra",
+      "cargaPorHalter": false,
+      "semCarga": false,
+      "pontos": [
+        { "data": "2026-10-19", "carga": 32, "reps": 10, "series": [{ "carga": 32, "reps": 10 }, { "carga": 32, "reps": 10 }] }
+      ],
+      "recorde": { "data": "2026-12-07", "carga": 40, "reps": 10 },
+      "variacao": 8
+    }
+  ],
+  "atencao": {
+    "estagnados": [{ "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "treinos": 7, "carga": 12 }],
+    "abaixoDaFaixa": [{ "exercicio": "Tríceps na polia com corda", "vezes": 6, "treinos": 7, "mediaReps": 9.4, "repsMin": 10, "repsMax": 12 }],
+    "dores": [{ "data": "2026-11-09", "treinoLetra": "B", "treinoNome": "Treino B: peito e tríceps", "nivel": 4, "locais": ["TORNOZELO"], "outroLocal": null }]
+  },
+  "cardio": { "vezes": 7, "minutos": 75, "porTipo": [{ "tipo": "ESTEIRA", "vezes": 7, "minutos": 75 }] }
+}
+```
+
+- Só as **séries de trabalho** entram nas contas; o aquecimento fica de fora.
+- `frequencia.semanas`: cada semana do período, de segunda a domingo (`inicio` é a segunda). `mediaPorSemana` = treinos ÷ (dias do período ÷ 7). `metaSemanal` é a da rotina ativa (`null` sem rotina).
+- `exercicios`: os feitos no período (os mais feitos primeiro). Cada ponto é um treino: a melhor série de trabalho (mais carga; empatou, mais repetições) e todas as séries de trabalho do dia. `recorde` é a melhor série **de todos os tempos**, não só do período. `variacao` é o último treino menos o primeiro do período (`null` com um treino só).
+- `semCarga`: exercício sempre feito com carga 0 (prancha, abdominal…). Aí `variacao` e o gráfico são em repetições.
+- `estagnados`: exercícios há 4 treinos ou mais sem passar da maior carga desde a última subida (baixar e voltar ao mesmo peso não conta como subir). Exercícios sem carga não entram.
+- `abaixoDaFaixa`: exercícios em que, em pelo menos metade dos treinos do período (e no mínimo 2), a média de repetições das séries de trabalho ficou abaixo do mínimo previsto.
+- `dores`: treinos do período com dor de nível 1 ou mais, do mais novo para o mais antigo.
+
+### `GET /api/aluno/estatisticas/pdf?periodo=MESES_3`
+
+As mesmas estatísticas em PDF (tabelas e texto, sem gráficos), com o histórico de todas as séries de trabalho de cada exercício. Responde `application/pdf` com `Content-Disposition: attachment; filename="aryfit-evolucao-AAAA-MM-DD.pdf"` e `Cache-Control: no-store`.
+
 ## Notificações
 
 Web Push com chaves VAPID. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+).
@@ -250,6 +301,12 @@ A ficha do aluno.
 ```
 
 Sem rotina ativa, `rotina` e `semana` vêm `null`. `proximoTreino` é `null` se a rotina ainda não tem treinos.
+
+### `GET /api/professor/alunos/{id}/estatisticas?periodo=MESES_3`
+
+### `GET /api/professor/alunos/{id}/estatisticas/pdf?periodo=MESES_3`
+
+As mesmas estatísticas (e o mesmo PDF) de `/api/aluno/estatisticas`, de um aluno da professora. Aluno de outra professora: `404`.
 
 ### `PUT /api/professor/alunos/{id}/anotacoes`
 

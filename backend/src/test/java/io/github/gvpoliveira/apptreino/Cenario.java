@@ -1,5 +1,6 @@
 package io.github.gvpoliveira.apptreino;
 
+import io.github.gvpoliveira.apptreino.model.Cardio;
 import io.github.gvpoliveira.apptreino.model.Exercicio;
 import io.github.gvpoliveira.apptreino.model.ExercicioTreino;
 import io.github.gvpoliveira.apptreino.model.Rotina;
@@ -113,6 +114,15 @@ public class Cenario {
     public Sessao treinouComDor(Usuario aluno, Treino treino, LocalDate data, int nivel, LocalDor... locais) {
         Sessao sessao = treinou(aluno, treino, data);
         sessao.registrarDor(nivel, Set.of(locais), null);
+        return sessaoRepository.save(sessao);
+    }
+
+    /** Registra o treino como previsto, com cardio. */
+    public Sessao treinouComCardio(Usuario aluno, Treino treino, LocalDate data, Cardio... cardios) {
+        Sessao sessao = treinou(aluno, treino, data);
+        for (Cardio cardio : cardios) {
+            sessao.adicionarCardio(cardio);
+        }
         return sessaoRepository.save(sessao);
     }
 
