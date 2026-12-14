@@ -1540,6 +1540,23 @@ details[open] .exercise__chevron {
   font-variant-numeric: tabular-nums;
 }
 
+.rest-timer__fim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rest-timer__pular {
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .rest-timer--fim {
   color: #fff;
   background: #1F9D55;

@@ -20,6 +20,9 @@ const suportado = () =>
 export const iPhoneSemInstalar = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !USE_MOCK;
 
+export const iPhoneInstalado = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.standalone === true && !USE_MOCK;
+
 // "indisponivel" | "bloqueado" | "desligado" | "ligado"
 export function situacao() {
   if (!suportado()) return "indisponivel";
