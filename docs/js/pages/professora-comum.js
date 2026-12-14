@@ -1,6 +1,6 @@
 // Pedaços de tela usados em mais de uma página da professora.
 
-import { num, LOCAIS_DOR, CARDIOS } from "../ui.js";
+import { num, LOCAIS_DOR, textoDoCardio } from "../ui.js";
 
 function badge(texto, tipo) {
   const span = document.createElement("span");
@@ -16,13 +16,8 @@ export function textoDaDor(dor) {
   return `Dor ${dor.nivel}/10${locais.length ? ", " + locais.join(" e ") : ""}`;
 }
 
-// "20 min de esteira a 6,5 km/h"
-export function textoDoCardio(c) {
-  let texto = `${c.minutos} min de ${CARDIOS[c.tipo] ?? "cardio"}`;
-  if (c.velocidadeKmh != null) texto += ` a ${num(c.velocidadeKmh)} km/h`;
-  else if (c.distanciaKm != null) texto += `, ${num(c.distanciaKm)} km`;
-  return texto;
-}
+// O texto do cardio é o mesmo nas telas do aluno e da professora: fica no ui.js
+export { textoDoCardio };
 
 // Selos de um treino registrado: dor (amarelo) e progressão de carga (verde).
 // O aviso de "pode subir a carga" é só do aluno; aqui aparece quando ele de fato subiu.

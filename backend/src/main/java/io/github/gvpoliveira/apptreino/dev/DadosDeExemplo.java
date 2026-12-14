@@ -158,7 +158,7 @@ public class DadosDeExemplo implements ApplicationRunner {
         Sessao sessaoA = new Sessao(aluno, treinoA, hoje.minusDays(2), noFimDaTarde(hoje.minusDays(2)),
                 "Leg press estava ocupado, fiz por último.");
         treinoA.getExercicios().forEach(exercicio -> registrarComoPrevisto(sessaoA, exercicio));
-        sessaoA.adicionarCardio(new Cardio(TipoCardio.ESTEIRA, 15, 6.0, null));
+        sessaoA.adicionarCardio(new Cardio(TipoCardio.ESTEIRA, 15, 6.0, 2.0, null, null));
         sessaoA.registrarDor(0, Set.of(), null);
         sessaoRepository.save(sessaoA);
 

@@ -78,6 +78,40 @@ class TreinoProfessoraTest extends TesteDeIntegracao {
     }
 
     @Test
+    void cardioDoTreinoAparecePraProfessoraEPraOAlunoEEditarTroca() throws Exception {
+        Rotina rotina = rotinaVazia(TipoDivisao.SEQUENCIA);
+        String comCardio = treino("Pernas", null, legPress).replaceFirst("\\]}\\s*$", """
+                ], "cardios": [
+                  {"momento": "ANTES", "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": 6.5, "inclinacao": 3},
+                  {"momento": "DEPOIS", "tipo": "ESCADA", "minutos": 15, "nivel": 8, "observacao": " Ritmo leve "}
+                ]}
+                """);
+
+        Long id = criarTreino(rotina.getId(), comCardio).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString().replaceAll("\\D", "").transform(Long::valueOf);
+
+        mvc.perform(get("/api/professor/treinos/{id}", id).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.cardios", hasSize(2)))
+                .andExpect(jsonPath("$.cardios[0].tipo").value("ESTEIRA"))
+                .andExpect(jsonPath("$.cardios[0].momento").value("ANTES"))
+                .andExpect(jsonPath("$.cardios[0].inclinacao").value(3.0))
+                .andExpect(jsonPath("$.cardios[1].nivel").value(8))
+                .andExpect(jsonPath("$.cardios[1].observacao").value("Ritmo leve"));
+
+        mvc.perform(get("/api/aluno/treinos/{id}/execucao", id).with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cardios", hasSize(2)))
+                .andExpect(jsonPath("$.cardios[0].velocidadeKmh").value(6.5))
+                .andExpect(jsonPath("$.cardios[1].tipo").value("ESCADA"));
+
+        // Editar sem cardio tira o cardio do treino
+        mvc.perform(put("/api/professor/treinos/{id}", id).with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(treino("Pernas", null, legPress)))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from treino_cardio", Integer.class)).isZero();
+    }
+
+    @Test
     void porDiaDaSemanaODiaEhObrigatorioENaoRepete() throws Exception {
         Rotina rotina = rotinaVazia(TipoDivisao.DIA_DA_SEMANA);
 
@@ -149,6 +183,9 @@ class TreinoProfessoraTest extends TesteDeIntegracao {
             exercício sem série | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": []}]}                                                  | Cada exercício precisa de pelo menos uma série.
             faixa invertida     | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 12, "repsMax": 8}]}]}  | O mínimo de repetições não pode ser maior que o máximo.
             carga negativa      | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": -1}]}]} | A carga não pode ser negativa.
+            cardio sem tempo    | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10}]}], "cardios": [{"momento": "DEPOIS", "tipo": "ESTEIRA"}]} | No cardio, informe o tempo.
+            cardio sem momento  | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10}]}], "cardios": [{"tipo": "ESCADA", "minutos": 10}]} | Escolha se o cardio é antes ou depois da musculação.
+            inclinação demais   | {"nome": "T", "exercicios": [{"exercicioId": 1, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10}]}], "cardios": [{"momento": "ANTES", "tipo": "ESTEIRA", "minutos": 10, "inclinacao": 40}]} | A inclinação pode ser de no máximo 30%.
             exercício que não existe | {"nome": "T", "exercicios": [{"exercicioId": 99999999, "series": [{"tipo": "TRABALHO", "repsMin": 8, "repsMax": 10}]}]} | Um dos exercícios não existe mais no catálogo. Recarregue a página.
             """)
     void treinoInvalidoResponde400ComMensagem(String caso, String corpo, String mensagem) throws Exception {

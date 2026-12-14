@@ -128,7 +128,36 @@ export const DIAS_DA_SEMANA = {
 
 export const LOCAIS_DOR = { TORNOZELO: "tornozelo", JOELHO: "joelho", OUTRO: "outro local" };
 
-export const CARDIOS = { ESTEIRA: "esteira", CORRIDA: "corrida na rua", BICICLETA: "bicicleta", OUTRO: "cardio" };
+// ---------- Cardio ----------
+// Nome de cada tipo e os campos que fazem sentido pra ele (além do tempo, que vale pra todos).
+// Backend, telas da professora e do aluno usam a mesma lista.
+export const CARDIOS = {
+  ESTEIRA: { nome: "Esteira", campos: ["velocidadeKmh", "inclinacao"] },
+  ESCADA: { nome: "Escada", campos: ["nivel"] },
+  BICICLETA: { nome: "Bicicleta", campos: ["nivel"] },
+  ELIPTICO: { nome: "Elíptico", campos: ["nivel"] },
+  REMO: { nome: "Remo", campos: ["nivel"] },
+  CORRIDA: { nome: "Corrida na rua", campos: ["distanciaKm"] },
+  OUTRO: { nome: "Outro cardio", campos: [] },
+};
+
+export const MOMENTOS_CARDIO = { ANTES: "Antes da musculação", DEPOIS: "Depois da musculação" };
+
+// "10 min, 6,5 km/h, inclinação 3%" (sem o nome do aparelho)
+export function detalhesDoCardio(c) {
+  const partes = [`${c.minutos} min`];
+  if (c.velocidadeKmh != null) partes.push(`${num(c.velocidadeKmh)} km/h`);
+  if (c.inclinacao != null) partes.push(`inclinação ${num(c.inclinacao)}%`);
+  if (c.nivel != null) partes.push(`nível ${c.nivel}`);
+  if (c.distanciaKm != null) partes.push(`${num(c.distanciaKm)} km`);
+  return partes.join(", ");
+}
+
+// "esteira (10 min, 6,5 km/h, inclinação 3%)"
+export function textoDoCardio(c) {
+  const nome = (CARDIOS[c.tipo]?.nome ?? "Cardio").toLowerCase();
+  return `${nome} (${detalhesDoCardio(c)})`;
+}
 
 export const OBJETIVOS = {
   HIPERTROFIA: "Hipertrofia",

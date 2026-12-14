@@ -40,7 +40,8 @@ public record ResumoSessao(
         }
     }
 
-    public record CardioFeito(TipoCardio tipo, int minutos, Double velocidadeKmh, Double distanciaKm) {
+    public record CardioFeito(TipoCardio tipo, int minutos, Double velocidadeKmh, Double inclinacao, Integer nivel,
+                              Double distanciaKm) {
     }
 
     /** O aluno usou mais carga do que o estipulado ({@code de}): a maior carga feita foi {@code para}. */

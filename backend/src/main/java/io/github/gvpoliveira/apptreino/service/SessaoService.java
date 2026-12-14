@@ -71,7 +71,7 @@ public class SessaoService {
 
         for (NovaSessaoRequest.Cardio cardio : dados.cardios()) {
             sessao.adicionarCardio(new Cardio(cardio.tipo(), cardio.minutos(), cardio.velocidadeKmh(),
-                    cardio.distanciaKm()));
+                    cardio.inclinacao(), cardio.nivel(), cardio.distanciaKm()));
         }
 
         NovaSessaoRequest.Dor dor = dados.dor();

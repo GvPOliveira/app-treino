@@ -1,5 +1,7 @@
 package io.github.gvpoliveira.apptreino.dto;
 
+import io.github.gvpoliveira.apptreino.model.enums.MomentoCardio;
+import io.github.gvpoliveira.apptreino.model.enums.TipoCardio;
 import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -8,6 +10,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -28,7 +31,15 @@ public record TreinoRequest(
 
         @NotEmpty(message = "Adicione pelo menos um exercício.")
         @Size(max = 30, message = "Um treino pode ter no máximo 30 exercícios.")
-        List<@NotNull @Valid Exercicio> exercicios) {
+        List<@NotNull @Valid Exercicio> exercicios,
+
+        /* Opcional: sem cardio, pode faltar. */
+        @Size(max = 10, message = "Um treino pode ter no máximo 10 cardios.")
+        List<@NotNull @Valid Cardio> cardios) {
+
+    public TreinoRequest {
+        cardios = cardios == null ? List.of() : cardios;
+    }
 
     public record Exercicio(
             @NotNull(message = "Escolha o exercício.")
@@ -73,5 +84,41 @@ public record TreinoRequest(
         public boolean isFaixaValida() {
             return repsMin == null || repsMax == null || repsMin <= repsMax;
         }
+    }
+
+    /**
+     * Só o tempo é obrigatório. Os outros campos dependem do aparelho (a tela mostra
+     * só os que fazem sentido pra cada tipo) e vão em branco quando não se aplicam.
+     */
+    public record Cardio(
+            @NotNull(message = "Escolha se o cardio é antes ou depois da musculação.")
+            MomentoCardio momento,
+
+            @NotNull(message = "Escolha o tipo de cardio.")
+            TipoCardio tipo,
+
+            @NotNull(message = "No cardio, informe o tempo.")
+            @Min(value = 1, message = "O tempo do cardio vai de 1 a 300 minutos.")
+            @Max(value = 300, message = "O tempo do cardio vai de 1 a 300 minutos.")
+            Integer minutos,
+
+            @Positive(message = "A velocidade tem que ser maior que zero.")
+            @Max(value = 30, message = "A velocidade pode ser de no máximo 30 km/h.")
+            Double velocidadeKmh,
+
+            @PositiveOrZero(message = "A inclinação não pode ser negativa.")
+            @Max(value = 30, message = "A inclinação pode ser de no máximo 30%.")
+            Double inclinacao,
+
+            @Min(value = 1, message = "O nível vai de 1 a 50.")
+            @Max(value = 50, message = "O nível vai de 1 a 50.")
+            Integer nivel,
+
+            @Positive(message = "A distância tem que ser maior que zero.")
+            @Max(value = 100, message = "A distância pode ser de no máximo 100 km.")
+            Double distanciaKm,
+
+            @Size(max = 300, message = "A observação do cardio pode ter no máximo 300 caracteres.")
+            String observacao) {
     }
 }
