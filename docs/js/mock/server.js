@@ -605,6 +605,7 @@ const routes = [
       proximoTreino: {
         id: treino.id, letra: treino.letra, nome: treino.nome,
         totalExercicios: treino.exercicios.length, totalSeries: contarSeries(treino),
+        diaSemana: treino.diaSemana ?? null,
       },
       treinouHoje: db.sessoes.some((s) => s.data === isoLocal(new Date())),
       ultimoFeito: ultima ? { letra: ultima.letra, nome: ultima.treino, data: ultima.data } : null,

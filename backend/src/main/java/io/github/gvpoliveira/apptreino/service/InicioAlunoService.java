@@ -48,7 +48,7 @@ public class InicioAlunoService {
 
         return new InicioAlunoResponse(
                 new ProximoTreino(proximo.getId(), proximo.getLetra(), proximo.getNome(),
-                        proximo.totalExercicios(), proximo.totalSeries()),
+                        proximo.totalExercicios(), proximo.totalSeries(), proximo.getDiaSemana()),
                 sessaoRepository.existsByAlunoIdAndData(alunoId, hoje),
                 situacao.ultimaSessaoNaRotina(alunoId, rotina).map(InicioAlunoService::ultimoFeito).orElse(null),
                 situacao.semana(alunoId, rotina, hoje),
