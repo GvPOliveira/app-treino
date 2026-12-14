@@ -71,13 +71,14 @@ public record NovaSessaoRequest(
             @Positive(message = "No cardio, a velocidade tem que ser maior que zero.")
             Double velocidadeKmh,
 
+            @PositiveOrZero(message = "No cardio, a inclinação não pode ser negativa.")
+            Double inclinacao,
+
+            @Positive(message = "No cardio, o nível tem que ser maior que zero.")
+            Integer nivel,
+
             @Positive(message = "No cardio, a distância tem que ser maior que zero.")
             Double distanciaKm) {
-
-        @AssertTrue(message = "No cardio, informe a velocidade ou a distância.")
-        public boolean isVelocidadeOuDistanciaInformada() {
-            return velocidadeKmh != null || distanciaKm != null;
-        }
     }
 
     public record Dor(

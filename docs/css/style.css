@@ -1519,6 +1519,20 @@ details[open] .exercise__chevron {
   color: var(--text-soft);
 }
 
+/* Um cardio (montar treino e treino do aluno): separados por uma linha */
+.cardio + .cardio {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.cardio__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* Campos lado a lado (cardio) */
 .grid-2,
 .grid-3 {

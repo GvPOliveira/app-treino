@@ -1,6 +1,8 @@
 package io.github.gvpoliveira.apptreino.model;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -8,9 +10,11 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.OrderColumn;
 
 import java.time.DayOfWeek;
 import java.util.ArrayList;
@@ -43,6 +47,12 @@ public class Treino {
     @OrderBy("ordem")
     private List<ExercicioTreino> exercicios = new ArrayList<>();
 
+    // Cardio montado pela professora, na ordem em que ela colocou
+    @ElementCollection
+    @CollectionTable(name = "treino_cardio", joinColumns = @JoinColumn(name = "treino_id"))
+    @OrderColumn(name = "ordem")
+    private List<CardioPrevisto> cardios = new ArrayList<>();
+
     protected Treino() {
     }
 
@@ -74,6 +84,12 @@ public class Treino {
      */
     public void limparExercicios() {
         exercicios.clear();
+    }
+
+    /** Troca o cardio do treino pelo que veio (na edição ele é montado de novo, como os exercícios). */
+    public void trocarCardios(List<CardioPrevisto> novos) {
+        cardios.clear();
+        cardios.addAll(novos);
     }
 
     public int totalExercicios() {
@@ -110,5 +126,9 @@ public class Treino {
 
     public List<ExercicioTreino> getExercicios() {
         return Collections.unmodifiableList(exercicios);
+    }
+
+    public List<CardioPrevisto> getCardios() {
+        return Collections.unmodifiableList(cardios);
     }
 }

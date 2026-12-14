@@ -33,23 +33,15 @@
     </section>
 
     <form id="form-execucao" class="content-stack" novalidate>
+      <!-- ===== Cardio antes da musculação (montado pela professora) ===== -->
+      <div id="cardios-antes" class="content-stack"></div>
+
       <div id="exercicios" class="content-stack">
         <p class="state-msg">Carregando…</p>
       </div>
 
-      <!-- ===== Cardio (registrado pelo aluno) ===== -->
-      <section class="card">
-        <div class="card__head">
-          <h2 class="card__title">Cardio</h2>
-          <span class="list-item__meta">Opcional</span>
-        </div>
-        <div id="cardios" class="content-stack"></div>
-        <p class="field__hint subhead-gap">Preencha o tempo e a velocidade ou a distância.</p>
-        <button type="button" class="btn-text" id="add-cardio">
-          <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-plus"/></svg>
-          <span>Adicionar cardio</span>
-        </button>
-      </section>
+      <!-- ===== Cardio depois da musculação (montado pela professora) ===== -->
+      <div id="cardios-depois" class="content-stack"></div>
 
       <!-- ===== Como foi o treino ===== -->
       <section class="card">
@@ -161,33 +153,44 @@
     </li>
   </template>
 
+  <!-- Um cardio que a professora colocou no treino. O aluno marca como feito e ajusta
+       o que mudou; vazio, vale o que ela previu (aparece como sugestão no campo). -->
   <template id="tpl-cardio">
-    <div class="cardio">
-      <div class="field">
-        <label class="field__label field__label--sm" data-for="tipo">Tipo</label>
-        <select class="input" data-input="tipo">
-          <option value="ESTEIRA">Esteira</option>
-          <option value="CORRIDA">Corrida na rua</option>
-          <option value="BICICLETA">Bicicleta</option>
-          <option value="OUTRO">Outro</option>
-        </select>
+    <section class="card cardio">
+      <div class="cardio__head">
+        <div>
+          <h2 class="exercise__name" data-field="nome"></h2>
+          <p class="exercise__meta" data-field="previsto"></p>
+        </div>
+        <input class="done-check" type="checkbox" data-input="feito">
+      </div>
+      <div class="note-box exercise__note is-hidden" data-role="recado">
+        <strong>Recado da professora</strong>
+        <span data-field="observacao"></span>
       </div>
       <div class="grid-3 subhead-gap">
         <div class="field field--compact">
           <label class="field__label field__label--sm" data-for="minutos">Tempo</label>
-          <div class="unit"><input class="input pen-input" type="number" inputmode="numeric" min="1" max="600" data-input="minutos"><span class="unit__label">min</span></div>
+          <div class="unit"><input class="input pen-input" type="number" inputmode="numeric" min="1" max="300" data-input="minutos"><span class="unit__label">min</span></div>
         </div>
-        <div class="field field--compact">
-          <label class="field__label field__label--sm" data-for="velocidade">Velocidade</label>
+        <div class="field field--compact" data-so="velocidadeKmh">
+          <label class="field__label field__label--sm" data-for="velocidadeKmh">Velocidade</label>
           <div class="unit"><input class="input pen-input" type="text" inputmode="decimal" data-input="velocidadeKmh"><span class="unit__label">km/h</span></div>
         </div>
-        <div class="field field--compact">
-          <label class="field__label field__label--sm" data-for="distancia">Distância</label>
+        <div class="field field--compact" data-so="inclinacao">
+          <label class="field__label field__label--sm" data-for="inclinacao">Inclinação</label>
+          <div class="unit"><input class="input pen-input" type="text" inputmode="decimal" data-input="inclinacao"><span class="unit__label">%</span></div>
+        </div>
+        <div class="field field--compact" data-so="nivel">
+          <label class="field__label field__label--sm" data-for="nivel">Nível</label>
+          <input class="input pen-input" type="number" inputmode="numeric" min="1" max="50" data-input="nivel">
+        </div>
+        <div class="field field--compact" data-so="distanciaKm">
+          <label class="field__label field__label--sm" data-for="distanciaKm">Distância</label>
           <div class="unit"><input class="input pen-input" type="text" inputmode="decimal" data-input="distanciaKm"><span class="unit__label">km</span></div>
         </div>
       </div>
-      <button type="button" class="btn-text btn-text--danger" data-role="remover">Remover cardio</button>
-    </div>
+    </section>
   </template>
 
 </body>

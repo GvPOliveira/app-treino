@@ -163,8 +163,6 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                         "Informe a carga de todas as séries feitas."),
                 Arguments.of("{ \"treinoId\": %1$d, \"cardios\": [ { \"tipo\": \"ESTEIRA\", \"velocidadeKmh\": 6 } ] }",
                         "No cardio, informe o tempo."),
-                Arguments.of("{ \"treinoId\": %1$d, \"cardios\": [ { \"tipo\": \"ESTEIRA\", \"minutos\": 20 } ] }",
-                        "No cardio, informe a velocidade ou a distância."),
                 Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": 10 } ], \"dor\": { \"nivel\": 11 } }",
                         "O nível de dor vai de 0 a 10."),
                 Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": 10 } ], \"dor\": { \"nivel\": 2, \"outroLocal\": \"" + "x".repeat(61) + "\" } }",
@@ -214,6 +212,21 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                 """.formatted(treinoDaMaria.getId()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensagem").value("Treino inválido."));
+    }
+
+    @Test
+    void cardioGuardaOsCamposDeCadaAparelho() throws Exception {
+        // Escada só tem nível; esteira tem velocidade e inclinação. Só o tempo é obrigatório.
+        registrar("""
+                { "treinoId": %d, "cardios": [
+                    { "tipo": "ESCADA", "minutos": 15, "nivel": 8 },
+                    { "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": 6, "inclinacao": 4 } ] }
+                """.formatted(treinoB.getId()))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForList("select tipo, nivel, inclinacao from sessao_cardio order by ordem"))
+                .extracting(m -> m.get("tipo") + "/" + m.get("nivel") + "/" + m.get("inclinacao"))
+                .containsExactly("ESCADA/8/null", "ESTEIRA/null/4.0");
     }
 
     @Test

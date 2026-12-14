@@ -6,14 +6,13 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError, duracao } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, showError, duracao, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
 const treinoId = Number(params.get("id"));
 
 const form = $("#form-execucao");
 const listaExercicios = $("#exercicios");
-const listaCardios = $("#cardios");
 const erro = $("#erro");
 const botaoFinalizar = $("#finalizar");
 
@@ -219,41 +218,71 @@ function atualizarProgresso() {
 }
 
 // ---------- Cardio ----------
+// O cardio vem montado pela professora (antes ou depois da musculação). O aluno marca
+// como feito e só preenche o que mudou: campo vazio vale o que ela previu.
 
-function adicionarCardio(dados = {}) {
+const CAMPOS_CARDIO = ["minutos", "velocidadeKmh", "inclinacao", "nivel", "distanciaKm"];
+
+function renderCardio(c, i) {
   const bloco = fromTemplate("tpl-cardio");
-  for (const label of bloco.querySelectorAll("[data-for]")) {
-    const input = label.closest(".field").querySelector("[data-input]");
-    input.id = nextUid("cardio");
-    label.htmlFor = input.id;
-  }
-  for (const [k, v] of Object.entries(dados)) {
-    const input = bloco.querySelector(`[data-input="${k}"]`);
-    if (input && v != null) input.value = typeof v === "number" ? num(v) : v;
-  }
-  bloco.querySelector('[data-role="remover"]').addEventListener("click", () => {
-    bloco.remove();
-    guardarCardios();
+  bloco.dataset.cardio = i;
+  const nome = CARDIOS[c.tipo]?.nome ?? "Cardio";
+  fill(bloco, {
+    nome: `Cardio: ${nome.toLowerCase()}`,
+    previsto: `${MOMENTOS_CARDIO[c.momento]}: ${detalhesDoCardio(c)}`,
+    observacao: c.observacao,
   });
-  listaCardios.append(bloco);
-  $("#add-cardio span").textContent = "Adicionar outro cardio";
+  if (c.observacao) bloco.querySelector('[data-role="recado"]').classList.remove("is-hidden");
+
+  const campos = CARDIOS[c.tipo]?.campos ?? [];
+  for (const campo of bloco.querySelectorAll("[data-so]")) {
+    // Mostra o campo se é desse aparelho ou se a professora preencheu mesmo assim
+    const usado = campos.includes(campo.dataset.so) || c[campo.dataset.so] != null;
+    campo.classList.toggle("is-hidden", !usado);
+  }
+  const r = Array.isArray(rascunho.cardios) ? rascunho.cardios[i] : null;
+  for (const input of bloco.querySelectorAll("[data-input]")) {
+    const campo = input.dataset.input;
+    input.id = nextUid("cardio");
+    const label = bloco.querySelector(`[data-for="${campo}"]`);
+    if (label) label.htmlFor = input.id;
+    if (campo === "feito") {
+      input.checked = !!r?.feito;
+      input.setAttribute("aria-label", `${nome} feito`);
+    } else {
+      input.placeholder = c[campo] == null ? "" : num(c[campo]);
+      if (r?.[campo] != null) input.value = r[campo];
+    }
+  }
+  return bloco;
 }
 
 function lerCardios() {
-  return $$(".cardio", listaCardios).map((b) => {
-    const v = (name) => b.querySelector(`[data-input="${name}"]`).value;
-    return {
-      tipo: v("tipo"),
-      minutos: parseNum(v("minutos")),
-      velocidadeKmh: parseNum(v("velocidadeKmh")),
-      distanciaKm: parseNum(v("distanciaKm")),
-    };
+  return $$("[data-cardio]").map((bloco) => {
+    const valores = { feito: bloco.querySelector('[data-input="feito"]').checked };
+    for (const campo of CAMPOS_CARDIO) valores[campo] = bloco.querySelector(`[data-input="${campo}"]`).value;
+    return valores;
   });
 }
 
 function guardarCardios() {
   rascunho.cardios = lerCardios();
   salvarRascunho();
+}
+
+// O que vai pro backend: só os cardios marcados, com o previsto onde o campo ficou vazio
+function cardiosFeitos() {
+  return $$("[data-cardio]").flatMap((bloco) => {
+    if (!bloco.querySelector('[data-input="feito"]').checked) return [];
+    const previsto = treino.cardios[Number(bloco.dataset.cardio)];
+    const feito = { tipo: previsto.tipo };
+    for (const campo of CAMPOS_CARDIO) {
+      const texto = bloco.querySelector(`[data-input="${campo}"]`).value.trim();
+      const valor = texto === "" ? previsto[campo] ?? null : parseNum(texto);
+      feito[campo] = valor != null && (campo === "minutos" || campo === "nivel") ? Math.trunc(valor) : valor;
+    }
+    return [feito];
+  });
 }
 
 // ---------- Dor ----------
@@ -271,7 +300,7 @@ form.addEventListener("input", (ev) => {
   if (li) {
     rascunho.series[li.dataset.serieId] = valoresDaSerie(li);
     atualizarProgresso();
-  } else if (ev.target.closest(".cardio")) {
+  } else if (ev.target.closest("[data-cardio]")) {
     guardarCardios();
   } else {
     rascunho.observacao = $("#como-foi").value;
@@ -308,7 +337,18 @@ form.addEventListener("change", (ev) => {
   }
 });
 
-$("#add-cardio").addEventListener("click", () => adicionarCardio());
+// Marcar o cardio como feito também guarda no rascunho
+// Marcou sem digitar: assume o previsto e já mostra nos campos (como nas séries)
+form.addEventListener("change", (ev) => {
+  const bloco = ev.target.closest("[data-cardio]");
+  if (!bloco) return;
+  if (ev.target.dataset.input === "feito" && ev.target.checked) {
+    for (const input of bloco.querySelectorAll('[data-input]:not([data-input="feito"])')) {
+      if (input.value === "" && !input.closest(".is-hidden")) input.value = input.placeholder;
+    }
+  }
+  guardarCardios();
+});
 
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -323,12 +363,12 @@ form.addEventListener("submit", async (ev) => {
     series.push({ seriePrevistaId: Number(li.dataset.serieId), carga: v.carga, reps: v.reps, sobra: v.sobra });
   }
 
-  const cardios = lerCardios().filter((c) => c.minutos != null || c.velocidadeKmh != null || c.distanciaKm != null);
-  if (cardios.some((c) => c.minutos == null || (c.velocidadeKmh == null && c.distanciaKm == null))) {
-    return mostrarErro("No cardio, preencha o tempo e a velocidade ou a distância.");
+  const cardios = cardiosFeitos();
+  if (cardios.some((c) => !c.minutos)) {
+    return mostrarErro("No cardio, confira o tempo que você digitou.");
   }
   if (!series.length && !cardios.length) {
-    return mostrarErro("Marque pelo menos uma série como feita antes de finalizar.");
+    return mostrarErro("Marque pelo menos uma série ou um cardio como feito antes de finalizar.");
   }
 
   const dor = Number($("#dor").value);
@@ -388,7 +428,10 @@ async function carregar() {
   const primeiroAberto = $$("#exercicios > details").find((d) => !d.classList.contains("exercise--done"));
   if (primeiroAberto) primeiroAberto.open = true;
 
-  for (const c of rascunho.cardios) adicionarCardio(c);
+  const cardios = treino.cardios ?? [];
+  const blocos = cardios.map(renderCardio);
+  $("#cardios-antes").replaceChildren(...blocos.filter((_, i) => cardios[i].momento === "ANTES"));
+  $("#cardios-depois").replaceChildren(...blocos.filter((_, i) => cardios[i].momento !== "ANTES"));
   $("#como-foi").value = rascunho.observacao;
   $("#dor").value = rascunho.dor;
   for (const c of $$('input[name="localDor"]')) c.checked = rascunho.locais.includes(c.value);

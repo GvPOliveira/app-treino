@@ -6,7 +6,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Resposta de GET /api/aluno/treinos/{id}/execucao: o treino pronto pra executar. */
-public record ExecucaoTreinoResponse(Long id, String letra, String nome, List<ExercicioDoTreino> exercicios) {
+public record ExecucaoTreinoResponse(Long id, String letra, String nome, List<ExercicioDoTreino> exercicios,
+                                     List<CardioDoTreino> cardios) {
 
     /** O id é o do exercício dentro do treino (ExercicioTreino), não o do catálogo. */
     public record ExercicioDoTreino(Long id, int ordem, String nome, String grupoMuscular, boolean cargaPorHalter,

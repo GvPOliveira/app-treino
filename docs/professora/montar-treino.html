@@ -115,12 +115,71 @@
         </div>
       </details>
 
+      <!-- Cardio do treino: ela escolhe o aparelho, o tempo e o resto (só os campos daquele aparelho) -->
+      <section class="card" id="secao-cardio">
+        <div class="card__head">
+          <h2 class="card__title">Cardio</h2>
+          <span class="list-item__meta">Opcional</span>
+        </div>
+        <div id="cardios"></div>
+        <p class="muted" id="sem-cardio">Nenhum cardio neste treino.</p>
+        <button type="button" class="btn-text subhead-gap" id="adicionar-cardio">
+          <svg class="icon icon--sm"><use href="../img/icons.svg#i-plus"/></svg> Adicionar cardio
+        </button>
+      </section>
+
       <p class="form-error is-hidden" id="erro" role="alert"></p>
 
       <!-- Só ao editar um treino que já existe -->
       <button class="btn-text btn-text--danger is-hidden" type="button" id="remover">
         <svg class="icon icon--sm"><use href="../img/icons.svg#i-close"/></svg> Remover este treino
       </button>
+    </div>
+  </template>
+
+  <template id="tpl-cardio">
+    <div class="cardio">
+      <div class="grid-2">
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="tipo">Aparelho</label>
+          <select class="input" data-campo="tipo"></select>
+        </div>
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="momento">Quando</label>
+          <select class="input" data-campo="momento">
+            <option value="ANTES">No início</option>
+            <option value="DEPOIS">No fim</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-3 subhead-gap">
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="minutos">Tempo</label>
+          <div class="unit"><input class="input" type="number" inputmode="numeric" min="1" max="300" data-campo="minutos"><span class="unit__label">min</span></div>
+        </div>
+        <div class="field field--compact" data-so="velocidadeKmh">
+          <label class="field__label field__label--sm" data-for="velocidadeKmh">Velocidade</label>
+          <div class="unit"><input class="input" type="text" inputmode="decimal" data-campo="velocidadeKmh"><span class="unit__label">km/h</span></div>
+        </div>
+        <div class="field field--compact" data-so="inclinacao">
+          <label class="field__label field__label--sm" data-for="inclinacao">Inclinação</label>
+          <div class="unit"><input class="input" type="text" inputmode="decimal" data-campo="inclinacao"><span class="unit__label">%</span></div>
+        </div>
+        <div class="field field--compact" data-so="nivel">
+          <label class="field__label field__label--sm" data-for="nivel">Nível</label>
+          <input class="input" type="number" inputmode="numeric" min="1" max="50" data-campo="nivel">
+        </div>
+        <div class="field field--compact" data-so="distanciaKm">
+          <label class="field__label field__label--sm" data-for="distanciaKm">Distância</label>
+          <div class="unit"><input class="input" type="text" inputmode="decimal" data-campo="distanciaKm"><span class="unit__label">km</span></div>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field__label field__label--sm" data-for="observacao">Observação (opcional)</label>
+        <input class="input" type="text" maxlength="300" data-campo="observacao"
+               placeholder="Ex.: intervalado, 1 min forte e 1 min leve">
+      </div>
+      <button type="button" class="btn-text btn-text--danger" data-acao="remover-cardio">Remover cardio</button>
     </div>
   </template>
 

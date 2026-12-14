@@ -7,7 +7,7 @@
 // As regras aqui são uma versão simplificada das do backend (pacote service).
 // Quem vale de verdade é o backend: o mock só serve pra ver as telas funcionando.
 
-const STORAGE_KEY = "app-treino:mock-db:v2";
+const STORAGE_KEY = "app-treino:mock-db:v3";
 const STORAGE_KEY_ANTIGA = "app-treino:mock-db:v1";
 const SESSAO_KEY = "app-treino:mock-sessao"; // perfil de quem "entrou": ALUNO ou PROFESSOR
 
@@ -97,6 +97,10 @@ function seed() {
       ex("Mesa flexora", 60, "", [[TR, 10, 12, 30, 1], [TR, 10, 12, 30, 1]]),
       ex("Panturrilha em pé", 45, "", [[TR, 12, 15, 40, null], [TR, 12, 15, 40, null]]),
     ],
+    cardios: [
+      { momento: "ANTES", tipo: "ESTEIRA", minutos: 5, velocidadeKmh: 6, inclinacao: 2, nivel: null, distanciaKm: null, observacao: "Aquecimento leve" },
+      { momento: "DEPOIS", tipo: "ESCADA", minutos: 10, velocidadeKmh: null, inclinacao: null, nivel: 6, distanciaKm: null, observacao: null },
+    ],
   };
   const treinoB = {
     id: 2, letra: "B", nome: "Treino B: peito e tríceps", diaSemana: null,
@@ -145,7 +149,7 @@ function seed() {
   registrar({
     treinoId: 1,
     series: feitas(treinoA),
-    cardios: [{ tipo: "ESTEIRA", minutos: 15, velocidadeKmh: 6, distanciaKm: null }],
+    cardios: [{ tipo: "ESTEIRA", minutos: 15, velocidadeKmh: 6, inclinacao: 2, nivel: null, distanciaKm: null }],
     observacao: "Leg press estava ocupado, fiz por último.",
     dor: { nivel: 2, locais: ["TORNOZELO"], outroLocal: "" },
   }, daysAgo(2));
@@ -390,6 +394,12 @@ function erroDoTreino(body, rotina, treinoAtual) {
       if (s.carga != null && s.carga < 0) return "A carga não pode ser negativa.";
     }
   }
+  for (const c of body.cardios ?? []) {
+    if (!c.momento) return "Escolha se o cardio é antes ou depois da musculação.";
+    if (!c.tipo) return "Escolha o tipo de cardio.";
+    if (!c.minutos) return "No cardio, informe o tempo.";
+    if (c.inclinacao != null && c.inclinacao > 30) return "A inclinação pode ser de no máximo 30%.";
+  }
   if (rotina.tipoDivisao === "DIA_DA_SEMANA") {
     if (!body.diaSemana) return "Escolha o dia da semana do treino.";
     const ocupado = rotina.treinos.some((t) => t !== treinoAtual && t.diaSemana === body.diaSemana);
@@ -399,6 +409,14 @@ function erroDoTreino(body, rotina, treinoAtual) {
     }
   }
   return null;
+}
+
+function montarCardios(body) {
+  return (body.cardios ?? []).map((c) => ({
+    momento: c.momento, tipo: c.tipo, minutos: c.minutos,
+    velocidadeKmh: c.velocidadeKmh ?? null, inclinacao: c.inclinacao ?? null, nivel: c.nivel ?? null,
+    distanciaKm: c.distanciaKm ?? null, observacao: c.observacao?.trim() || null,
+  }));
 }
 
 function montarExercicios(body) {
@@ -498,6 +516,7 @@ const routes = [
         ultimaExecucao: ultimaExecucao(e.exercicio.id),
         series: e.series,
       })),
+      cardios: treino.cardios ?? [],
     });
   }],
 
@@ -609,6 +628,7 @@ const routes = [
       id: id(), letra, nome: body.nome.trim(),
       diaSemana: rotina.tipoDivisao === "DIA_DA_SEMANA" ? body.diaSemana : null,
       exercicios: montarExercicios(body),
+      cardios: montarCardios(body),
     };
     rotina.treinos.push(treino);
     save();
@@ -632,6 +652,7 @@ const routes = [
         observacao: e.observacao,
         series: e.series.map(({ tipo, repsMin, repsMax, carga, sobraAlvo }) => ({ tipo, repsMin, repsMax, carga, sobraAlvo })),
       })),
+      cardios: treino.cardios ?? [],
     });
   }],
 
@@ -644,6 +665,7 @@ const routes = [
     treino.nome = body.nome.trim();
     treino.diaSemana = rotina.tipoDivisao === "DIA_DA_SEMANA" ? body.diaSemana : null;
     treino.exercicios = montarExercicios(body);
+    treino.cardios = montarCardios(body);
     save();
     return noContent();
   }],

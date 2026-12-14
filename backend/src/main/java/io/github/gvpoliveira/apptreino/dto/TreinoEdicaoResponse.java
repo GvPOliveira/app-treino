@@ -13,7 +13,8 @@ public record TreinoEdicaoResponse(
         String nome,
         DayOfWeek diaSemana,
         RotinaRef rotina,
-        List<Exercicio> exercicios) {
+        List<Exercicio> exercicios,
+        List<CardioDoTreino> cardios) {
 
     /** {@code diasOcupados}: dias que já têm outro treino (só nas rotinas por dia da semana). */
     public record RotinaRef(Long id, String nome, TipoDivisao tipoDivisao, AlunoRef aluno,

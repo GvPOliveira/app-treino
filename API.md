@@ -18,7 +18,8 @@ Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/ser
 | Dificuldade | `ADAPTACAO`, `INICIANTE`, `INTERMEDIARIO`, `AVANCADO` |
 | TipoDivisao | `DIA_DA_SEMANA`, `SEQUENCIA` |
 | TipoSerie | `AQUECIMENTO`, `TRABALHO` |
-| TipoCardio | `ESTEIRA`, `CORRIDA`, `BICICLETA`, `OUTRO` |
+| TipoCardio | `ESTEIRA`, `ESCADA`, `BICICLETA`, `ELIPTICO`, `REMO`, `CORRIDA` (na rua), `OUTRO` |
+| MomentoCardio | `ANTES`, `DEPOIS` (da musculação) |
 | LocalDor | `TORNOZELO`, `JOELHO`, `OUTRO` |
 | StatusDia | `TREINOU`, `FALTOU`, `PREVISTO`, `HOJE`, `SEM_TREINO` |
 
@@ -109,10 +110,15 @@ O treino pronto para executar, com a última execução de cada exercício.
         { "id": 1012, "ordem": 1, "tipo": "TRABALHO", "repsMin": 10, "repsMax": 12, "carga": 12, "sobraAlvo": 2 }
       ]
     }
+  ],
+  "cardios": [
+    { "momento": "ANTES", "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": 6.5, "inclinacao": 3,
+      "nivel": null, "distanciaKm": null, "observacao": null }
   ]
 }
 ```
 
+- `cardios` é o cardio que a professora montou no treino, na ordem dela (lista vazia se não tem). O aluno não adiciona cardio por conta própria: ele registra o que a professora previu.
 - `id` do exercício é o id do exercício **dentro do treino** (com ordem, descanso e séries), não o id do catálogo.
 - `ultimaExecucao` é a sessão mais recente em que o aluno fez o exercício do catálogo, em qualquer treino ou rotina (o histórico continua depois de trocar de rotina). Considera só as séries de trabalho: `carga` é a maior, `reps` são as de cada série, em ordem. `podeSubirCarga` é `true` quando, nessa vez, o aluno fez o máximo da faixa em todas as séries de trabalho com a carga prevista ou mais. É `null` se nunca foi feito.
 - `sobraAlvo` é opcional (`null`); `carga` também pode ser `null` (exercício sem carga).
@@ -129,7 +135,7 @@ Registra o treino feito hoje. Responde `201` com `{ "id": 503 }`.
     { "seriePrevistaId": 1012, "carga": 12, "reps": 12, "sobra": 2 }
   ],
   "cardios": [
-    { "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }
+    { "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "inclinacao": 3, "nivel": null, "distanciaKm": null }
   ],
   "observacao": "A polia estava ocupada, troquei a ordem.",
   "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": "" }
@@ -140,7 +146,7 @@ Validações (`400` com mensagem):
 
 - pelo menos uma série ou um cardio;
 - `carga` ≥ 0 e `reps` ≥ 0 em toda série;
-- cardio com `minutos` e com `velocidadeKmh` ou `distanciaKm`;
+- cardio com `minutos`; `velocidadeKmh`, `inclinacao`, `nivel` e `distanciaKm` são opcionais (cada aparelho usa só alguns);
 - `dor.nivel` de 0 a 10; `outroLocal` até 60 caracteres; `observacao` até 1000;
 - o treino tem que ser da rotina ativa do aluno (`"Treino inválido."`);
 - cada `seriePrevistaId` tem que ser desse treino, sem repetir.
@@ -167,7 +173,7 @@ Formato do resumo de um treino feito (`ResumoSessao`), usado no início e na fic
   "registradaEm": "2026-12-10T21:30:00Z",
   "observacao": "A polia estava ocupada.",
   "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": null },
-  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "distanciaKm": null }],
+  "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "inclinacao": 3, "nivel": null, "distanciaKm": null }],
   "progressoes": [{ "exercicio": "Supino reto com barra", "cargaPorHalter": false, "de": 40, "para": 42.5 }]
 }
 ```
@@ -274,6 +280,10 @@ Adiciona um treino. A letra é a seguinte à maior que a rotina já tem (no máx
         { "tipo": "TRABALHO", "repsMin": 10, "repsMax": 12, "carga": 8, "sobraAlvo": 2 }
       ]
     }
+  ],
+  "cardios": [
+    { "momento": "ANTES", "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": 6.5, "inclinacao": 3, "observacao": null },
+    { "momento": "DEPOIS", "tipo": "ESCADA", "minutos": 15, "nivel": 8, "observacao": "Ritmo constante" }
   ]
 }
 ```
@@ -281,6 +291,7 @@ Adiciona um treino. A letra é a seguinte à maior que a rotina já tem (no máx
 Validações (`400` com mensagem):
 
 - `nome` obrigatório; de 1 a 30 exercícios, cada um do catálogo e com 1 a 20 séries;
+- `cardios` é opcional, até 10. Cada um com `momento`, `tipo` e `minutos` (1 a 300). Os outros campos são opcionais e dependem do aparelho: esteira usa `velocidadeKmh` (até 30) e `inclinacao` (0 a 30%); escada, bicicleta, elíptico e remo usam `nivel` (1 a 50); corrida na rua usa `distanciaKm` (até 100). `observacao` até 300 caracteres;
 - `repsMin` e `repsMax` de 1 a 100, com mínimo ≤ máximo; `carga` de 0 a 1000 (ou `null`, sem carga); `sobraAlvo` de 0 a 10 (opcional); `descansoSegundos` de 0 a 600;
 - em `DIA_DA_SEMANA`, `diaSemana` é obrigatório e não pode repetir o dia de outro treino da rotina. Em `SEQUENCIA` ele é ignorado.
 
@@ -304,13 +315,15 @@ O treino para editar, com os dias já usados pelos outros treinos da rotina.
       "observacao": "Se bater 10 em todas, sobe 2 kg",
       "series": [{ "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 40, "sobraAlvo": 2 }]
     }
-  ]
+  ],
+  "cardios": [{ "momento": "DEPOIS", "tipo": "ESCADA", "minutos": 15, "velocidadeKmh": null, "inclinacao": null,
+                "nivel": 8, "distanciaKm": null, "observacao": "Ritmo constante" }]
 }
 ```
 
 ### `PUT /api/professor/treinos/{id}`
 
-Mesmo corpo do `POST`; substitui os exercícios e as séries. Responde `204`. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
+Mesmo corpo do `POST`; substitui os exercícios, as séries e o cardio. Responde `204`. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
 
 ### `DELETE /api/professor/treinos/{id}`
 

@@ -10,7 +10,7 @@
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, fromTemplate, fill, parseNum, paramNumero, toast, showError, DIAS_DA_SEMANA, duracao } from "../ui.js";
+import { $, fromTemplate, fill, parseNum, paramNumero, toast, showError, DIAS_DA_SEMANA, duracao, CARDIOS } from "../ui.js";
 import { proximaLetra } from "./professora-comum.js";
 
 const treinoId = paramNumero("id");
@@ -20,6 +20,7 @@ const conteudo = $("#conteudo");
 let rotina;          // { id, nome, tipoDivisao, aluno, diasOcupados }
 let catalogo = [];   // [{ id, nome, grupoMuscular, cargaPorHalter }]
 let exercicios = []; // o treino sendo montado
+let cardios = [];    // o cardio do treino: [{ momento, tipo, minutos, velocidadeKmh, ... }]
 let alterado = false;
 let saindo = false;
 
@@ -36,6 +37,7 @@ function guardarRascunho() {
     nome: $("#nome-treino").value,
     diaSemana: dia ? dia.value || null : null,
     exercicios,
+    cardios,
     guardadoEm: new Date().toISOString(),
   };
   try {
@@ -97,6 +99,109 @@ function doServidor(e) {
 }
 
 const inteiroOuNulo = (valor) => (String(valor).trim() === "" ? null : Math.trunc(Number(valor)));
+
+// ---------- Cardio ----------
+// Os números ficam como texto enquanto ela digita (como a carga); viram número só ao salvar.
+
+const CAMPOS_NUMERICOS = ["minutos", "velocidadeKmh", "inclinacao", "nivel", "distanciaKm"];
+const comoTexto = (n) => (n == null ? "" : String(n).replace(".", ","));
+
+function novoCardio() {
+  // Copia o aparelho e o momento do último: normalmente ela repete o padrão
+  const anterior = cardios.at(-1);
+  return {
+    momento: anterior?.momento ?? "DEPOIS", tipo: anterior?.tipo ?? "ESTEIRA",
+    minutos: "", velocidadeKmh: "", inclinacao: "", nivel: "", distanciaKm: "", observacao: "",
+  };
+}
+
+function cardioDoServidor(c) {
+  const item = { momento: c.momento, tipo: c.tipo, observacao: c.observacao ?? "" };
+  for (const campo of CAMPOS_NUMERICOS) item[campo] = comoTexto(c[campo]);
+  return item;
+}
+
+function renderCardios(foco) {
+  const lista = $("#cardios");
+  lista.replaceChildren(...cardios.map((c, i) => {
+    const bloco = fromTemplate("tpl-cardio");
+    bloco.dataset.indice = i;
+    const tipo = bloco.querySelector('[data-campo="tipo"]');
+    for (const [valor, { nome }] of Object.entries(CARDIOS)) {
+      tipo.append(Object.assign(document.createElement("option"), { value: valor, textContent: nome }));
+    }
+    for (const input of bloco.querySelectorAll("[data-campo]")) {
+      input.id = `cardio-${i}-${input.dataset.campo}`;
+      input.value = c[input.dataset.campo] ?? "";
+      const label = bloco.querySelector(`[data-for="${input.dataset.campo}"]`);
+      if (label) label.htmlFor = input.id;
+    }
+    // Mostra só os campos daquele aparelho (o tempo vale pra todos)
+    const campos = CARDIOS[c.tipo]?.campos ?? [];
+    for (const campo of bloco.querySelectorAll("[data-so]")) {
+      campo.classList.toggle("is-hidden", !campos.includes(campo.dataset.so));
+    }
+    return bloco;
+  }));
+  $("#sem-cardio").classList.toggle("is-hidden", cardios.length > 0);
+  if (foco != null) $(`#cardio-${foco}-minutos`)?.focus();
+}
+
+function aoMudarCardio(ev) {
+  const input = ev.target.closest("[data-campo]");
+  if (!input) return;
+  const i = Number(input.closest("[data-indice]").dataset.indice);
+  cardios[i][input.dataset.campo] = input.value;
+  if (input.dataset.campo === "tipo") {
+    // Trocou o aparelho: apaga o que não existe nele (ex.: inclinação ao trocar a esteira pela escada)
+    const campos = CARDIOS[input.value].campos;
+    for (const campo of ["velocidadeKmh", "inclinacao", "nivel", "distanciaKm"]) {
+      if (!campos.includes(campo)) cardios[i][campo] = "";
+    }
+    renderCardios();
+    $(`#cardio-${i}-tipo`).focus();
+  }
+  mudou();
+}
+
+function aoClicarCardio(ev) {
+  const botao = ev.target.closest('[data-acao="remover-cardio"]');
+  if (!botao) return;
+  const i = Number(botao.closest("[data-indice]").dataset.indice);
+  const nome = CARDIOS[cardios[i].tipo].nome.toLowerCase();
+  if (!confirm(`Tirar o cardio (${nome}) do treino?`)) return;
+  cardios.splice(i, 1);
+  renderCardios();
+  $("#adicionar-cardio").focus();
+  mudou();
+}
+
+function adicionarCardio() {
+  cardios.push(novoCardio());
+  renderCardios(cardios.length - 1);
+  mudou();
+}
+
+// Monta a lista pro backend. Devolve uma mensagem se algo óbvio faltar.
+function corpoDosCardios() {
+  const lista = [];
+  for (const c of cardios) {
+    const nome = CARDIOS[c.tipo].nome.toLowerCase();
+    const campos = CARDIOS[c.tipo].campos;
+    const item = { momento: c.momento, tipo: c.tipo, observacao: c.observacao.trim() };
+    for (const campo of CAMPOS_NUMERICOS) {
+      const texto = String(c[campo] ?? "").trim();
+      // Campo que não existe nesse aparelho vai em branco, mesmo se sobrou algo
+      if (campo !== "minutos" && !campos.includes(campo)) { item[campo] = null; continue; }
+      const valor = parseNum(texto);
+      if (texto !== "" && valor == null) return { erro: `No cardio (${nome}), um dos números não é válido.` };
+      item[campo] = campo === "minutos" || campo === "nivel" ? (valor == null ? null : Math.trunc(valor)) : valor;
+    }
+    if (!item.minutos) return { erro: `No cardio (${nome}), informe o tempo.` };
+    lista.push(item);
+  }
+  return { lista };
+}
 
 // ---------- Exercícios ----------
 
@@ -396,7 +501,9 @@ function corpoDoTreino() {
     });
   }
   const diaSemana = rotina.tipoDivisao === "DIA_DA_SEMANA" ? $("#dia-semana").value || null : null;
-  return { corpo: { nome, diaSemana, exercicios: lista } };
+  const doCardio = corpoDosCardios();
+  if (doCardio.erro) return { erro: doCardio.erro };
+  return { corpo: { nome, diaSemana, exercicios: lista, cardios: doCardio.lista } };
 }
 
 function voltarPraRotina() {
@@ -466,11 +573,13 @@ function montarEditor(treino, letra) {
   montarDia(treino?.diaSemana);
 
   exercicios = treino ? treino.exercicios.map(doServidor) : [];
+  cardios = treino ? (treino.cardios ?? []).map(cardioDoServidor) : [];
   const rascunho = lerRascunho();
   if (rascunho) {
     nome.value = rascunho.nome;
     if (rascunho.diaSemana && rotina.tipoDivisao === "DIA_DA_SEMANA") $("#dia-semana").value = rascunho.diaSemana;
     exercicios = rascunho.exercicios;
+    cardios = rascunho.cardios ?? cardios;
     alterado = true;
     const hora = new Date(rascunho.guardadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
     $("#aviso-rascunho-texto").textContent = `As mudanças de ${hora} que não foram salvas voltaram. Confira e salve.`;
@@ -484,6 +593,11 @@ function montarEditor(treino, letra) {
   }
   renderExercicios();
   renderCatalogo();
+  renderCardios();
+  const listaCardios = $("#cardios");
+  listaCardios.addEventListener("input", aoMudarCardio);
+  listaCardios.addEventListener("click", aoClicarCardio);
+  $("#adicionar-cardio").addEventListener("click", adicionarCardio);
 
   const lista = $("#exercicios");
   lista.addEventListener("input", aoDigitar);

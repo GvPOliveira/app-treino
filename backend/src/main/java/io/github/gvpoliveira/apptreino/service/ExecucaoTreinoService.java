@@ -1,5 +1,6 @@
 package io.github.gvpoliveira.apptreino.service;
 
+import io.github.gvpoliveira.apptreino.dto.CardioDoTreino;
 import io.github.gvpoliveira.apptreino.dto.ExecucaoTreinoResponse;
 import io.github.gvpoliveira.apptreino.dto.ExecucaoTreinoResponse.ExercicioDoTreino;
 import io.github.gvpoliveira.apptreino.dto.ExecucaoTreinoResponse.SerieDoTreino;
@@ -40,7 +41,8 @@ public class ExecucaoTreinoService {
         List<ExercicioDoTreino> exercicios = treino.getExercicios().stream()
                 .map(exercicioTreino -> paraResposta(exercicioTreino, alunoId))
                 .toList();
-        return new ExecucaoTreinoResponse(treino.getId(), treino.getLetra(), treino.getNome(), exercicios);
+        List<CardioDoTreino> cardios = treino.getCardios().stream().map(CardioDoTreino::de).toList();
+        return new ExecucaoTreinoResponse(treino.getId(), treino.getLetra(), treino.getNome(), exercicios, cardios);
     }
 
     private ExercicioDoTreino paraResposta(ExercicioTreino exercicioTreino, Long alunoId) {

@@ -1,12 +1,14 @@
 package io.github.gvpoliveira.apptreino.service;
 
 import io.github.gvpoliveira.apptreino.dto.AlunoRef;
+import io.github.gvpoliveira.apptreino.dto.CardioDoTreino;
 import io.github.gvpoliveira.apptreino.dto.ExercicioCatalogoResponse;
 import io.github.gvpoliveira.apptreino.dto.TreinoEdicaoResponse;
 import io.github.gvpoliveira.apptreino.dto.TreinoEdicaoResponse.RotinaRef;
 import io.github.gvpoliveira.apptreino.dto.TreinoRequest;
 import io.github.gvpoliveira.apptreino.exception.RecursoNaoEncontradoException;
 import io.github.gvpoliveira.apptreino.exception.RegraDeNegocioException;
+import io.github.gvpoliveira.apptreino.model.CardioPrevisto;
 import io.github.gvpoliveira.apptreino.model.Exercicio;
 import io.github.gvpoliveira.apptreino.model.ExercicioTreino;
 import io.github.gvpoliveira.apptreino.model.Rotina;
@@ -57,6 +59,7 @@ public class TreinoService {
 
         Treino treino = rotina.adicionarTreino(rotina.proximaLetra(), dados.nome().strip(), dia);
         montarExercicios(treino, dados.exercicios());
+        treino.trocarCardios(cardios(dados));
         // saveAndFlush pra o banco gerar o id do treino novo agora (o cascade salva tudo pela rotina)
         treinoRepository.saveAndFlush(treino);
         return treino.getId();
@@ -85,7 +88,7 @@ public class TreinoService {
         return new TreinoEdicaoResponse(treino.getId(), treino.getLetra(), treino.getNome(), treino.getDiaSemana(),
                 new RotinaRef(rotina.getId(), rotina.getNome(), rotina.getTipoDivisao(),
                         new AlunoRef(rotina.getAluno().getId(), rotina.getAluno().getNome()), diasOcupados),
-                exercicios);
+                exercicios, treino.getCardios().stream().map(CardioDoTreino::de).toList());
     }
 
     /**
@@ -99,6 +102,14 @@ public class TreinoService {
         treino.editar(dados.nome().strip(), diaValidado(treino.getRotina(), treino, dados.diaSemana()));
         treino.limparExercicios();
         montarExercicios(treino, dados.exercicios());
+        treino.trocarCardios(cardios(dados));
+    }
+
+    private static List<CardioPrevisto> cardios(TreinoRequest dados) {
+        return dados.cardios().stream()
+                .map(c -> new CardioPrevisto(c.momento(), c.tipo(), c.minutos(), c.velocidadeKmh(), c.inclinacao(),
+                        c.nivel(), c.distanciaKm(), Textos.ouNulo(c.observacao())))
+                .toList();
     }
 
     @Transactional
