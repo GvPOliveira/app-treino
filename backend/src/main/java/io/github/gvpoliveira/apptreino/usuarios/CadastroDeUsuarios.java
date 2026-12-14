@@ -10,7 +10,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -34,27 +40,42 @@ public class CadastroDeUsuarios {
     @Transactional
     public void sincronizar(UsuariosConfigurados config) {
         Conta contaProfessora = config.professora();
-        Conta contaAluno = config.aluno();
+        // Chave da configuração de cada aluno -> conta; só entram as preenchidas
+        Map<String, Conta> alunos = new LinkedHashMap<>();
+        alunos.put("aluno", config.aluno());
+        alunos.put("aluno2", config.aluno2());
+        alunos.values().removeIf(conta -> conta == null || !conta.configurada());
         boolean temProfessora = contaProfessora != null && contaProfessora.configurada();
-        boolean temAluno = contaAluno != null && contaAluno.configurada();
 
-        if (!temProfessora && !temAluno) {
+        if (!temProfessora && alunos.isEmpty()) {
             log.warn("Nenhum usuário configurado: ninguém consegue entrar no app. "
                     + "Preencha o segredos.properties (veja o segredos.exemplo.properties) "
                     + "ou as variáveis de ambiente APP_USUARIOS_*.");
             return;
         }
-        if (temProfessora && temAluno && Usuario.normalizarLogin(contaProfessora.login())
-                .equals(Usuario.normalizarLogin(contaAluno.login()))) {
-            throw new IllegalStateException("A professora e o aluno estão com o mesmo login. Use logins diferentes.");
-        }
+        recusarLoginRepetido(temProfessora ? contaProfessora : null, alunos.values());
 
         Optional<Usuario> professora = temProfessora
                 ? Optional.of(criarOuAtualizar(contaProfessora, Perfil.PROFESSOR, "professora"))
                 : Optional.empty();
-        if (temAluno) {
-            Usuario aluno = criarOuAtualizar(contaAluno, Perfil.ALUNO, "aluno");
+        alunos.forEach((chave, conta) -> {
+            Usuario aluno = criarOuAtualizar(conta, Perfil.ALUNO, chave);
             professora.ifPresent(p -> vincular(aluno, p));
+        });
+    }
+
+    /** Duas contas com o mesmo login brigariam pelo mesmo usuário no banco. */
+    private static void recusarLoginRepetido(Conta professora, Collection<Conta> alunos) {
+        List<Conta> contas = new ArrayList<>(alunos);
+        if (professora != null) {
+            contas.add(professora);
+        }
+        Set<String> vistos = new HashSet<>();
+        for (Conta conta : contas) {
+            if (!vistos.add(Usuario.normalizarLogin(conta.login()))) {
+                throw new IllegalStateException("Duas contas estão com o mesmo login ("
+                        + Usuario.normalizarLogin(conta.login()) + "). Use logins diferentes.");
+            }
         }
     }
 
