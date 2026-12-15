@@ -19,7 +19,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 
 **Professora** (`docs/professora/`)
 
-- Início: total de alunos e os últimos treinos feitos, com dor relatada e exercícios prontos pra subir carga
+- Início: total de alunos e os últimos treinos feitos, com dor relatada e os exercícios em que o aluno subiu ou baixou a carga
 - Alunos: lista com busca e data do último treino
 - Ficha do aluno: rotina atual, último treino, frequência da semana e anotações (só a professora vê)
 - Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
@@ -29,9 +29,9 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 **Aluno** (`docs/aluno/`)
 
 - Início: treino de hoje, semana e rotina
-- Treino do dia: registro de carga e repetições por série. Uma carga muito acima da prevista pede confirmação antes de enviar, porque carga acima da prevista vira a nova carga do treino
+- Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino
 - Sua evolução: frequência, cargas, recordes, cardio e relatório em PDF
-- Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Corrigir ou excluir desfaz a subida de carga que o erro causou
+- Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Corrigir ou excluir o último treino corrige também a carga prevista
 - Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma
 
 ## Estrutura
@@ -122,7 +122,7 @@ Para começar do zero, apague as tabelas e suba o app de novo: com Docker, `dock
 - `RegrasDaRotinaTest` e `SugestaoDeCargaTest`: testes unitários das regras de próximo treino, da semana e de quando subir a carga (sem Spring, sem banco);
 - `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026. Cobrem as rotas do aluno e da professora, a separação de perfis e o acesso só aos próprios alunos;
 - `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração;
-- `model/*Test`: regras das entidades sem banco (ex.: quando a correção de um treino desfaz a subida de carga).
+- `model/*Test`: regras das entidades sem banco (ex.: a carga prevista que acompanha o último treino).
 
 No GitHub, o workflow `.github/workflows/testes.yml` roda a mesma suíte a cada pull request e a cada push na `main`, com um PostgreSQL de serviço. Como a `main` publica direto em produção no Render, só faça merge com os testes passando.
 

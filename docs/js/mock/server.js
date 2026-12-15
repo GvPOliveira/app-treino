@@ -463,12 +463,13 @@ function registrar(body, data = isoLocal(new Date())) {
       };
     }),
   };
-  // Carga maior que a estipulada vira o novo estipulado (SeriePrevista.progredirCarga)
-  for (const f of body.series ?? []) {
-    const { s } = previstas.get(f.seriePrevistaId);
-    if (s.tipo === TR && s.carga != null && f.carga > s.carga) s.carga = f.carga;
-  }
   db.sessoes.push(sessao);
+  // A carga prevista acompanha a do último treino, pra cima ou pra baixo (SeriePrevista.acompanharCarga).
+  // Um treino enviado depois, quando já existe um mais novo, não muda nada.
+  for (const f of sessao.series) {
+    const s = seriePrevista(f.seriePrevistaId);
+    if (s && s.tipo === TR && s.carga != null && ehDoUltimoTreino(sessao, f)) s.carga = f.carga;
+  }
   return sessao;
 }
 
@@ -489,11 +490,18 @@ function seriePrevista(seriePrevistaId) {
   return null;
 }
 
-// Volta a carga prevista pra que valia antes deste treino, se ainda for a que ele colocou (SeriePrevista.desfazerProgressao)
-function desfazerProgressao(feita) {
+// Nenhum treino mais novo (data e, no mesmo dia, ordem de registro) tem essa série: a carga prevista veio deste
+function ehDoUltimoTreino(sessao, feita) {
+  return !db.sessoes.some((x) => (x.data > sessao.data || (x.data === sessao.data && x.id > sessao.id))
+    && x.series.some((f) => f.seriePrevistaId === feita.seriePrevistaId));
+}
+
+// O último treino foi corrigido ou excluído: a carga prevista vira "nova", se ainda for a que ele colocou
+// (SeriePrevista.trocarCargaDoUltimoTreino). Se a professora mudou depois, fica a dela.
+function trocarCargaDoUltimoTreino(sessao, feita, nova) {
   const s = seriePrevista(feita.seriePrevistaId);
-  const subiu = feita.previstoCarga != null && feita.carga > feita.previstoCarga;
-  if (s && s.tipo === TR && subiu && s.carga === feita.carga) s.carga = feita.previstoCarga;
+  if (!s || s.tipo !== TR || s.carga == null || nova == null || !ehDoUltimoTreino(sessao, feita)) return;
+  if (s.carga === feita.carga) s.carga = nova;
 }
 
 function itemDoHistorico(sessao) {
@@ -543,14 +551,10 @@ function corrigirSessao(sessao, body) {
   }
   // Só mexe nos dados depois de conferir tudo, como a transação do backend
   for (const [feita, dados] of corrigidas) {
-    if (dados.carga !== feita.carga) {
-      desfazerProgressao(feita);
-      const s = seriePrevista(feita.seriePrevistaId);
-      if (s && s.tipo === TR && s.carga != null && dados.carga > s.carga) s.carga = dados.carga;
-    }
+    trocarCargaDoUltimoTreino(sessao, feita, dados.carga);
     Object.assign(feita, { carga: dados.carga, reps: dados.reps, sobra: dados.sobra ?? null });
   }
-  for (const removida of naoCorrigidas.values()) desfazerProgressao(removida);
+  for (const removida of naoCorrigidas.values()) trocarCargaDoUltimoTreino(sessao, removida, removida.previstoCarga);
   sessao.series = sessao.series.filter((s) => !naoCorrigidas.has(s.id));
   sessao.cardios = cardios;
   sessao.observacao = body.observacao?.trim() || null;
@@ -598,12 +602,12 @@ function resumo(sessao) {
     observacao: sessao.observacao,
     dor: sessao.dor,
     cardios: sessao.cardios,
-    progressoes: progressoes(sessao.series),
+    mudancasDeCarga: mudancasDeCarga(sessao.series),
   };
 }
 
-// Exercícios em que o aluno usou mais carga que a estipulada naquele dia (ProgressaoDeCarga)
-function progressoes(series) {
+// Exercícios em que o aluno usou uma carga diferente da prevista naquele dia, pra mais ou pra menos (MudancasDeCarga)
+function mudancasDeCarga(series) {
   const porExercicio = new Map();
   for (const s of series.filter((s) => s.tipo === TR && s.previstoCarga != null)) {
     if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, []);
@@ -613,7 +617,7 @@ function progressoes(series) {
   for (const feitas of porExercicio.values()) {
     const de = Math.max(...feitas.map((s) => s.previstoCarga));
     const para = Math.max(...feitas.map((s) => s.carga));
-    if (para > de) lista.push({ exercicio: feitas[0].nome, cargaPorHalter: !!feitas[0].cargaPorHalter, de, para });
+    if (para !== de) lista.push({ exercicio: feitas[0].nome, cargaPorHalter: !!feitas[0].cargaPorHalter, de, para });
   }
   return lista;
 }
@@ -821,7 +825,7 @@ const routes = [
   ["DELETE", /^\/aluno\/sessoes\/(\d+)$/, (m) => {
     const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
     if (!sessao) return notFound("Treino não encontrado no seu histórico.");
-    sessao.series.forEach(desfazerProgressao);
+    for (const feita of sessao.series) trocarCargaDoUltimoTreino(sessao, feita, feita.previstoCarga);
     db.sessoes = db.sessoes.filter((s) => s !== sessao);
     save();
     return noContent();

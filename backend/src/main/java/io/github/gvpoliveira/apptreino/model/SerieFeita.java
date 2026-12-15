@@ -75,23 +75,25 @@ public class SerieFeita {
     }
 
     /**
-     * Corrige o que o aluno registrou. Se a carga mudou, a carga prevista acompanha: desfaz a subida
-     * que a carga errada causou e aplica a regra de progressão de novo com a carga certa.
+     * Corrige o que o aluno registrou. Se este é o último treino com essa série, a carga prevista
+     * (que acompanha o último treino) é corrigida junto; num treino antigo, ela não muda.
      */
-    public void corrigir(double carga, int reps, Integer sobra) {
-        if (seriePrevista != null && carga != this.carga) {
-            seriePrevista.desfazerProgressao(this.carga, previstoCarga);
-            seriePrevista.progredirCarga(carga);
+    public void corrigir(double carga, int reps, Integer sobra, boolean doUltimoTreino) {
+        if (doUltimoTreino && seriePrevista != null) {
+            seriePrevista.trocarCargaDoUltimoTreino(this.carga, carga);
         }
         this.carga = carga;
         this.reps = reps;
         this.sobra = sobra;
     }
 
-    /** A série vai sair do histórico: a subida de carga que ela causou, se ainda vale, é desfeita. */
-    void desfazerProgressao() {
+    /**
+     * A série vai sair do histórico e ela é do último treino com essa série: a carga prevista volta
+     * pra que valia antes dele (a cópia guardada em previstoCarga).
+     */
+    public void voltarCargaPrevista() {
         if (seriePrevista != null) {
-            seriePrevista.desfazerProgressao(carga, previstoCarga);
+            seriePrevista.trocarCargaDoUltimoTreino(carga, previstoCarga);
         }
     }
 

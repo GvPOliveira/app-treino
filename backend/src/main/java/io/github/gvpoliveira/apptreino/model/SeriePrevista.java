@@ -53,30 +53,33 @@ public class SeriePrevista {
     }
 
     /**
-     * O aluno fez mais carga do que a professora estipulou: a nova carga vira o estipulado,
-     * e o próximo treino já sugere ela. Só séries de trabalho com carga (aquecimento varia
-     * de um dia pro outro, e série sem carga não tem o que subir). Carga menor não muda nada.
+     * A carga prevista acompanha a do último treino, pra cima ou pra baixo: a professora sugere a
+     * carga de partida, e depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e
+     * às vezes a sugestão dela estava alta demais). O próximo treino já sugere a carga da última vez.
+     * <p>
+     * Só séries de trabalho com carga: aquecimento varia de um dia pro outro, e série sem carga
+     * (prancha, barra fixa) não tem o que acompanhar.
      */
-    public void progredirCarga(double feita) {
-        if (tipo == TipoSerie.TRABALHO && carga != null && feita > carga) {
+    public void acompanharCarga(double feita) {
+        if (tipo == TipoSerie.TRABALHO && carga != null) {
             carga = feita;
         }
     }
 
     /**
-     * Desfaz a subida de carga que um treino causou, quando o aluno corrige ou exclui esse treino
-     * no histórico (ex.: digitou 120 no lugar de 12). Volta pra carga que valia antes dele, mas só
-     * se a carga prevista ainda for a que esse treino colocou. Se a professora mudou a carga depois,
-     * ou se outro treino subiu de novo, a carga atual fica: quem decidiu por último vale.
+     * O último treino com esta série foi corrigido ou excluído no histórico: a carga prevista, que
+     * veio dele, passa a ser {@code nova} (a carga corrigida, ou a que valia antes dele).
+     * <p>
+     * Só se ela ainda for a que esse treino colocou. Se a professora mudou a carga depois, a dela
+     * fica: quem decidiu por último vale. Quem garante que o treino é o último é quem chama
+     * (ver SessaoRepository.seriesComTreinoDepois).
      *
-     * @param cargaFeita   a carga que o aluno registrou naquele treino
-     * @param cargaDaquele a carga prevista naquele dia, antes do treino (a cópia na série feita)
+     * @param registrada a carga que o treino tinha registrado
+     * @param nova       a carga que a prevista deve ter agora
      */
-    public void desfazerProgressao(double cargaFeita, Double cargaDaquele) {
-        boolean aqueleTreinoSubiu = cargaDaquele != null && cargaFeita > cargaDaquele;
-        boolean aindaEhAQueSubiu = carga != null && carga == cargaFeita;
-        if (tipo == TipoSerie.TRABALHO && aqueleTreinoSubiu && aindaEhAQueSubiu) {
-            carga = cargaDaquele;
+    public void trocarCargaDoUltimoTreino(double registrada, Double nova) {
+        if (tipo == TipoSerie.TRABALHO && carga != null && nova != null && carga == registrada) {
+            carga = nova;
         }
     }
 

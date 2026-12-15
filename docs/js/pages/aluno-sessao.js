@@ -7,7 +7,7 @@
 import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, dataCurta, quandoComHora, saltoGrande, toast, showError, CARDIOS } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, dataCurta, quandoComHora, cargaMuitoDiferente, toast, showError, CARDIOS } from "../ui.js";
 
 const sessaoId = Number(new URLSearchParams(location.search).get("id"));
 const conteudo = $("#conteudo");
@@ -195,8 +195,8 @@ function lerSeries() {
     const sobra = sobraInput ? parseNum(sobraInput.value) : null;
     if (carga == null || reps == null) return { erro: "Preencha a carga e as repetições de todas as séries, ou remova a série." };
     series.push({ id: s.id, carga, reps: Math.trunc(reps), sobra: sobra == null ? null : Math.trunc(sobra) });
-    // Só confere a carga que mudou, numa série de trabalho com carga prevista (a que pode subir o treino)
-    if (carga !== s.carga && s.tipo === "TRABALHO" && saltoGrande(carga, s.previstoCarga) && !avisos.has(ex.nome)) {
+    // Só confere a carga que mudou, numa série de trabalho com carga prevista (a que muda o treino)
+    if (carga !== s.carga && s.tipo === "TRABALHO" && cargaMuitoDiferente(carga, s.previstoCarga) && !avisos.has(ex.nome)) {
       const halter = ex.cargaPorHalter ? " por halter" : "";
       avisos.set(ex.nome, `• ${ex.nome}: ${num(carga)} kg${halter} (previsto: ${num(s.previstoCarga)} kg)`);
     }
@@ -229,7 +229,7 @@ async function salvar(ev) {
     return mostrarErro("O treino ficou vazio. Pra apagar tudo, use Excluir este treino.");
   }
   if (lidas.avisos.length && !confirm(`Confira a carga antes de salvar:\n\n${lidas.avisos.join("\n")}\n\n`
-      + "Carga acima da prevista vira a nova carga do seu treino. Está certo?")) {
+      + "Se este é o seu último treino, essa carga vira a carga prevista do próximo. Está certo?")) {
     return mostrarErro("Corrija a carga e toque em Salvar correção de novo.");
   }
 

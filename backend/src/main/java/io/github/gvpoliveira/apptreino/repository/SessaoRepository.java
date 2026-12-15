@@ -1,5 +1,7 @@
 package io.github.gvpoliveira.apptreino.repository;
 
+import io.github.gvpoliveira.apptreino.model.SerieFeita;
+import io.github.gvpoliveira.apptreino.model.SeriePrevista;
 import io.github.gvpoliveira.apptreino.model.Sessao;
 import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
 import org.springframework.data.domain.Limit;
@@ -9,7 +11,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.Set;
@@ -30,6 +34,33 @@ public interface SessaoRepository extends JpaRepository<Sessao, Long> {
     Slice<Sessao> findByAlunoIdOrderByDataDescIdDesc(Long alunoId, Pageable pagina);
 
     boolean existsByTreinoId(Long treinoId);
+
+    /**
+     * Das séries previstas informadas, as que aparecem num treino registrado depois do momento
+     * (data, id): a carga prevista delas veio de um treino mais novo. No mesmo dia, vale a ordem
+     * em que foram registrados (o id).
+     */
+    @Query("""
+            select distinct sf.seriePrevista.id from SerieFeita sf
+            where sf.seriePrevista.id in :seriesPrevistas
+              and (sf.sessao.data > :data or (sf.sessao.data = :data and sf.sessao.id > :sessaoId))
+            """)
+    Set<Long> buscarSeriesComTreinoDepois(Collection<Long> seriesPrevistas, LocalDate data, Long sessaoId);
+
+    /**
+     * As séries previstas desta sessão que já têm um treino mais novo. A carga prevista acompanha
+     * o último treino: registrar, corrigir ou excluir esta sessão só mexe nas outras.
+     * A sessão precisa estar gravada (ter id).
+     */
+    default Set<Long> seriesComTreinoDepois(Sessao sessao) {
+        List<Long> ids = sessao.getSeries().stream()
+                .map(SerieFeita::getSeriePrevista)
+                .filter(Objects::nonNull) // a professora tirou a série do treino
+                .map(SeriePrevista::getId)
+                .toList();
+        // "in ()" vazio não é SQL válido em todo banco: sem séries, nem consulta
+        return ids.isEmpty() ? Set.of() : buscarSeriesComTreinoDepois(ids, sessao.getData(), sessao.getId());
+    }
 
     /** O último treino do aluno, em qualquer rotina. */
     Optional<Sessao> findFirstByAlunoIdOrderByDataDescIdDesc(Long alunoId);

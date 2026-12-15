@@ -1491,6 +1491,16 @@ details[open] .exercise__chevron {
   color: var(--primary);
 }
 
+/* Baixou a carga: informação neutra (não é alerta nem conquista) */
+.callout--down {
+  color: var(--text-soft);
+  background: #E9EEED;
+}
+
+.icon--para-baixo {
+  transform: rotate(180deg);
+}
+
 .callout--pain {
   color: var(--warn);
   background: var(--warn-soft);

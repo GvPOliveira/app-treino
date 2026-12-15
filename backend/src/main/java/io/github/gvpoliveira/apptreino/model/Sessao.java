@@ -113,9 +113,14 @@ public class Sessao {
 
     // ---------- Correção pelo histórico ----------
 
-    /** Tira uma série que o aluno marcou sem ter feito. O orphanRemoval apaga ela do banco. */
-    public void removerSerie(SerieFeita serie) {
-        serie.desfazerProgressao();
+    /**
+     * Tira uma série que o aluno marcou sem ter feito. O orphanRemoval apaga ela do banco.
+     * Se ela é do último treino com essa série, a carga prevista volta pra que valia antes dele.
+     */
+    public void removerSerie(SerieFeita serie, boolean doUltimoTreino) {
+        if (doUltimoTreino) {
+            serie.voltarCargaPrevista();
+        }
         series.remove(serie);
     }
 
@@ -126,11 +131,6 @@ public class Sessao {
 
     public void corrigirObservacao(String observacao) {
         this.observacao = observacao;
-    }
-
-    /** O treino vai ser excluído: desfaz as subidas de carga que ele causou (ver SeriePrevista). */
-    public void desfazerProgressoes() {
-        series.forEach(SerieFeita::desfazerProgressao);
     }
 
     public Long getId() {

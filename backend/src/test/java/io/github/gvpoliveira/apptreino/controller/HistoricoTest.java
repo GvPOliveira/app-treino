@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -126,6 +128,44 @@ class HistoricoTest extends TesteDeIntegracao {
     }
 
     @Test
+    void corrigirPraMenosTambemBaixaAPrevista() throws Exception {
+        Long id = registrarComCarga(40);
+
+        corrigir(id, """
+                {"series": [{"id": %d, "carga": 35, "reps": 10}]}
+                """.formatted(serieFeitaDa(id, primeiraDoSupino))).andExpect(status().isNoContent());
+
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(35.0);
+    }
+
+    @Test
+    void corrigirOuExcluirUmTreinoAntigoNaoMudaACargaQueVeioDoMaisNovo() throws Exception {
+        Long antigo = registrarComCarga(42, HOJE.minusDays(3));
+        registrarComCarga(45, HOJE.minusDays(1));
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(45.0);
+
+        corrigir(antigo, """
+                {"series": [{"id": %d, "carga": 30, "reps": 10}]}
+                """.formatted(serieFeitaDa(antigo, primeiraDoSupino))).andExpect(status().isNoContent());
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(45.0);
+
+        mvc.perform(delete("/api/aluno/sessoes/{id}", antigo).with(logadoComo(aluno)).with(comTokenCsrf()))
+                .andExpect(status().isNoContent());
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(45.0);
+    }
+
+    @Test
+    void excluirOUltimoTreinoVoltaPraCargaDoAnterior() throws Exception {
+        registrarComCarga(42, HOJE.minusDays(3));
+        Long ultimo = registrarComCarga(45, HOJE.minusDays(1));
+
+        mvc.perform(delete("/api/aluno/sessoes/{id}", ultimo).with(logadoComo(aluno)).with(comTokenCsrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(42.0);
+    }
+
+    @Test
     void corrigirTiraSerieTrocaCardioObservacaoEDor() throws Exception {
         Long id = cenario.treinouComDor(aluno, treinoB, HOJE.minusDays(1), 5, LocalDor.TORNOZELO).getId();
         Long primeira = serieFeitaDa(id, primeiraDoSupino);
@@ -211,15 +251,19 @@ class HistoricoTest extends TesteDeIntegracao {
         assertThat(jdbc.queryForObject("select count(*) from sessao", Integer.class)).isEqualTo(1);
     }
 
-    /** Registra o treino B pela API (com a progressão de carga) com essa carga na 1ª série do Supino. */
+    /** Registra o treino B de hoje pela API (a carga prevista acompanha) com essa carga na 1ª série do Supino. */
     private Long registrarComCarga(double carga) throws Exception {
+        return registrarComCarga(carga, HOJE);
+    }
+
+    private Long registrarComCarga(double carga, LocalDate data) throws Exception {
         String resposta = mvc.perform(post("/api/aluno/sessoes").with(logadoComo(aluno)).with(comTokenCsrf())
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"treinoId": %d, "series": [
+                                {"treinoId": %d, "data": "%s", "series": [
                                   {"seriePrevistaId": %d, "carga": %s, "reps": 10},
                                   {"seriePrevistaId": %d, "carga": 40, "reps": 10}
                                 ]}
-                                """.formatted(treinoB.getId(), primeiraDoSupino.getId(), carga,
+                                """.formatted(treinoB.getId(), data, primeiraDoSupino.getId(), carga,
                                 segundaDoSupino.getId())))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

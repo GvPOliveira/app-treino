@@ -104,7 +104,8 @@ class RegistroSessaoTest extends TesteDeIntegracao {
     }
 
     @Test
-    void cargaMenorQueAEstipuladaNaoMudaOEstipulado() throws Exception {
+    void cargaMenorTambemViraAPrevistaDeCadaSerie() throws Exception {
+        // A professora sugeriu 40, mas ele usa 35 na primeira: a prevista acompanha o que ele fez
         String json = """
                 {
                   "treinoId": %d,
@@ -117,8 +118,28 @@ class RegistroSessaoTest extends TesteDeIntegracao {
 
         registrar(json).andExpect(status().isCreated());
 
-        assertThat(jdbc.queryForList("select carga from serie_prevista where id in (?, ?)", Double.class,
-                primeiraDoSupino.getId(), segundaDoSupino.getId())).containsOnly(40.0);
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(35.0);
+        assertThat(cargaPrevista(segundaDoSupino)).isEqualTo(40.0);
+    }
+
+    @Test
+    void treinoEnviadoDepoisNaoMudaACargaQueVeioDeUmTreinoMaisNovo() throws Exception {
+        registrar("""
+                { "treinoId": %d, "series": [ { "seriePrevistaId": %d, "carga": 45, "reps": 8 } ] }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId()))
+                .andExpect(status().isCreated());
+        // Feito sem internet anteontem, chegou só agora: o treino de hoje continua valendo
+        registrar("""
+                { "treinoId": %d, "series": [ { "seriePrevistaId": %d, "carga": 38, "reps": 10 } ],
+                  "data": "%s" }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId(), HOJE.minusDays(2)))
+                .andExpect(status().isCreated());
+
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(45.0);
+    }
+
+    private Double cargaPrevista(SeriePrevista serie) {
+        return jdbc.queryForObject("select carga from serie_prevista where id = ?", Double.class, serie.getId());
     }
 
     @Test

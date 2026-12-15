@@ -165,9 +165,11 @@ Validações (`400` com mensagem):
 
 O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) junto com cada série feita, pra que editar o treino depois não mude o histórico.
 
-Carga maior que a estipulada numa série de trabalho vira o novo estipulado dessa série: o próximo treino já sugere ela, e a professora vê a progressão no resumo do treino (`progressoes`). Carga menor não muda nada.
+**A carga prevista acompanha a do último treino**, pra cima ou pra baixo: a carga feita numa série de trabalho vira a prevista dessa série, e o próximo treino já sugere ela. A professora sugere a carga de partida; depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e às vezes a sugestão estava alta demais). Ela vê no resumo do treino quando a carga mudou (`mudancasDeCarga`). Aquecimento e séries sem carga prevista não mudam.
 
-Como um erro de digitação (120 no lugar de 12) mudaria o estipulado, a tela do treino pede confirmação antes de enviar quando a carga passa de 50% acima da prevista (e de pelo menos 5 kg a mais). Se passar mesmo assim, o aluno corrige no histórico (`PUT /api/aluno/sessoes/{id}`), que desfaz a progressão.
+Vale o último treino por data (no mesmo dia, o registrado por último): um treino feito sem internet e enviado dias depois não muda a carga se já existe um treino mais novo com a mesma série.
+
+Como um erro de digitação (120 no lugar de 12, ou 4 no lugar de 40) mudaria a carga prevista, a tela do treino pede confirmação antes de enviar quando a carga fica 50% acima ou abaixo da prevista (e com pelo menos 5 kg de diferença). Baixar 10% num dia ruim não pergunta nada. Se o erro passar mesmo assim, o aluno corrige no histórico (`PUT /api/aluno/sessoes/{id}`), e a carga prevista é corrigida junto.
 
 ### `GET /api/aluno/sessoes?pagina=0`
 
@@ -230,13 +232,13 @@ Corrige um treino do histórico. Responde `204`. Manda o treino inteiro, como de
 - Série que **não vier** sai do treino. Não dá pra acrescentar série (cada série feita aponta pra uma série prevista, e quem prevê é a professora).
 - `cardios` substitui a lista inteira: pode tirar, mudar ou acrescentar cardio.
 - `dor` ausente (`null`) mantém a dor que estava.
-- **Carga:** se a carga errada tinha subido a carga prevista da série, a correção desfaz a subida. Só desfaz se a carga prevista ainda for a que esse treino colocou: se a professora mudou depois, ou outro treino subiu de novo, quem decidiu por último vale. A carga corrigida passa pela mesma regra do registro (acima da prevista, vira a nova prevista).
+- **Carga:** se este é o último treino com a série, a carga prevista (que veio dele) passa a ser a carga corrigida. Num treino antigo, a carga prevista não muda: ela veio de um treino mais novo. E se a professora mudou a carga depois do treino, fica a dela: quem decidiu por último vale.
 
 Validações (`400`): as mesmas de carga, repetições, cardio, dor e observação do registro; pelo menos uma série ou um cardio (pra apagar tudo, exclua); cada `id` tem que ser uma série deste treino, sem repetir. `404` se o treino não for do aluno.
 
 ### `DELETE /api/aluno/sessoes/{id}`
 
-Exclui um treino do histórico, com as séries, o cardio e a dor. Responde `204`; `404` se não for do aluno. Como na correção, desfaz as subidas de carga que esse treino causou (se ainda valem).
+Exclui um treino do histórico, com as séries, o cardio e a dor. Responde `204`; `404` se não for do aluno. Se ele é o último treino com a série, a carga prevista volta pra que valia antes dele (a do treino anterior ou a da professora); se não, ela não muda.
 
 ### `GET /api/aluno/medidas`
 
@@ -366,12 +368,12 @@ Formato do resumo de um treino feito (`ResumoSessao`), usado no início e na fic
   "observacao": "A polia estava ocupada.",
   "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": null },
   "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "inclinacao": 3, "nivel": null, "distanciaKm": null }],
-  "progressoes": [{ "exercicio": "Supino reto com barra", "cargaPorHalter": false, "de": 40, "para": 42.5 }]
+  "mudancasDeCarga": [{ "exercicio": "Supino reto com barra", "cargaPorHalter": false, "de": 40, "para": 42.5 }]
 }
 ```
 
 - `dor` é `null` quando o aluno não respondeu.
-- `progressoes`: exercícios em que o aluno usou mais carga do que a estipulada naquele dia (só séries de trabalho com carga). `de` é a maior carga estipulada e `para` a maior carga feita.
+- `mudancasDeCarga`: exercícios em que o aluno usou uma carga diferente da prevista naquele dia (só séries de trabalho com carga). `de` é a maior carga prevista e `para` a maior carga feita: `para` maior, subiu; menor, baixou.
 - O aviso de que o aluno *pode* subir a carga não aparece aqui: é só dele (`ultimaExecucao.podeSubirCarga`).
 
 ### `GET /api/professor/inicio`

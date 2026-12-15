@@ -28,8 +28,9 @@ import java.util.Set;
 /**
  * O histórico do aluno: ver os treinos feitos, corrigir o que foi registrado errado e excluir.
  * <p>
- * Corrigir e excluir também consertam a carga prevista: um treino com carga maior que a prevista
- * sobe a carga do treino (ver SessaoService), então desfazer esse treino desfaz a subida.
+ * Corrigir e excluir também consertam a carga prevista. Ela acompanha a carga do último treino
+ * (ver SeriePrevista.acompanharCarga), então mexer no último treino de uma série muda a carga
+ * prevista dela; mexer num treino antigo, não.
  */
 @Service
 public class HistoricoService {
@@ -80,13 +81,14 @@ public class HistoricoService {
     }
 
     /**
-     * Troca o que foi registrado pelo que veio. Série que não veio sai do treino; série com outra
-     * carga atualiza também a carga prevista (ver SerieFeita.corrigir). Sem save(): a sessão veio
-     * do banco nesta transação, e o Hibernate grava as mudanças no fim.
+     * Troca o que foi registrado pelo que veio. Série que não veio sai do treino. Se esta sessão é
+     * o último treino de uma série, a carga prevista dela é corrigida junto (ver SerieFeita.corrigir).
+     * Sem save(): a sessão veio do banco nesta transação, e o Hibernate grava as mudanças no fim.
      */
     @Transactional
     public void corrigir(Long alunoId, Long sessaoId, CorrecaoSessaoRequest dados) {
         Sessao sessao = sessaoDoAluno(alunoId, sessaoId);
+        Set<Long> comTreinoDepois = sessaoRepository.seriesComTreinoDepois(sessao);
 
         Map<Long, SerieFeita> naoCorrigidas = new HashMap<>();
         for (SerieFeita serie : sessao.getSeries()) {
@@ -98,10 +100,13 @@ public class HistoricoService {
                 // Ou não é deste treino, ou veio duas vezes (a primeira já tirou ela do mapa)
                 throw new RegraDeNegocioException("Uma das séries não é deste treino, ou veio repetida. Recarregue a página.");
             }
-            serie.corrigir(dadosDaSerie.carga(), dadosDaSerie.reps(), dadosDaSerie.sobra());
+            serie.corrigir(dadosDaSerie.carga(), dadosDaSerie.reps(), dadosDaSerie.sobra(),
+                    ehDoUltimoTreino(serie, comTreinoDepois));
         }
         // O que sobrou no mapa não veio na correção: o aluno tirou do treino
-        naoCorrigidas.values().forEach(sessao::removerSerie);
+        for (SerieFeita removida : naoCorrigidas.values()) {
+            sessao.removerSerie(removida, ehDoUltimoTreino(removida, comTreinoDepois));
+        }
 
         sessao.trocarCardios(dados.cardios().stream()
                 .map(c -> new Cardio(c.tipo(), c.minutos(), c.velocidadeKmh(), c.inclinacao(), c.nivel(),
@@ -117,9 +122,19 @@ public class HistoricoService {
     @Transactional
     public void excluir(Long alunoId, Long sessaoId) {
         Sessao sessao = sessaoDoAluno(alunoId, sessaoId);
-        sessao.desfazerProgressoes();
+        Set<Long> comTreinoDepois = sessaoRepository.seriesComTreinoDepois(sessao);
+        for (SerieFeita serie : sessao.getSeries()) {
+            if (ehDoUltimoTreino(serie, comTreinoDepois)) {
+                serie.voltarCargaPrevista();
+            }
+        }
         // As séries, o cardio e a dor vão junto (cascade e "on delete cascade" no banco)
         sessaoRepository.delete(sessao);
+    }
+
+    /** Nenhum treino mais novo tem essa série: a carga prevista dela veio desta sessão. */
+    private static boolean ehDoUltimoTreino(SerieFeita serie, Set<Long> comTreinoDepois) {
+        return serie.getSeriePrevista() != null && !comTreinoDepois.contains(serie.getSeriePrevista().getId());
     }
 
     private Sessao sessaoDoAluno(Long alunoId, Long sessaoId) {

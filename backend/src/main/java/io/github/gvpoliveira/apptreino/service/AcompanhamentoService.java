@@ -124,6 +124,6 @@ public class AcompanhamentoService {
         return new ResumoSessao(sessao.getId(), new AlunoRef(aluno.getId(), aluno.getNome()), treino.getLetra(),
                 treino.getNome(), sessao.getData(), sessao.getRegistradaEm(), sessao.getObservacao(), Dor.da(sessao),
                 cardios,
-                ProgressaoDeCarga.doTreino(sessao.getSeries()));
+                MudancasDeCarga.doTreino(sessao.getSeries()));
     }
 }
