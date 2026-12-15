@@ -84,6 +84,21 @@ export function quandoComHora(instante) {
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${hora}`;
 }
 
+// "Qui, 10/12" (com o ano, "Qui, 10/12/2025", se não for deste ano)
+export function dataCurta(iso) {
+  const d = parseDate(iso);
+  const dia = `${DIAS_CURTOS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return d.getFullYear() === new Date().getFullYear() ? dia : `${dia}/${d.getFullYear()}`;
+}
+
+// Carga acima da prevista numa série de trabalho vira a nova carga prevista. Então um erro de
+// digitação, como 120 no lugar de 12, mudaria o treino montado pela professora. As telas que
+// registram ou corrigem carga pedem pra conferir quando ela salta muito em relação à base.
+const SALTO_GRANDE = 1.5;   // 50% acima da base...
+const SALTO_MINIMO_KG = 5;  // ...e pelo menos 5 kg a mais (de 2 pra 4 kg num halter é normal)
+
+export const saltoGrande = (carga, base) => !!base && carga > base * SALTO_GRANDE && carga - base >= SALTO_MINIMO_KG;
+
 // duracao(45) -> "45 s"; duracao(90) -> "1 min 30 s"; duracao(120) -> "2 min"
 export function duracao(segundos) {
   if (segundos < 60) return `${segundos} s`;

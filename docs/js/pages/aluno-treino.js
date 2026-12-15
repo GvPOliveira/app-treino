@@ -9,7 +9,7 @@ import { api } from "../api.js";
 import * as fila from "../fila.js";
 import { exigirPerfil } from "../sessao.js";
 import * as aviso from "../notificacoes.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, isoLocal, showError, duracao, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, isoLocal, showError, duracao, saltoGrande, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
 const treinoId = Number(params.get("id"));
@@ -508,11 +508,8 @@ form.addEventListener("click", (ev) => {
 });
 
 // ---------- Conferência da carga antes de finalizar ----------
-// Carga acima da prevista numa série de trabalho vira a nova carga prevista (o próximo treino já
-// sugere ela). Então um erro de digitação, como 120 no lugar de 12, mudaria o treino montado pela
-// professora. Antes de enviar, a tela pede pra conferir os saltos grandes.
-const SALTO_GRANDE = 1.5;   // 50% acima do previsto...
-const SALTO_MINIMO_KG = 5;  // ...e pelo menos 5 kg a mais (de 2 pra 4 kg num halter é normal)
+// Um erro de digitação na carga mudaria a carga prevista (ver saltoGrande em ui.js).
+// Antes de enviar, a tela pede pra conferir os saltos grandes.
 
 function cargasPraConferir(series) {
   const previstas = new Map(treino.exercicios.flatMap((ex) => ex.series.map((s) => [s.id, { ex, s }])));
@@ -523,8 +520,7 @@ function cargasPraConferir(series) {
     const { ex, s } = achada;
     // Sem carga prevista (ex.: peso do corpo), compara com a última vez
     const base = s.carga ?? ex.ultimaExecucao?.carga;
-    if (!base) continue;
-    if (feita.carga > base * SALTO_GRANDE && feita.carga - base >= SALTO_MINIMO_KG) {
+    if (saltoGrande(feita.carga, base)) {
       const halter = ex.cargaPorHalter ? " por halter" : "";
       const comparado = s.carga != null ? "previsto" : "última vez";
       avisos.set(ex.id, `• ${ex.nome}: ${num(feita.carga)} kg${halter} (${comparado}: ${num(base)} kg)`);

@@ -7,8 +7,9 @@
 // As regras aqui são uma versão simplificada das do backend (pacote service).
 // Quem vale de verdade é o backend: o mock só serve pra ver as telas funcionando.
 
-const STORAGE_KEY = "app-treino:mock-db:v4";
-const STORAGE_KEY_ANTIGA = "app-treino:mock-db:v3";
+const STORAGE_KEY = "app-treino:mock-db:v5";
+// Formatos antigos: v3 sem as telas da professora, v4 sem o id de cada série feita (histórico)
+const STORAGE_KEYS_ANTIGAS = ["app-treino:mock-db:v3", "app-treino:mock-db:v4"];
 const SESSAO_KEY = "app-treino:mock-sessao"; // perfil de quem "entrou": ALUNO ou PROFESSOR
 
 // ---------- Datas (sempre no fuso local, nunca toISOString) ----------
@@ -292,7 +293,7 @@ db = load();
 
 function load() {
   try {
-    localStorage.removeItem(STORAGE_KEY_ANTIGA); // formato antigo, sem as telas da professora
+    for (const antiga of STORAGE_KEYS_ANTIGAS) localStorage.removeItem(antiga);
     if (new URLSearchParams(location.search).get("mock-reset") === "1") localStorage.removeItem(STORAGE_KEY);
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved) {
@@ -447,8 +448,10 @@ function registrar(body, data = isoLocal(new Date())) {
     series: (body.series ?? []).map((f) => {
       const { e, s } = previstas.get(f.seriePrevistaId);
       return {
+        id: id(), seriePrevistaId: s.id,
         exercicioId: e.exercicio.id, nome: e.exercicio.nome, cargaPorHalter: e.exercicio.cargaPorHalter, tipo: s.tipo,
-        previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga, carga: f.carga, reps: f.reps, sobra: f.sobra,
+        previstoOrdem: s.ordem, previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga,
+        previstoSobraAlvo: s.sobraAlvo ?? null, carga: f.carga, reps: f.reps, sobra: f.sobra ?? null,
       };
     }),
   };
@@ -459,6 +462,95 @@ function registrar(body, data = isoLocal(new Date())) {
   }
   db.sessoes.push(sessao);
   return sessao;
+}
+
+// ---------- Histórico (no backend: HistoricoService) ----------
+
+const TAMANHO_DA_PAGINA = 20;
+
+// A série prevista de uma série feita; null se a professora tirou ela do treino
+function seriePrevista(seriePrevistaId) {
+  for (const rotina of db.rotinas) {
+    for (const treino of rotina.treinos) {
+      for (const e of treino.exercicios) {
+        const s = e.series.find((x) => x.id === seriePrevistaId);
+        if (s) return s;
+      }
+    }
+  }
+  return null;
+}
+
+// Volta a carga prevista pra que valia antes deste treino, se ainda for a que ele colocou (SeriePrevista.desfazerProgressao)
+function desfazerProgressao(feita) {
+  const s = seriePrevista(feita.seriePrevistaId);
+  const subiu = feita.previstoCarga != null && feita.carga > feita.previstoCarga;
+  if (s && s.tipo === TR && subiu && s.carga === feita.carga) s.carga = feita.previstoCarga;
+}
+
+function itemDoHistorico(sessao) {
+  return {
+    id: sessao.id, data: sessao.data, letra: sessao.letra, treino: sessao.treino,
+    exercicios: new Set(sessao.series.map((s) => s.exercicioId)).size,
+    series: sessao.series.length,
+    minutosDeCardio: sessao.cardios.reduce((n, c) => n + c.minutos, 0),
+    dor: sessao.dor?.nivel ?? null,
+  };
+}
+
+function detalheDoHistorico(sessao) {
+  const porExercicio = new Map();
+  for (const s of sessao.series) {
+    if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, { nome: s.nome, cargaPorHalter: s.cargaPorHalter, series: [] });
+    porExercicio.get(s.exercicioId).series.push(s);
+  }
+  return {
+    id: sessao.id, data: sessao.data, registradaEm: sessao.registradaEm, letra: sessao.letra, treino: sessao.treino,
+    observacao: sessao.observacao, dor: sessao.dor, cardios: sessao.cardios,
+    exercicios: [...porExercicio.values()].map((e) => ({
+      nome: e.nome, cargaPorHalter: e.cargaPorHalter,
+      series: [...e.series].sort((a, b) => a.previstoOrdem - b.previstoOrdem).map((s) => ({
+        id: s.id, ordem: s.previstoOrdem, tipo: s.tipo, previstoRepsMin: s.previstoRepsMin, previstoRepsMax: s.previstoRepsMax,
+        previstoCarga: s.previstoCarga, previstoSobraAlvo: s.previstoSobraAlvo, carga: s.carga, reps: s.reps, sobra: s.sobra,
+      })),
+    })),
+  };
+}
+
+function corrigirSessao(sessao, body) {
+  const series = body?.series ?? [];
+  const cardios = body?.cardios ?? [];
+  if (!series.length && !cardios.length) {
+    return badRequest("O treino precisa de pelo menos uma série ou um cardio. Pra apagar tudo, exclua o treino.");
+  }
+  if (series.some((s) => s.carga == null || s.reps == null)) return badRequest("Informe a carga e as repetições de todas as séries.");
+  if (series.some((s) => s.carga < 0 || s.carga > 1000)) return badRequest("A carga pode ser de no máximo 1000 kg.");
+  const naoCorrigidas = new Map(sessao.series.map((s) => [s.id, s]));
+  const corrigidas = [];
+  for (const dados of series) {
+    const feita = naoCorrigidas.get(dados.id);
+    if (!feita) return badRequest("Uma das séries não é deste treino, ou veio repetida. Recarregue a página.");
+    naoCorrigidas.delete(dados.id);
+    corrigidas.push([feita, dados]);
+  }
+  // Só mexe nos dados depois de conferir tudo, como a transação do backend
+  for (const [feita, dados] of corrigidas) {
+    if (dados.carga !== feita.carga) {
+      desfazerProgressao(feita);
+      const s = seriePrevista(feita.seriePrevistaId);
+      if (s && s.tipo === TR && s.carga != null && dados.carga > s.carga) s.carga = dados.carga;
+    }
+    Object.assign(feita, { carga: dados.carga, reps: dados.reps, sobra: dados.sobra ?? null });
+  }
+  for (const removida of naoCorrigidas.values()) desfazerProgressao(removida);
+  sessao.series = sessao.series.filter((s) => !naoCorrigidas.has(s.id));
+  sessao.cardios = cardios;
+  sessao.observacao = body.observacao?.trim() || null;
+  if (body.dor) {
+    sessao.dor = { nivel: body.dor.nivel, locais: body.dor.nivel ? body.dor.locais ?? [] : [], outroLocal: body.dor.outroLocal?.trim() || null };
+  }
+  save();
+  return noContent();
 }
 
 function resumo(sessao) {
@@ -667,6 +759,38 @@ const routes = [
     const sessao = registrar(body);
     save();
     return created({ id: sessao.id });
+  }],
+
+  // Histórico: do mais novo pro mais antigo, 20 por página
+  ["GET", /^\/aluno\/sessoes(?:\?pagina=(-?\d+))?$/, (m) => {
+    const pagina = Number(m[1] ?? 0);
+    if (pagina < 0) return badRequest("Página inválida.");
+    const todas = sessoesOrdenadas().reverse();
+    const inicio = pagina * TAMANHO_DA_PAGINA;
+    return ok({
+      sessoes: todas.slice(inicio, inicio + TAMANHO_DA_PAGINA).map(itemDoHistorico),
+      pagina,
+      temMais: todas.length > inicio + TAMANHO_DA_PAGINA,
+    });
+  }],
+
+  ["GET", /^\/aluno\/sessoes\/(\d+)$/, (m) => {
+    const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
+    return sessao ? ok(detalheDoHistorico(sessao)) : notFound("Treino não encontrado no seu histórico.");
+  }],
+
+  ["PUT", /^\/aluno\/sessoes\/(\d+)$/, (m, body) => {
+    const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
+    return sessao ? corrigirSessao(sessao, body) : notFound("Treino não encontrado no seu histórico.");
+  }],
+
+  ["DELETE", /^\/aluno\/sessoes\/(\d+)$/, (m) => {
+    const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
+    if (!sessao) return notFound("Treino não encontrado no seu histórico.");
+    sessao.series.forEach(desfazerProgressao);
+    db.sessoes = db.sessoes.filter((s) => s !== sessao);
+    save();
+    return noContent();
   }],
 
   // ----- Professora -----

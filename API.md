@@ -169,6 +169,75 @@ Carga maior que a estipulada numa série de trabalho vira o novo estipulado dess
 
 Como um erro de digitação (120 no lugar de 12) mudaria o estipulado, a tela do treino pede confirmação antes de enviar quando a carga passa de 50% acima da prevista (e de pelo menos 5 kg a mais). Se passar mesmo assim, o aluno corrige no histórico (`PUT /api/aluno/sessoes/{id}`), que desfaz a progressão.
 
+### `GET /api/aluno/sessoes?pagina=0`
+
+O histórico do aluno logado: os treinos feitos, do mais novo pro mais antigo, 20 por página. `pagina` começa em 0 e é opcional; negativa responde `400`.
+
+```json
+{
+  "sessoes": [
+    { "id": 503, "data": "2026-12-14", "letra": "B", "treino": "Treino B: peito e tríceps",
+      "exercicios": 3, "series": 10, "minutosDeCardio": 15, "dor": 2 }
+  ],
+  "pagina": 0,
+  "temMais": true
+}
+```
+
+- `temMais`: existe a próxima página (a tela mostra "Ver mais"). O backend usa `Slice`, que busca um item a mais em vez de contar o total: não precisa saber quantas páginas existem, só se existe a próxima.
+- `dor`: `null` quando o aluno não informou.
+
+### `GET /api/aluno/sessoes/{id}`
+
+Um treino do histórico, completo. `404` se não existir ou for de outro aluno (a resposta é a mesma, pra não revelar que o id existe).
+
+```json
+{
+  "id": 503, "data": "2026-12-14", "registradaEm": "2026-12-14T21:40:12Z",
+  "letra": "B", "treino": "Treino B: peito e tríceps",
+  "observacao": "A polia estava ocupada.",
+  "dor": { "nivel": 2, "locais": ["TORNOZELO"], "outroLocal": null },
+  "exercicios": [
+    {
+      "nome": "Supino reto com barra", "cargaPorHalter": false,
+      "series": [
+        { "id": 9001, "ordem": 3, "tipo": "TRABALHO", "previstoRepsMin": 8, "previstoRepsMax": 10,
+          "previstoCarga": 40, "previstoSobraAlvo": 2, "carga": 42, "reps": 10, "sobra": 1 }
+      ]
+    }
+  ],
+  "cardios": [
+    { "tipo": "ESTEIRA", "minutos": 15, "velocidadeKmh": 6, "inclinacao": 2, "nivel": null, "distanciaKm": null }
+  ]
+}
+```
+
+O `id` de cada série é o da série **feita** (o que a correção manda de volta). Os campos `previsto*` são a cópia do que valia naquele dia.
+
+### `PUT /api/aluno/sessoes/{id}`
+
+Corrige um treino do histórico. Responde `204`. Manda o treino inteiro, como deve ficar:
+
+```json
+{
+  "series": [ { "id": 9001, "carga": 40, "reps": 10, "sobra": 1 } ],
+  "cardios": [ { "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": null, "inclinacao": null, "nivel": null, "distanciaKm": null } ],
+  "observacao": "A polia estava ocupada.",
+  "dor": { "nivel": 0, "locais": [], "outroLocal": "" }
+}
+```
+
+- Série que **não vier** sai do treino. Não dá pra acrescentar série (cada série feita aponta pra uma série prevista, e quem prevê é a professora).
+- `cardios` substitui a lista inteira: pode tirar, mudar ou acrescentar cardio.
+- `dor` ausente (`null`) mantém a dor que estava.
+- **Carga:** se a carga errada tinha subido a carga prevista da série, a correção desfaz a subida. Só desfaz se a carga prevista ainda for a que esse treino colocou: se a professora mudou depois, ou outro treino subiu de novo, quem decidiu por último vale. A carga corrigida passa pela mesma regra do registro (acima da prevista, vira a nova prevista).
+
+Validações (`400`): as mesmas de carga, repetições, cardio, dor e observação do registro; pelo menos uma série ou um cardio (pra apagar tudo, exclua); cada `id` tem que ser uma série deste treino, sem repetir. `404` se o treino não for do aluno.
+
+### `DELETE /api/aluno/sessoes/{id}`
+
+Exclui um treino do histórico, com as séries, o cardio e a dor. Responde `204`; `404` se não for do aluno. Como na correção, desfaz as subidas de carga que esse treino causou (se ainda valem).
+
 ### `POST /api/aluno/descanso`
 
 Começou um descanso: o backend manda uma notificação para os aparelhos inscritos do aluno daqui a `segundos`. Responde `204`. Cada aluno tem no máximo um aviso pendente: um novo substitui o anterior.

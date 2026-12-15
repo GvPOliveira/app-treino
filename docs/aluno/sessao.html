@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0B1F3D">
+  <title>Treino feito</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/aluno-sessao.js"></script>
+</head>
+<body class="tema-aluno">
+
+  <header class="app-header">
+    <a class="back-link" href="historico.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Seus treinos
+    </a>
+    <p class="app-header__context" id="contexto">&nbsp;</p>
+    <h1 class="app-header__title" id="titulo">Carregando…</h1>
+  </header>
+
+  <main class="content content--with-bar" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <div class="action-bar is-hidden" id="barra">
+    <p class="form-error is-hidden" id="erro" role="alert"></p>
+    <button class="btn" type="submit" form="form-correcao" id="salvar">Salvar correção</button>
+  </div>
+
+  <!-- ===== Templates ===== -->
+
+  <template id="tpl-form">
+    <form id="form-correcao" class="content-stack" novalidate>
+      <div class="note-box">
+        <strong>Corrigindo um treino</strong>
+        <span>Ajuste o que ficou errado e toque em Salvar. Se a carga errada tinha subido a carga
+          do seu treino, a correção volta ela pro que era.</span>
+      </div>
+
+      <div id="exercicios" class="content-stack"></div>
+
+      <section class="card" id="card-cardio">
+        <h2 class="card__title">Cardio</h2>
+        <div id="cardios"></div>
+        <p class="list-item__meta subhead-gap" data-role="sem-cardio">Nenhum cardio neste treino.</p>
+        <div class="cardio-novo subhead-gap">
+          <label class="sr-only" for="novo-cardio">Tipo de cardio</label>
+          <select class="input" id="novo-cardio"></select>
+          <button type="button" class="btn btn--soft btn--sm" data-acao="adicionar-cardio">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-plus"/></svg> Adicionar
+          </button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="field">
+          <label class="field__label" for="como-foi">Como foi o treino?</label>
+          <textarea class="input" id="como-foi" maxlength="1000"></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="dor">Sentiu dor?</label>
+          <div class="pain-scale">
+            <input type="range" id="dor" min="0" max="10" step="1" value="0">
+            <output id="dor-valor" for="dor">0/10</output>
+          </div>
+          <div class="pain-scale__ends"><span>0, sem dor</span><span>10, dor forte</span></div>
+        </div>
+
+        <fieldset class="field fieldset" id="locais-dor">
+          <legend class="field__label">Onde?</legend>
+          <div class="choice">
+            <input class="sr-only" type="checkbox" id="local-1" name="localDor" value="TORNOZELO">
+            <label for="local-1">Tornozelo</label>
+            <input class="sr-only" type="checkbox" id="local-2" name="localDor" value="JOELHO">
+            <label for="local-2">Joelho</label>
+            <input class="sr-only" type="checkbox" id="local-3" name="localDor" value="OUTRO">
+            <label for="local-3">Outro</label>
+          </div>
+          <label class="sr-only" for="local-outro">Outro local</label>
+          <input class="input field--other" id="local-outro" type="text" maxlength="60" placeholder="Qual local?">
+        </fieldset>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Excluir treino</h2>
+        <p class="muted subhead-gap">Ele sai do histórico e das estatísticas. Se ele tinha subido a carga
+          do seu treino, a carga volta pro que era antes.</p>
+        <button type="button" class="btn-text btn-text--danger" data-acao="excluir">Excluir este treino</button>
+      </section>
+    </form>
+  </template>
+
+  <template id="tpl-exercicio">
+    <section class="card">
+      <h2 class="exercise__name" data-field="nome"></h2>
+      <ol class="set-list"></ol>
+    </section>
+  </template>
+
+  <!-- Uma série feita: o previsto daquele dia em cima, o que foi registrado embaixo -->
+  <template id="tpl-serie">
+    <li class="set-row">
+      <span class="set-row__n"><span data-field="ordem"></span><small data-field="tipo"></small></span>
+      <span class="set-row__plan">
+        <small>Previsto:</small> <span data-field="previsto"></span> <small data-field="unidade"></small>
+        <br><small data-role="removida" class="is-hidden">Vai sair do treino</small>
+      </span>
+      <button type="button" class="icon-btn" data-acao="remover-serie">
+        <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-close"/></svg>
+      </button>
+      <div class="set-row__inputs">
+        <div class="mini-field">
+          <label data-for="carga" data-field="cargaLabel">Kg</label>
+          <input class="cell-input" type="text" inputmode="decimal" data-input="carga">
+        </div>
+        <div class="mini-field">
+          <label data-for="reps">Reps</label>
+          <input class="cell-input" type="number" inputmode="numeric" min="0" max="100" data-input="reps">
+        </div>
+        <div class="mini-field" data-role="sobra">
+          <label data-for="sobra">Sobrou</label>
+          <input class="cell-input" type="number" inputmode="numeric" min="0" max="10" data-input="sobra">
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <template id="tpl-cardio">
+    <div class="cardio">
+      <div class="cardio__head">
+        <h3 class="exercise__name" data-field="nome"></h3>
+        <button type="button" class="icon-btn" data-acao="remover-cardio">
+          <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-close"/></svg>
+        </button>
+      </div>
+      <div class="grid-3 subhead-gap">
+        <div class="field field--compact">
+          <label class="field__label field__label--sm" data-for="minutos">Tempo</label>
+          <div class="unit"><input class="input" type="number" inputmode="numeric" min="1" max="300" data-input="minutos"><span class="unit__label">min</span></div>
+        </div>
+        <div class="field field--compact" data-so="velocidadeKmh">
+          <label class="field__label field__label--sm" data-for="velocidadeKmh">Velocidade</label>
+          <div class="unit"><input class="input" type="text" inputmode="decimal" data-input="velocidadeKmh"><span class="unit__label">km/h</span></div>
+        </div>
+        <div class="field field--compact" data-so="inclinacao">
+          <label class="field__label field__label--sm" data-for="inclinacao">Inclinação</label>
+          <div class="unit"><input class="input" type="text" inputmode="decimal" data-input="inclinacao"><span class="unit__label">%</span></div>
+        </div>
+        <div class="field field--compact" data-so="nivel">
+          <label class="field__label field__label--sm" data-for="nivel">Nível</label>
+          <input class="input" type="number" inputmode="numeric" min="1" max="50" data-input="nivel">
+        </div>
+        <div class="field field--compact" data-so="distanciaKm">
+          <label class="field__label field__label--sm" data-for="distanciaKm">Distância</label>
+          <div class="unit"><input class="input" type="text" inputmode="decimal" data-input="distanciaKm"><span class="unit__label">km</span></div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+</body>
+</html>

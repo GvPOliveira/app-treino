@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0B1F3D">
+  <title>Seus treinos</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/aluno-historico.js"></script>
+</head>
+<body class="tema-aluno">
+
+  <header class="app-header">
+    <a class="back-link" href="inicio.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Início
+    </a>
+    <h1 class="app-header__title">Seus treinos</h1>
+    <p class="app-header__context">Toque num treino pra ver, corrigir ou excluir</p>
+  </header>
+
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <!-- ===== Templates ===== -->
+
+  <template id="tpl-lista">
+    <section class="card">
+      <ul class="list"></ul>
+      <div class="card__actions is-hidden" data-role="mais">
+        <button type="button" class="btn btn--soft btn--sm">Ver mais</button>
+      </div>
+    </section>
+  </template>
+
+  <template id="tpl-item">
+    <li>
+      <a class="list-item">
+        <span class="avatar" data-field="letra"></span>
+        <span class="list-item__body">
+          <span class="list-item__title" data-field="treino"></span>
+          <span class="list-item__meta" data-field="quando"></span>
+          <span class="list-item__meta" data-field="resumo"></span>
+        </span>
+        <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-chevron-right"/></svg>
+      </a>
+    </li>
+  </template>
+
+</body>
+</html>

@@ -1446,6 +1446,17 @@ details[open] .exercise__chevron {
   grid-template-columns: repeat(2, minmax(0, 1fr)) 1fr;
 }
 
+/* Correção no histórico: série marcada pra sair do treino */
+.set-row.is-removida .set-row__n,
+.set-row.is-removida .set-row__plan > span,
+.set-row.is-removida .set-row__inputs {
+  opacity: 0.45;
+}
+
+.set-row.is-removida [data-field="previsto"] {
+  text-decoration: line-through;
+}
+
 .mini-field {
   display: grid;
   gap: 2px;
@@ -1579,6 +1590,17 @@ details > .rest-timer {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* Correção no histórico: escolher o tipo e adicionar um cardio */
+.cardio-novo {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cardio-novo .input {
+  flex: 1;
 }
 
 /* Campos lado a lado (cardio) */
