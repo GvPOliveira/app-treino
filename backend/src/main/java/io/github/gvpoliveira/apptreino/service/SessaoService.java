@@ -39,13 +39,6 @@ public class SessaoService {
         this.clock = clock;
     }
 
-    /**
-     * O formato já foi conferido pelo @Valid no controller. Aqui ficam as regras que
-     * dependem do banco: o treino tem que ser da rotina ativa do aluno, e cada série
-     * tem que ser desse treino.
-     *
-     * @return id da sessão criada
-     */
     /** Resultado do registro: o id e se a sessão foi criada agora ou já existia (envio repetido). */
     public record Registro(Long id, boolean nova) {
     }
@@ -53,6 +46,13 @@ public class SessaoService {
     /** Quanto tempo um treino feito sem internet pode esperar pra ser enviado. */
     static final int DIAS_PARA_ENVIAR = 30;
 
+    /**
+     * O formato já foi conferido pelo @Valid no controller. Aqui ficam as regras que
+     * dependem do banco: o treino tem que ser da rotina ativa do aluno, e cada série
+     * tem que ser desse treino.
+     *
+     * @return o id da sessão e se ela foi criada agora (false: o mesmo idCliente já tinha sido gravado)
+     */
     @Transactional
     public Registro registrar(Long alunoId, NovaSessaoRequest dados) {
         // Idempotência: o mesmo treino enviado de novo devolve o que já foi gravado, sem duplicar
