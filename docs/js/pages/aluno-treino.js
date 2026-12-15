@@ -9,7 +9,7 @@ import { api } from "../api.js";
 import * as fila from "../fila.js";
 import { exigirPerfil } from "../sessao.js";
 import * as aviso from "../notificacoes.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, isoLocal, showError, duracao, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, quando, hojePorExtenso, isoLocal, showError, duracao, cargaMuitoDiferente, CARDIOS, MOMENTOS_CARDIO, detalhesDoCardio } from "../ui.js";
 
 const params = new URLSearchParams(location.search);
 const treinoId = Number(params.get("id"));
@@ -189,12 +189,13 @@ function atualizarExercicio(card, ex) {
     meta.textContent = descreverSeries(ex);
   }
 
-  // Regra: todas as séries de trabalho feitas e com reps no máximo da faixa
+  // Regra (a mesma do backend, SugestaoDeCarga): todas as séries de trabalho feitas, com reps no
+  // máximo da faixa e com a carga prevista ou mais (se baixou o peso pra bater as reps, ainda não é hora)
   const trabalho = ex.series
     .map((s, i) => ({ s, v: valores[i] }))
     .filter(({ s }) => s.tipo === "TRABALHO");
-  const subir = trabalho.length > 0 &&
-    trabalho.every(({ s, v }) => v.feita && v.reps != null && v.reps >= s.repsMax);
+  const subir = trabalho.length > 0 && trabalho.every(({ s, v }) =>
+    v.feita && v.reps != null && v.reps >= s.repsMax && (s.carga == null || (v.carga != null && v.carga >= s.carga)));
 
   card.querySelector('[data-role="badge-subir"]').classList.toggle("is-hidden", !subir);
   // Se hoje já bateu o máximo de novo, fica só o aviso de hoje (um selo por vez no topo do card)
@@ -507,6 +508,28 @@ form.addEventListener("click", (ev) => {
   pararDescanso();
 });
 
+// ---------- Conferência da carga antes de finalizar ----------
+// A carga feita vira a carga prevista do próximo treino, então um erro de digitação mudaria o
+// treino (ver cargaMuitoDiferente em ui.js). Antes de enviar, a tela pede pra conferir.
+
+function cargasPraConferir(series) {
+  const previstas = new Map(treino.exercicios.flatMap((ex) => ex.series.map((s) => [s.id, { ex, s }])));
+  const avisos = new Map(); // um aviso por exercício
+  for (const feita of series) {
+    const achada = previstas.get(feita.seriePrevistaId);
+    if (!achada || avisos.has(achada.ex.id)) continue;
+    const { ex, s } = achada;
+    // Sem carga prevista (ex.: peso do corpo), compara com a última vez
+    const base = s.carga ?? ex.ultimaExecucao?.carga;
+    if (cargaMuitoDiferente(feita.carga, base)) {
+      const halter = ex.cargaPorHalter ? " por halter" : "";
+      const comparado = s.carga != null ? "previsto" : "última vez";
+      avisos.set(ex.id, `• ${ex.nome}: ${num(feita.carga)} kg${halter} (${comparado}: ${num(base)} kg)`);
+    }
+  }
+  return [...avisos.values()];
+}
+
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
 
@@ -526,6 +549,12 @@ form.addEventListener("submit", async (ev) => {
   }
   if (!series.length && !cardios.length) {
     return mostrarErro("Marque pelo menos uma série ou um cardio como feito antes de finalizar.");
+  }
+
+  const conferir = cargasPraConferir(series);
+  if (conferir.length && !confirm(`Confira a carga antes de finalizar:\n\n${conferir.join("\n")}\n\n`
+      + "A carga que você fizer vira a carga prevista do próximo treino. Está certo?")) {
+    return mostrarErro("Corrija a carga e toque em Finalizar treino de novo.");
   }
 
   const dor = Number($("#dor").value);

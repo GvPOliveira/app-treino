@@ -1,6 +1,6 @@
 package io.github.gvpoliveira.apptreino.service;
 
-import io.github.gvpoliveira.apptreino.dto.ResumoSessao.Progressao;
+import io.github.gvpoliveira.apptreino.dto.ResumoSessao.MudancaDeCarga;
 import io.github.gvpoliveira.apptreino.model.Exercicio;
 import io.github.gvpoliveira.apptreino.model.ExercicioTreino;
 import io.github.gvpoliveira.apptreino.model.Rotina;
@@ -19,7 +19,7 @@ import static io.github.gvpoliveira.apptreino.model.enums.TipoSerie.AQUECIMENTO;
 import static io.github.gvpoliveira.apptreino.model.enums.TipoSerie.TRABALHO;
 import static org.assertj.core.api.Assertions.assertThat;
 
-class ProgressaoDeCargaTest {
+class MudancasDeCargaTest {
 
     private ExercicioTreino supino;    // aquecimento 20 kg + 2 de trabalho 40 kg
     private ExercicioTreino crucifixo; // 1 de trabalho 12 kg por halter
@@ -47,17 +47,26 @@ class ProgressaoDeCargaTest {
         registrar(supino, 1, 42, 10);
         registrar(supino, 2, 40, 9);
 
-        assertThat(ProgressaoDeCarga.doTreino(sessao.getSeries()))
-                .containsExactly(new Progressao("Supino", false, 40, 42));
+        assertThat(MudancasDeCarga.doTreino(sessao.getSeries()))
+                .containsExactly(new MudancaDeCarga("Supino", false, 40, 42));
     }
 
     @Test
-    void cargaIgualOuMenorNaoEhProgressao() {
+    void cargaMenorQueAPrevistaEmTodasAsSeriesBaixou() {
+        registrar(supino, 1, 32.5, 10);
+        registrar(supino, 2, 30, 10);
+
+        assertThat(MudancasDeCarga.doTreino(sessao.getSeries()))
+                .containsExactly(new MudancaDeCarga("Supino", false, 40, 32.5));
+    }
+
+    @Test
+    void comAMaiorFeitaIgualAPrevistaNaoMudou() {
         registrar(supino, 1, 40, 10);
-        registrar(supino, 2, 35, 10);
+        registrar(supino, 2, 35, 10); // cansou na última: a maior ainda foi a prevista
         registrar(crucifixo, 0, 12, 12);
 
-        assertThat(ProgressaoDeCarga.doTreino(sessao.getSeries())).isEmpty();
+        assertThat(MudancasDeCarga.doTreino(sessao.getSeries())).isEmpty();
     }
 
     @Test
@@ -65,7 +74,7 @@ class ProgressaoDeCargaTest {
         registrar(supino, 0, 30, 12);
         registrar(flexao, 0, 10, 15);
 
-        assertThat(ProgressaoDeCarga.doTreino(sessao.getSeries())).isEmpty();
+        assertThat(MudancasDeCarga.doTreino(sessao.getSeries())).isEmpty();
     }
 
     @Test
@@ -73,8 +82,8 @@ class ProgressaoDeCargaTest {
         registrar(crucifixo, 0, 14, 10);
         registrar(supino, 1, 45, 8);
 
-        assertThat(ProgressaoDeCarga.doTreino(sessao.getSeries()))
-                .extracting(Progressao::exercicio)
+        assertThat(MudancasDeCarga.doTreino(sessao.getSeries()))
+                .extracting(MudancaDeCarga::exercicio)
                 .containsExactly("Crucifixo", "Supino");
     }
 

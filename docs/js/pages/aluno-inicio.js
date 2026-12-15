@@ -155,7 +155,7 @@ async function carregar() {
     if (dados.rotina.orientacoes) {
       partes.push(fill(fromTemplate("tpl-recado"), { texto: dados.rotina.orientacoes }));
     }
-    partes.push(renderRotina(dados.rotina, treinoEhDeHoje(dados)));
+    partes.push(renderRotina(dados.rotina, treinoEhDeHoje(dados)), fromTemplate("tpl-atalhos"));
     conteudo.replaceChildren(...partes);
     enviarGuardados();
   } catch (e) {
@@ -163,6 +163,7 @@ async function carregar() {
       // Sem rotina ou rotina sem treinos: não é erro, é só esperar a professora montar.
       // A mensagem vem da API; "Tentar de novo" não resolveria nada, então não aparece.
       showError(conteudo, e.message);
+      conteudo.append(fromTemplate("tpl-atalhos")); // o histórico continua lá, mesmo sem rotina
       return;
     }
     showError(conteudo, "Não foi possível carregar seus treinos. Confira a internet e tente de novo.", carregar);

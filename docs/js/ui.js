@@ -84,6 +84,26 @@ export function quandoComHora(instante) {
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${hora}`;
 }
 
+// "Qui, 10/12" (com o ano, "Qui, 10/12/2025", se não for deste ano)
+export function dataCurta(iso) {
+  const d = parseDate(iso);
+  const dia = `${DIAS_CURTOS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return d.getFullYear() === new Date().getFullYear() ? dia : `${dia}/${d.getFullYear()}`;
+}
+
+// A carga feita numa série de trabalho vira a carga prevista do próximo treino (pra cima ou pra
+// baixo). Então um erro de digitação, como 120 no lugar de 12 (ou 4 no lugar de 40), mudaria o
+// treino. As telas que registram ou corrigem carga pedem pra conferir quando ela fica muito longe
+// da base: 50% acima ou abaixo, e pelo menos 5 kg de diferença (de 2 pra 4 kg num halter é normal;
+// baixar 10% num dia ruim também não pergunta nada).
+const FATOR = 1.5;
+const DIFERENCA_MINIMA_KG = 5;
+
+export function cargaMuitoDiferente(carga, base) {
+  if (!base || Math.abs(carga - base) < DIFERENCA_MINIMA_KG) return false;
+  return carga > base * FATOR || carga < base / FATOR;
+}
+
 // duracao(45) -> "45 s"; duracao(90) -> "1 min 30 s"; duracao(120) -> "2 min"
 export function duracao(segundos) {
   if (segundos < 60) return `${segundos} s`;

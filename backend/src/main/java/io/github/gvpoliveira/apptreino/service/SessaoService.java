@@ -3,6 +3,7 @@ package io.github.gvpoliveira.apptreino.service;
 import io.github.gvpoliveira.apptreino.dto.NovaSessaoRequest;
 import io.github.gvpoliveira.apptreino.exception.RegraDeNegocioException;
 import io.github.gvpoliveira.apptreino.model.Cardio;
+import io.github.gvpoliveira.apptreino.model.SerieFeita;
 import io.github.gvpoliveira.apptreino.model.SeriePrevista;
 import io.github.gvpoliveira.apptreino.model.Sessao;
 import io.github.gvpoliveira.apptreino.model.Treino;
@@ -39,13 +40,6 @@ public class SessaoService {
         this.clock = clock;
     }
 
-    /**
-     * O formato já foi conferido pelo @Valid no controller. Aqui ficam as regras que
-     * dependem do banco: o treino tem que ser da rotina ativa do aluno, e cada série
-     * tem que ser desse treino.
-     *
-     * @return id da sessão criada
-     */
     /** Resultado do registro: o id e se a sessão foi criada agora ou já existia (envio repetido). */
     public record Registro(Long id, boolean nova) {
     }
@@ -53,6 +47,13 @@ public class SessaoService {
     /** Quanto tempo um treino feito sem internet pode esperar pra ser enviado. */
     static final int DIAS_PARA_ENVIAR = 30;
 
+    /**
+     * O formato já foi conferido pelo @Valid no controller. Aqui ficam as regras que
+     * dependem do banco: o treino tem que ser da rotina ativa do aluno, e cada série
+     * tem que ser desse treino.
+     *
+     * @return o id da sessão e se ela foi criada agora (false: o mesmo idCliente já tinha sido gravado)
+     */
     @Transactional
     public Registro registrar(Long alunoId, NovaSessaoRequest dados) {
         // Idempotência: o mesmo treino enviado de novo devolve o que já foi gravado, sem duplicar
@@ -81,9 +82,8 @@ public class SessaoService {
             if (!seriesJaRegistradas.add(prevista.getId())) {
                 throw new RegraDeNegocioException("A mesma série foi enviada duas vezes.");
             }
-            // Primeiro registra (a série feita guarda a cópia do previsto de hoje), depois atualiza o estipulado
+            // Aqui só registra: a série feita guarda a cópia do previsto de hoje, antes de ele mudar
             sessao.registrarSerie(prevista, serie.carga(), serie.reps(), serie.sobra());
-            prevista.progredirCarga(serie.carga());
         }
 
         for (NovaSessaoRequest.Cardio cardio : dados.cardios()) {
@@ -96,7 +96,17 @@ public class SessaoService {
             sessao.registrarDor(dor.nivel(), Set.copyOf(dor.locais()), Textos.ouNulo(dor.outroLocal()));
         }
 
-        return new Registro(sessaoRepository.save(sessao).getId(), true);
+        Sessao gravada = sessaoRepository.save(sessao);
+
+        // A carga prevista acompanha a do último treino. Quase sempre é este; mas um treino feito sem
+        // internet e enviado dias depois pode chegar quando já existe um mais novo, e aí ele não muda nada.
+        Set<Long> comTreinoDepois = sessaoRepository.seriesComTreinoDepois(gravada);
+        for (SerieFeita feita : gravada.getSeries()) {
+            if (!comTreinoDepois.contains(feita.getSeriePrevista().getId())) {
+                feita.getSeriePrevista().acompanharCarga(feita.getCarga());
+            }
+        }
+        return new Registro(gravada.getId(), true);
     }
 
     /** Sem data, o treino é de hoje. Com data (enviado depois), não pode ser futura nem antiga demais. */

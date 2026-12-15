@@ -111,6 +111,28 @@ public class Sessao {
         }
     }
 
+    // ---------- Correção pelo histórico ----------
+
+    /**
+     * Tira uma série que o aluno marcou sem ter feito. O orphanRemoval apaga ela do banco.
+     * Se ela é do último treino com essa série, a carga prevista volta pra que valia antes dele.
+     */
+    public void removerSerie(SerieFeita serie, boolean doUltimoTreino) {
+        if (doUltimoTreino) {
+            serie.voltarCargaPrevista();
+        }
+        series.remove(serie);
+    }
+
+    public void trocarCardios(List<Cardio> novos) {
+        cardios.clear();
+        cardios.addAll(novos);
+    }
+
+    public void corrigirObservacao(String observacao) {
+        this.observacao = observacao;
+    }
+
     public Long getId() {
         return id;
     }

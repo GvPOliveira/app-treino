@@ -13,7 +13,9 @@ import jakarta.persistence.OrderBy;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Um exercício dentro de um treino: aponta pro exercício do catálogo e guarda
@@ -58,6 +60,49 @@ public class ExercicioTreino {
     public ExercicioTreino adicionarSerie(TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
         series.add(new SeriePrevista(this, series.size() + 1, tipo, repsMin, repsMax, carga, sobraAlvo));
         return this;
+    }
+
+    /** Uma série como a professora mandou na edição. {@code id} nulo quer dizer série nova. */
+    public record DadosSerie(Long id, TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
+    }
+
+    /**
+     * As séries passam a ser exatamente estas, nesta ordem:
+     * <ul>
+     *   <li>a que já existe (mesmo id) é atualizada no lugar e continua com o mesmo id;</li>
+     *   <li>a sem id, ou com um id que não é deste exercício, entra como nova;</li>
+     *   <li>a que não veio sai do banco (orphanRemoval).</li>
+     * </ul>
+     * Manter o id é o que deixa o aluno terminar um treino que começou antes de a professora
+     * editar: o rascunho no celular e o treino guardado sem internet apontam pro id da série.
+     */
+    public void editarSeries(List<DadosSerie> dados) {
+        Map<Long, SeriePrevista> atuais = new HashMap<>();
+        for (SeriePrevista serie : series) {
+            atuais.put(serie.getId(), serie);
+        }
+
+        List<SeriePrevista> novas = new ArrayList<>();
+        for (DadosSerie d : dados) {
+            int ordem = novas.size() + 1;
+            // remove(): se o mesmo id vier duas vezes, a segunda vira série nova (e não a mesma série duas vezes)
+            SeriePrevista serie = d.id() == null ? null : atuais.remove(d.id());
+            if (serie == null) {
+                serie = new SeriePrevista(this, ordem, d.tipo(), d.repsMin(), d.repsMax(), d.carga(), d.sobraAlvo());
+            } else {
+                serie.editar(ordem, d.tipo(), d.repsMin(), d.repsMax(), d.carga(), d.sobraAlvo());
+            }
+            novas.add(serie);
+        }
+        series.clear();
+        series.addAll(novas);
+    }
+
+    // Só a edição do treino (Treino.editarExercicios) muda o exercício: no lugar, com o mesmo id
+    void editar(int ordem, Integer descansoSegundos, String observacao) {
+        this.ordem = ordem;
+        this.descansoSegundos = descansoSegundos;
+        this.observacao = observacao;
     }
 
     public Long getId() {

@@ -8,7 +8,8 @@ App web de treino para professor e aluno: a professora monta rotinas e treinos, 
 
 - **Aluno e professora:** todas as telas funcionando com o backend real (e com o mock no GitHub Pages).
 - **Backend:** Spring Boot + PostgreSQL, com login, contas por configuração e as rotas dos dois perfis. O contrato está em [API.md](API.md).
-- **Falta:** criar as contas e publicar na nuvem (o `Dockerfile` e o perfil `prod` já estão prontos).
+- **Em uso desde 14/12/2026:** publicado no Render, com o banco no Neon, usado de verdade pela professora e pelo aluno.
+- **Qualidade:** os testes rodam no GitHub Actions a cada pull request, e o banco de produção tem backup semanal criptografado (veja [Backup](#backup)).
 
 ## Telas
 
@@ -18,7 +19,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 
 **Professora** (`docs/professora/`)
 
-- Início: total de alunos e os últimos treinos feitos, com dor relatada e exercícios prontos pra subir carga
+- Início: total de alunos e os últimos treinos feitos, com dor relatada e os exercícios em que o aluno subiu ou baixou a carga
 - Alunos: lista com busca e data do último treino
 - Ficha do aluno: rotina atual, último treino, frequência da semana e anotações (só a professora vê)
 - Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
@@ -28,7 +29,10 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 **Aluno** (`docs/aluno/`)
 
 - Início: treino de hoje, semana e rotina
-- Treino do dia: registro de carga e repetições por série
+- Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino
+- Sua evolução: frequência, cargas, recordes, cardio e relatório em PDF
+- Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Corrigir ou excluir o último treino corrige também a carga prevista
+- Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma
 
 ## Estrutura
 
@@ -117,7 +121,10 @@ Para começar do zero, apague as tabelas e suba o app de novo: com Docker, `dock
 
 - `RegrasDaRotinaTest` e `SugestaoDeCargaTest`: testes unitários das regras de próximo treino, da semana e de quando subir a carga (sem Spring, sem banco);
 - `controller/*Test`: testes de integração que sobem o app e chamam a API com MockMvc, no banco `app_treino_test`, com o relógio parado em 10/12/2026. Cobrem as rotas do aluno e da professora, a separação de perfis e o acesso só aos próprios alunos;
-- `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração.
+- `CadastroDeUsuariosTest`: criação e atualização das contas a partir da configuração;
+- `model/*Test`: regras das entidades sem banco (ex.: a carga prevista que acompanha o último treino).
+
+No GitHub, o workflow `.github/workflows/testes.yml` roda a mesma suíte a cada pull request e a cada push na `main`, com um PostgreSQL de serviço. Como a `main` publica direto em produção no Render, só faça merge com os testes passando.
 
 ## Funcionar sem internet
 
@@ -150,8 +157,41 @@ As sessões de login ficam no PostgreSQL (Spring Session JDBC, tabelas da migra�
 
 No plano grátis do Render o app dorme depois de 15 minutos sem uso, e o primeiro acesso depois disso demora cerca de 1 minuto.
 
+## Backup
+
+O workflow `.github/workflows/backup.yml` roda todo domingo (e quando você quiser, pelo botão **Run workflow** em Actions > Backup do banco):
+
+1. copia o banco do Neon com `pg_dump`;
+2. criptografa a cópia (AES-256, com `gpg`). O repositório é público: sem a criptografia, qualquer pessoa com conta no GitHub conseguiria baixar o arquivo;
+3. guarda o arquivo `backup.dump.gpg` como artifact da execução por 90 dias;
+4. testa a cópia restaurando num PostgreSQL vazio e conferindo as tabelas.
+
+**Configurar (uma vez):** em Settings > Secrets and variables > Actions, crie dois segredos:
+
+| Segredo | O que é |
+| --- | --- |
+| `NEON_DATABASE_URL` | No painel do Neon, botão **Connect**, com **Connection pooling desligado** (conexão direta), no formato `postgresql://usuario:senha@HOST/neondb?sslmode=require`. Não é a URL `jdbc:` do Render |
+| `BACKUP_PASSPHRASE` | Uma senha longa, só pro backup. Guarde num gerenciador de senhas: sem ela, nenhum backup abre |
+
+Depois rode o workflow uma vez pelo botão, pra conferir. O agendamento só funciona com o arquivo na `main`, e o GitHub pausa agendamentos de repositórios públicos sem nenhum commit há 60 dias (ele avisa por e-mail; é só reativar na aba Actions).
+
+**Restaurar:** baixe o artifact na página da execução (vem um `.zip` com o `backup.dump.gpg`) e, com Docker:
+
+```bash
+# 1. Abrir a criptografia (pede a BACKUP_PASSPHRASE)
+gpg --output backup.dump --decrypt backup.dump.gpg
+
+# 2. Restaurar num banco vazio. De preferência num branch novo do Neon, pra conferir antes de trocar o de produção
+docker run --rm -v "$PWD:/b" postgres:18 pg_restore --no-owner --no-privileges -d "URL_DO_BANCO_VAZIO" /b/backup.dump
+```
+
+No Windows, o `gpg` vem com o [Gpg4win](https://gpg4win.org); o `docker run` é igual.
+
+**Antes de publicar uma migração nova** (arquivo `V8__...sql` em diante): crie no Neon um branch do banco de produção (Branches > Create branch: é uma cópia instantânea), rode o app no seu computador apontando pra ele e confira se a migração passa. Depois apague o branch. Migração com erro em produção é difícil de desfazer, e no branch não custa nada.
+
 ## Próximos passos
 
-- Publicar na nuvem (criar as contas no Neon e no Render)
+- A professora ver o peso e as medidas na ficha do aluno
+- Uma conta só pra quem é professora e aluna ao mesmo tempo, com um botão pra trocar de área
 - "Lembrar de mim" no login, pra não precisar entrar de novo no celular
-- Ajustar as telas com o retorno de quem vai usar
+- Ajustar as telas com o retorno de quem usa

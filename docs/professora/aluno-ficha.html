@@ -85,10 +85,18 @@
     </section>
   </template>
 
-  <template id="tpl-progresso">
+  <!-- O aluno fez uma carga diferente da prevista: ela vira a carga prevista do próximo treino -->
+  <template id="tpl-carga-subiu">
     <div class="callout callout--up">
       <svg class="icon"><use href="../img/icons.svg#i-arrow-up"/></svg>
       <span><strong>Subiu a carga</strong> <span data-field="texto"></span></span>
+    </div>
+  </template>
+
+  <template id="tpl-carga-baixou">
+    <div class="callout callout--down">
+      <svg class="icon icon--para-baixo"><use href="../img/icons.svg#i-arrow-up"/></svg>
+      <span><strong>Baixou a carga</strong> <span data-field="texto"></span></span>
     </div>
   </template>
 

@@ -155,7 +155,7 @@ Registra um treino feito. Responde `201` com `{ "id": 503 }`, ou `200` com o mes
 Validações (`400` com mensagem):
 
 - pelo menos uma série ou um cardio;
-- `carga` ≥ 0 e `reps` ≥ 0 em toda série;
+- `carga` de 0 a 1000 e `reps` ≥ 0 em toda série;
 - cardio com `minutos`; `velocidadeKmh`, `inclinacao`, `nivel` e `distanciaKm` são opcionais (cada aparelho usa só alguns);
 - `dor.nivel` de 0 a 10; `outroLocal` até 60 caracteres; `observacao` até 1000;
 - o treino tem que ser da rotina ativa do aluno (`"Treino inválido."`);
@@ -165,7 +165,107 @@ Validações (`400` com mensagem):
 
 O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) junto com cada série feita, pra que editar o treino depois não mude o histórico.
 
-Carga maior que a estipulada numa série de trabalho vira o novo estipulado dessa série: o próximo treino já sugere ela, e a professora vê a progressão no resumo do treino (`progressoes`). Carga menor não muda nada.
+**A carga prevista acompanha a do último treino**, pra cima ou pra baixo: a carga feita numa série de trabalho vira a prevista dessa série, e o próximo treino já sugere ela. A professora sugere a carga de partida; depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e às vezes a sugestão estava alta demais). Ela vê no resumo do treino quando a carga mudou (`mudancasDeCarga`). Aquecimento e séries sem carga prevista não mudam.
+
+Vale o último treino por data (no mesmo dia, o registrado por último): um treino feito sem internet e enviado dias depois não muda a carga se já existe um treino mais novo com a mesma série.
+
+Como um erro de digitação (120 no lugar de 12, ou 4 no lugar de 40) mudaria a carga prevista, a tela do treino pede confirmação antes de enviar quando a carga fica 50% acima ou abaixo da prevista (e com pelo menos 5 kg de diferença). Baixar 10% num dia ruim não pergunta nada. Se o erro passar mesmo assim, o aluno corrige no histórico (`PUT /api/aluno/sessoes/{id}`), e a carga prevista é corrigida junto.
+
+### `GET /api/aluno/sessoes?pagina=0`
+
+O histórico do aluno logado: os treinos feitos, do mais novo pro mais antigo, 20 por página. `pagina` começa em 0 e é opcional; negativa responde `400`.
+
+```json
+{
+  "sessoes": [
+    { "id": 503, "data": "2026-12-14", "letra": "B", "treino": "Treino B: peito e tríceps",
+      "exercicios": 3, "series": 10, "minutosDeCardio": 15, "dor": 2 }
+  ],
+  "pagina": 0,
+  "temMais": true
+}
+```
+
+- `temMais`: existe a próxima página (a tela mostra "Ver mais"). O backend usa `Slice`, que busca um item a mais em vez de contar o total: não precisa saber quantas páginas existem, só se existe a próxima.
+- `dor`: `null` quando o aluno não informou.
+
+### `GET /api/aluno/sessoes/{id}`
+
+Um treino do histórico, completo. `404` se não existir ou for de outro aluno (a resposta é a mesma, pra não revelar que o id existe).
+
+```json
+{
+  "id": 503, "data": "2026-12-14", "registradaEm": "2026-12-14T21:40:12Z",
+  "letra": "B", "treino": "Treino B: peito e tríceps",
+  "observacao": "A polia estava ocupada.",
+  "dor": { "nivel": 2, "locais": ["TORNOZELO"], "outroLocal": null },
+  "exercicios": [
+    {
+      "nome": "Supino reto com barra", "cargaPorHalter": false,
+      "series": [
+        { "id": 9001, "ordem": 3, "tipo": "TRABALHO", "previstoRepsMin": 8, "previstoRepsMax": 10,
+          "previstoCarga": 40, "previstoSobraAlvo": 2, "carga": 42, "reps": 10, "sobra": 1 }
+      ]
+    }
+  ],
+  "cardios": [
+    { "tipo": "ESTEIRA", "minutos": 15, "velocidadeKmh": 6, "inclinacao": 2, "nivel": null, "distanciaKm": null }
+  ]
+}
+```
+
+O `id` de cada série é o da série **feita** (o que a correção manda de volta). Os campos `previsto*` são a cópia do que valia naquele dia.
+
+### `PUT /api/aluno/sessoes/{id}`
+
+Corrige um treino do histórico. Responde `204`. Manda o treino inteiro, como deve ficar:
+
+```json
+{
+  "series": [ { "id": 9001, "carga": 40, "reps": 10, "sobra": 1 } ],
+  "cardios": [ { "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": null, "inclinacao": null, "nivel": null, "distanciaKm": null } ],
+  "observacao": "A polia estava ocupada.",
+  "dor": { "nivel": 0, "locais": [], "outroLocal": "" }
+}
+```
+
+- Série que **não vier** sai do treino. Não dá pra acrescentar série (cada série feita aponta pra uma série prevista, e quem prevê é a professora).
+- `cardios` substitui a lista inteira: pode tirar, mudar ou acrescentar cardio.
+- `dor` ausente (`null`) mantém a dor que estava.
+- **Carga:** se este é o último treino com a série, a carga prevista (que veio dele) passa a ser a carga corrigida. Num treino antigo, a carga prevista não muda: ela veio de um treino mais novo. E se a professora mudou a carga depois do treino, fica a dela: quem decidiu por último vale.
+
+Validações (`400`): as mesmas de carga, repetições, cardio, dor e observação do registro; pelo menos uma série ou um cardio (pra apagar tudo, exclua); cada `id` tem que ser uma série deste treino, sem repetir. `404` se o treino não for do aluno.
+
+### `DELETE /api/aluno/sessoes/{id}`
+
+Exclui um treino do histórico, com as séries, o cardio e a dor. Responde `204`; `404` se não for do aluno. Se ele é o último treino com a série, a carga prevista volta pra que valia antes dele (a do treino anterior ou a da professora); se não, ela não muda.
+
+### `GET /api/aluno/medidas`
+
+Peso e medidas do aluno logado, da mais nova pra mais antiga. Sem paginação: pesando toda semana são umas 50 por ano, e o gráfico usa todas. O que não foi medido vem `null`.
+
+```json
+[
+  { "data": "2026-12-14", "pesoKg": 79.2, "gorduraPercentual": 18.5, "cinturaCm": 85, "abdomenCm": 89,
+    "quadrilCm": null, "peitoCm": null, "bracoCm": 36, "coxaCm": null, "panturrilhaCm": null }
+]
+```
+
+### `PUT /api/aluno/medidas/{data}`
+
+Registra a medida do dia (`data` no formato `2026-12-14`). Uma por dia: se o dia já tem medida, substitui inteira (campo que não vier fica `null`). Responde `201` quando cria e `200` quando substitui, com a medida gravada no corpo.
+
+É `PUT`, e não `POST`, porque o endereço identifica a medida (o aluno e o dia) e repetir o pedido dá o mesmo resultado.
+
+```json
+{ "pesoKg": 79.2, "gorduraPercentual": 18.5, "cinturaCm": 85 }
+```
+
+Validações (`400`): pelo menos um valor; peso de 20 a 400 kg; gordura de 1% a 75%; circunferências de 10 a 250 cm; a data não pode ser no futuro; data fora do formato. As faixas são largas de propósito: servem pra pegar erro de digitação (78 virou 780).
+
+### `DELETE /api/aluno/medidas/{data}`
+
+Exclui a medida do dia. `204`; `404` se não existir.
 
 ### `POST /api/aluno/descanso`
 
@@ -268,12 +368,12 @@ Formato do resumo de um treino feito (`ResumoSessao`), usado no início e na fic
   "observacao": "A polia estava ocupada.",
   "dor": { "nivel": 3, "locais": ["TORNOZELO"], "outroLocal": null },
   "cardios": [{ "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6.5, "inclinacao": 3, "nivel": null, "distanciaKm": null }],
-  "progressoes": [{ "exercicio": "Supino reto com barra", "cargaPorHalter": false, "de": 40, "para": 42.5 }]
+  "mudancasDeCarga": [{ "exercicio": "Supino reto com barra", "cargaPorHalter": false, "de": 40, "para": 42.5 }]
 }
 ```
 
 - `dor` é `null` quando o aluno não respondeu.
-- `progressoes`: exercícios em que o aluno usou mais carga do que a estipulada naquele dia (só séries de trabalho com carga). `de` é a maior carga estipulada e `para` a maior carga feita.
+- `mudancasDeCarga`: exercícios em que o aluno usou uma carga diferente da prevista naquele dia (só séries de trabalho com carga). `de` é a maior carga prevista e `para` a maior carga feita: `para` maior, subiu; menor, baixou.
 - O aviso de que o aluno *pode* subir a carga não aparece aqui: é só dele (`ultimaExecucao.podeSubirCarga`).
 
 ### `GET /api/professor/inicio`
@@ -410,10 +510,11 @@ O treino para editar, com os dias já usados pelos outros treinos da rotina.
   },
   "exercicios": [
     {
+      "id": 1007,
       "exercicio": { "id": 1, "nome": "Supino reto com barra", "grupoMuscular": "Peito", "cargaPorHalter": false },
       "descansoSegundos": 90,
       "observacao": "Se bater 10 em todas, sobe 2 kg",
-      "series": [{ "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 40, "sobraAlvo": 2 }]
+      "series": [{ "id": 1008, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 40, "sobraAlvo": 2 }]
     }
   ],
   "cardios": [{ "momento": "DEPOIS", "tipo": "ESCADA", "minutos": 15, "velocidadeKmh": null, "inclinacao": null,
@@ -423,7 +524,32 @@ O treino para editar, com os dias já usados pelos outros treinos da rotina.
 
 ### `PUT /api/professor/treinos/{id}`
 
-Mesmo corpo do `POST`; substitui os exercícios, as séries e o cardio. Responde `204`. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
+Mesmo corpo do `POST`, com um campo a mais: o `id` de cada exercício e de cada série que já existem (os que o `GET` devolve). Responde `204`.
+
+```json
+{
+  "nome": "Treino B: peito e tríceps",
+  "exercicios": [
+    {
+      "id": 1007, "exercicioId": 1, "descansoSegundos": 90, "observacao": null,
+      "series": [
+        { "id": 1008, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 42, "sobraAlvo": 2 },
+        { "id": null, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 42, "sobraAlvo": 2 }
+      ]
+    }
+  ]
+}
+```
+
+Os exercícios e as séries passam a ser exatamente os da lista, na ordem da lista:
+
+- com `id` de um que já existe neste treino: é **atualizado no lugar e mantém o id**;
+- sem `id` (ou com um `id` que não é deste treino): entra como novo;
+- o que não veio na lista sai do treino. O cardio é sempre trocado pelo que veio.
+
+Um exercício só mantém o id se continuar apontando para o mesmo `exercicioId`: trocar o exercício do catálogo cria um novo, com séries novas.
+
+Manter os ids é o que deixa o aluno finalizar um treino que começou antes da edição: o rascunho no celular e o treino guardado sem internet apontam para o id de cada série. Só uma série que a professora tirou do treino deixa de ser aceita. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
 
 ### `DELETE /api/professor/treinos/{id}`
 

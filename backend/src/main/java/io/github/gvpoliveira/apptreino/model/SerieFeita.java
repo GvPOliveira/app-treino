@@ -74,6 +74,29 @@ public class SerieFeita {
         this.previstoSobraAlvo = prevista.getSobraAlvo();
     }
 
+    /**
+     * Corrige o que o aluno registrou. Se este é o último treino com essa série, a carga prevista
+     * (que acompanha o último treino) é corrigida junto; num treino antigo, ela não muda.
+     */
+    public void corrigir(double carga, int reps, Integer sobra, boolean doUltimoTreino) {
+        if (doUltimoTreino && seriePrevista != null) {
+            seriePrevista.trocarCargaDoUltimoTreino(this.carga, carga);
+        }
+        this.carga = carga;
+        this.reps = reps;
+        this.sobra = sobra;
+    }
+
+    /**
+     * A série vai sair do histórico e ela é do último treino com essa série: a carga prevista volta
+     * pra que valia antes dele (a cópia guardada em previstoCarga).
+     */
+    public void voltarCargaPrevista() {
+        if (seriePrevista != null) {
+            seriePrevista.trocarCargaDoUltimoTreino(carga, previstoCarga);
+        }
+    }
+
     public Long getId() {
         return id;
     }

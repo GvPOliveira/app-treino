@@ -7,8 +7,9 @@
 // As regras aqui são uma versão simplificada das do backend (pacote service).
 // Quem vale de verdade é o backend: o mock só serve pra ver as telas funcionando.
 
-const STORAGE_KEY = "app-treino:mock-db:v4";
-const STORAGE_KEY_ANTIGA = "app-treino:mock-db:v3";
+const STORAGE_KEY = "app-treino:mock-db:v5";
+// Formatos antigos: v3 sem as telas da professora, v4 sem o id de cada série feita (histórico)
+const STORAGE_KEYS_ANTIGAS = ["app-treino:mock-db:v3", "app-treino:mock-db:v4"];
 const SESSAO_KEY = "app-treino:mock-sessao"; // perfil de quem "entrou": ALUNO ou PROFESSOR
 
 // ---------- Datas (sempre no fuso local, nunca toISOString) ----------
@@ -127,7 +128,14 @@ function seed() {
     treinos: [treinoA, treinoB, treinoC],
   };
 
-  db = { usuario: null, catalogo, rotinas: [rotina], sessoes: [] };
+  // Peso toda semana, e as medidas (cm) uma vez por mês
+  const medidas = [[35, 81.2, 20, 88], [28, 80.6, null, null], [21, 80.1, null, null], [14, 80.4, null, null],
+    [7, 79.6, null, null], [1, 79.2, 18.5, 85]].map(([dias, pesoKg, gorduraPercentual, cinturaCm]) => ({
+    data: daysAgo(dias), pesoKg, gorduraPercentual, cinturaCm, abdomenCm: cinturaCm && cinturaCm + 4,
+    quadrilCm: null, peitoCm: null, bracoCm: cinturaCm && 36, coxaCm: null, panturrilhaCm: null,
+  }));
+
+  db = { usuario: null, catalogo, rotinas: [rotina], sessoes: [], medidas };
 
   // Sessões antigas: uma do B (pra ter "última vez") e uma do A (o último feito)
   const feitas = (treino, ajuste = () => null) => treino.exercicios.flatMap((e) =>
@@ -292,11 +300,12 @@ db = load();
 
 function load() {
   try {
-    localStorage.removeItem(STORAGE_KEY_ANTIGA); // formato antigo, sem as telas da professora
+    for (const antiga of STORAGE_KEYS_ANTIGAS) localStorage.removeItem(antiga);
     if (new URLSearchParams(location.search).get("mock-reset") === "1") localStorage.removeItem(STORAGE_KEY);
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved) {
       nextId = saved.nextId;
+      saved.medidas ??= [];
       return saved;
     }
   } catch { /* sem localStorage: usa os dados iniciais em memória */ }
@@ -447,18 +456,139 @@ function registrar(body, data = isoLocal(new Date())) {
     series: (body.series ?? []).map((f) => {
       const { e, s } = previstas.get(f.seriePrevistaId);
       return {
+        id: id(), seriePrevistaId: s.id,
         exercicioId: e.exercicio.id, nome: e.exercicio.nome, cargaPorHalter: e.exercicio.cargaPorHalter, tipo: s.tipo,
-        previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga, carga: f.carga, reps: f.reps, sobra: f.sobra,
+        previstoOrdem: s.ordem, previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga,
+        previstoSobraAlvo: s.sobraAlvo ?? null, carga: f.carga, reps: f.reps, sobra: f.sobra ?? null,
       };
     }),
   };
-  // Carga maior que a estipulada vira o novo estipulado (SeriePrevista.progredirCarga)
-  for (const f of body.series ?? []) {
-    const { s } = previstas.get(f.seriePrevistaId);
-    if (s.tipo === TR && s.carga != null && f.carga > s.carga) s.carga = f.carga;
-  }
   db.sessoes.push(sessao);
+  // A carga prevista acompanha a do último treino, pra cima ou pra baixo (SeriePrevista.acompanharCarga).
+  // Um treino enviado depois, quando já existe um mais novo, não muda nada.
+  for (const f of sessao.series) {
+    const s = seriePrevista(f.seriePrevistaId);
+    if (s && s.tipo === TR && s.carga != null && ehDoUltimoTreino(sessao, f)) s.carga = f.carga;
+  }
   return sessao;
+}
+
+// ---------- Histórico (no backend: HistoricoService) ----------
+
+const TAMANHO_DA_PAGINA = 20;
+
+// A série prevista de uma série feita; null se a professora tirou ela do treino
+function seriePrevista(seriePrevistaId) {
+  for (const rotina of db.rotinas) {
+    for (const treino of rotina.treinos) {
+      for (const e of treino.exercicios) {
+        const s = e.series.find((x) => x.id === seriePrevistaId);
+        if (s) return s;
+      }
+    }
+  }
+  return null;
+}
+
+// Nenhum treino mais novo (data e, no mesmo dia, ordem de registro) tem essa série: a carga prevista veio deste
+function ehDoUltimoTreino(sessao, feita) {
+  return !db.sessoes.some((x) => (x.data > sessao.data || (x.data === sessao.data && x.id > sessao.id))
+    && x.series.some((f) => f.seriePrevistaId === feita.seriePrevistaId));
+}
+
+// O último treino foi corrigido ou excluído: a carga prevista vira "nova", se ainda for a que ele colocou
+// (SeriePrevista.trocarCargaDoUltimoTreino). Se a professora mudou depois, fica a dela.
+function trocarCargaDoUltimoTreino(sessao, feita, nova) {
+  const s = seriePrevista(feita.seriePrevistaId);
+  if (!s || s.tipo !== TR || s.carga == null || nova == null || !ehDoUltimoTreino(sessao, feita)) return;
+  if (s.carga === feita.carga) s.carga = nova;
+}
+
+function itemDoHistorico(sessao) {
+  return {
+    id: sessao.id, data: sessao.data, letra: sessao.letra, treino: sessao.treino,
+    exercicios: new Set(sessao.series.map((s) => s.exercicioId)).size,
+    series: sessao.series.length,
+    minutosDeCardio: sessao.cardios.reduce((n, c) => n + c.minutos, 0),
+    dor: sessao.dor?.nivel ?? null,
+  };
+}
+
+function detalheDoHistorico(sessao) {
+  const porExercicio = new Map();
+  for (const s of sessao.series) {
+    if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, { nome: s.nome, cargaPorHalter: s.cargaPorHalter, series: [] });
+    porExercicio.get(s.exercicioId).series.push(s);
+  }
+  return {
+    id: sessao.id, data: sessao.data, registradaEm: sessao.registradaEm, letra: sessao.letra, treino: sessao.treino,
+    observacao: sessao.observacao, dor: sessao.dor, cardios: sessao.cardios,
+    exercicios: [...porExercicio.values()].map((e) => ({
+      nome: e.nome, cargaPorHalter: e.cargaPorHalter,
+      series: [...e.series].sort((a, b) => a.previstoOrdem - b.previstoOrdem).map((s) => ({
+        id: s.id, ordem: s.previstoOrdem, tipo: s.tipo, previstoRepsMin: s.previstoRepsMin, previstoRepsMax: s.previstoRepsMax,
+        previstoCarga: s.previstoCarga, previstoSobraAlvo: s.previstoSobraAlvo, carga: s.carga, reps: s.reps, sobra: s.sobra,
+      })),
+    })),
+  };
+}
+
+function corrigirSessao(sessao, body) {
+  const series = body?.series ?? [];
+  const cardios = body?.cardios ?? [];
+  if (!series.length && !cardios.length) {
+    return badRequest("O treino precisa de pelo menos uma série ou um cardio. Pra apagar tudo, exclua o treino.");
+  }
+  if (series.some((s) => s.carga == null || s.reps == null)) return badRequest("Informe a carga e as repetições de todas as séries.");
+  if (series.some((s) => s.carga < 0 || s.carga > 1000)) return badRequest("A carga pode ser de no máximo 1000 kg.");
+  const naoCorrigidas = new Map(sessao.series.map((s) => [s.id, s]));
+  const corrigidas = [];
+  for (const dados of series) {
+    const feita = naoCorrigidas.get(dados.id);
+    if (!feita) return badRequest("Uma das séries não é deste treino, ou veio repetida. Recarregue a página.");
+    naoCorrigidas.delete(dados.id);
+    corrigidas.push([feita, dados]);
+  }
+  // Só mexe nos dados depois de conferir tudo, como a transação do backend
+  for (const [feita, dados] of corrigidas) {
+    trocarCargaDoUltimoTreino(sessao, feita, dados.carga);
+    Object.assign(feita, { carga: dados.carga, reps: dados.reps, sobra: dados.sobra ?? null });
+  }
+  for (const removida of naoCorrigidas.values()) trocarCargaDoUltimoTreino(sessao, removida, removida.previstoCarga);
+  sessao.series = sessao.series.filter((s) => !naoCorrigidas.has(s.id));
+  sessao.cardios = cardios;
+  sessao.observacao = body.observacao?.trim() || null;
+  if (body.dor) {
+    sessao.dor = { nivel: body.dor.nivel, locais: body.dor.nivel ? body.dor.locais ?? [] : [], outroLocal: body.dor.outroLocal?.trim() || null };
+  }
+  save();
+  return noContent();
+}
+
+// ---------- Peso e medidas (no backend: MedidaService) ----------
+
+const CAMPOS_MEDIDA = ["pesoKg", "gorduraPercentual", "cinturaCm", "abdomenCm", "quadrilCm", "peitoCm", "bracoCm", "coxaCm", "panturrilhaCm"];
+const FAIXAS_MEDIDA = {
+  pesoKg: [20, 400, "O peso vai de 20 a 400 kg."],
+  gorduraPercentual: [1, 75, "A gordura vai de 1% a 75%."],
+};
+const FAIXA_CM = [10, 250, "As medidas vão de 10 a 250 cm."];
+
+function registrarMedida(data, body) {
+  if (data > isoLocal(new Date())) return badRequest("A data da medida não pode ser no futuro.");
+  const medida = { data };
+  for (const campo of CAMPOS_MEDIDA) {
+    const valor = body?.[campo] ?? null;
+    const [min, max, mensagem] = FAIXAS_MEDIDA[campo] ?? FAIXA_CM;
+    if (valor != null && (valor < min || valor > max)) return badRequest(mensagem);
+    medida[campo] = valor;
+  }
+  if (CAMPOS_MEDIDA.every((c) => medida[c] == null)) return badRequest("Preencha pelo menos uma medida.");
+  const i = db.medidas.findIndex((m) => m.data === data);
+  if (i >= 0) db.medidas[i] = medida;
+  else db.medidas.push(medida);
+  save();
+  return i >= 0 ? ok(medida) : created(medida);
 }
 
 function resumo(sessao) {
@@ -472,12 +602,12 @@ function resumo(sessao) {
     observacao: sessao.observacao,
     dor: sessao.dor,
     cardios: sessao.cardios,
-    progressoes: progressoes(sessao.series),
+    mudancasDeCarga: mudancasDeCarga(sessao.series),
   };
 }
 
-// Exercícios em que o aluno usou mais carga que a estipulada naquele dia (ProgressaoDeCarga)
-function progressoes(series) {
+// Exercícios em que o aluno usou uma carga diferente da prevista naquele dia, pra mais ou pra menos (MudancasDeCarga)
+function mudancasDeCarga(series) {
   const porExercicio = new Map();
   for (const s of series.filter((s) => s.tipo === TR && s.previstoCarga != null)) {
     if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, []);
@@ -487,7 +617,7 @@ function progressoes(series) {
   for (const feitas of porExercicio.values()) {
     const de = Math.max(...feitas.map((s) => s.previstoCarga));
     const para = Math.max(...feitas.map((s) => s.carga));
-    if (para > de) lista.push({ exercicio: feitas[0].nome, cargaPorHalter: !!feitas[0].cargaPorHalter, de, para });
+    if (para !== de) lista.push({ exercicio: feitas[0].nome, cargaPorHalter: !!feitas[0].cargaPorHalter, de, para });
   }
   return lista;
 }
@@ -540,16 +670,30 @@ function montarCardios(body) {
   }));
 }
 
-function montarExercicios(body) {
-  return body.exercicios.map((e) => ({
-    id: id(),
-    exercicio: db.catalogo.find((c) => c.id === e.exercicioId),
-    descansoSegundos: e.descansoSegundos ?? null,
-    observacao: e.observacao?.trim() || null,
-    series: e.series.map((s, i) => ({
-      id: id(), ordem: i + 1, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga: s.carga ?? null, sobraAlvo: s.sobraAlvo ?? null,
-    })),
-  }));
+// Exercício e série que já existem (mesmo id) continuam com o mesmo id; sem id, ou com id
+// que não é deste treino, entram como novos (no backend: Treino.editarExercicios)
+function montarExercicios(body, atuais = []) {
+  const exerciciosAtuais = new Map(atuais.map((e) => [e.id, e]));
+  return body.exercicios.map((e) => {
+    let atual = e.id != null ? exerciciosAtuais.get(e.id) : null;
+    exerciciosAtuais.delete(e.id);
+    if (atual && atual.exercicio.id !== e.exercicioId) atual = null; // trocou o exercício do catálogo
+    const seriesAtuais = new Map((atual?.series ?? []).map((s) => [s.id, s]));
+    return {
+      id: atual ? atual.id : id(),
+      exercicio: db.catalogo.find((c) => c.id === e.exercicioId),
+      descansoSegundos: e.descansoSegundos ?? null,
+      observacao: e.observacao?.trim() || null,
+      series: e.series.map((s, i) => {
+        const mesma = s.id != null && seriesAtuais.has(s.id);
+        seriesAtuais.delete(s.id);
+        return {
+          id: mesma ? s.id : id(), ordem: i + 1, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax,
+          carga: s.carga ?? null, sobraAlvo: s.sobraAlvo ?? null,
+        };
+      }),
+    };
+  });
 }
 
 function proximaLetra(rotina) {
@@ -648,11 +792,55 @@ const routes = [
     if (!body.series?.length && !body.cardios?.length) return badRequest("Registre pelo menos uma série ou um cardio.");
     const validas = new Set(achado.treino.exercicios.flatMap((e) => e.series.map((s) => s.id)));
     if ((body.series ?? []).some((s) => !validas.has(s.seriePrevistaId))) {
-      return badRequest("O treino mudou enquanto você treinava. Recarregue a página.");
+      return badRequest("Uma das séries não é deste treino. Recarregue a página.");
     }
     const sessao = registrar(body);
     save();
     return created({ id: sessao.id });
+  }],
+
+  // Histórico: do mais novo pro mais antigo, 20 por página
+  ["GET", /^\/aluno\/sessoes(?:\?pagina=(-?\d+))?$/, (m) => {
+    const pagina = Number(m[1] ?? 0);
+    if (pagina < 0) return badRequest("Página inválida.");
+    const todas = sessoesOrdenadas().reverse();
+    const inicio = pagina * TAMANHO_DA_PAGINA;
+    return ok({
+      sessoes: todas.slice(inicio, inicio + TAMANHO_DA_PAGINA).map(itemDoHistorico),
+      pagina,
+      temMais: todas.length > inicio + TAMANHO_DA_PAGINA,
+    });
+  }],
+
+  ["GET", /^\/aluno\/sessoes\/(\d+)$/, (m) => {
+    const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
+    return sessao ? ok(detalheDoHistorico(sessao)) : notFound("Treino não encontrado no seu histórico.");
+  }],
+
+  ["PUT", /^\/aluno\/sessoes\/(\d+)$/, (m, body) => {
+    const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
+    return sessao ? corrigirSessao(sessao, body) : notFound("Treino não encontrado no seu histórico.");
+  }],
+
+  ["DELETE", /^\/aluno\/sessoes\/(\d+)$/, (m) => {
+    const sessao = db.sessoes.find((s) => s.id === Number(m[1]));
+    if (!sessao) return notFound("Treino não encontrado no seu histórico.");
+    for (const feita of sessao.series) trocarCargaDoUltimoTreino(sessao, feita, feita.previstoCarga);
+    db.sessoes = db.sessoes.filter((s) => s !== sessao);
+    save();
+    return noContent();
+  }],
+
+  // Peso e medidas: da mais nova pra mais antiga; uma por dia (PUT cria ou substitui)
+  ["GET", /^\/aluno\/medidas$/, () => ok([...db.medidas].sort((a, b) => (a.data < b.data ? 1 : -1)))],
+
+  ["PUT", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m, body) => registrarMedida(m[1], body)],
+
+  ["DELETE", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) => {
+    if (!db.medidas.some((x) => x.data === m[1])) return notFound("Medida não encontrada.");
+    db.medidas = db.medidas.filter((x) => x.data !== m[1]);
+    save();
+    return noContent();
   }],
 
   // ----- Professora -----
@@ -774,10 +962,11 @@ const routes = [
         diasOcupados: rotina.treinos.filter((t) => t !== treino && t.diaSemana).map((t) => t.diaSemana),
       },
       exercicios: treino.exercicios.map((e) => ({
+        id: e.id,
         exercicio: e.exercicio,
         descansoSegundos: e.descansoSegundos,
         observacao: e.observacao,
-        series: e.series.map(({ tipo, repsMin, repsMax, carga, sobraAlvo }) => ({ tipo, repsMin, repsMax, carga, sobraAlvo })),
+        series: e.series.map(({ id, tipo, repsMin, repsMax, carga, sobraAlvo }) => ({ id, tipo, repsMin, repsMax, carga, sobraAlvo })),
       })),
       cardios: treino.cardios ?? [],
     });
@@ -791,7 +980,7 @@ const routes = [
     if (erro) return badRequest(erro);
     treino.nome = body.nome.trim();
     treino.diaSemana = rotina.tipoDivisao === "DIA_DA_SEMANA" ? body.diaSemana : null;
-    treino.exercicios = montarExercicios(body);
+    treino.exercicios = montarExercicios(body, treino.exercicios);
     treino.cardios = montarCardios(body);
     save();
     return noContent();

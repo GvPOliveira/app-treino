@@ -7,7 +7,7 @@ import {
   $, fromTemplate, fill, renderWeek, quando, quandoComHora, iniciais, paramNumero, toast, showError,
   OBJETIVOS, DIFICULDADES,
 } from "../ui.js";
-import { textoDaDor, textoDoCardio, textoDaProgressao } from "./professora-comum.js";
+import { textoDaDor, textoDoCardio, textoDaMudancaDeCarga, subiu } from "./professora-comum.js";
 
 const alunoId = paramNumero("id");
 const conteudo = $("#conteudo");
@@ -56,9 +56,9 @@ function renderUltimo(t) {
     fill(card, { dor: `${dor}.` });
     card.querySelector('[data-role="dor"]').classList.remove("is-hidden");
   }
-  for (const p of t.progressoes ?? []) {
-    const aviso = fromTemplate("tpl-progresso");
-    fill(aviso, { texto: textoDaProgressao(p) });
+  for (const m of t.mudancasDeCarga ?? []) {
+    const aviso = fromTemplate(subiu(m) ? "tpl-carga-subiu" : "tpl-carga-baixou");
+    fill(aviso, { texto: textoDaMudancaDeCarga(m) });
     card.append(aviso);
   }
   return card;

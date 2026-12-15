@@ -155,6 +155,89 @@ class TreinoProfessoraTest extends TesteDeIntegracao {
     }
 
     @Test
+    void editarComOsIdsAtualizaNoLugarEOAlunoFinalizaOTreinoQueComecou() throws Exception {
+        Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE.minusDays(10));
+        Treino b = rotina.getTreinos().get(1); // Supino (2 de trabalho) e Crucifixo (1 de trabalho)
+        var supino = b.getExercicios().get(0);
+        Long primeiraDoSupino = supino.getSeries().get(0).getId();
+        Long segundaDoSupino = supino.getSeries().get(1).getId();
+        Long serieDoCrucifixo = b.getExercicios().get(1).getSeries().getFirst().getId();
+
+        // O aluno abriu o treino B (tem os ids das séries no celular) e a professora edita no meio:
+        // Leg press novo em primeiro, Supino com carga nova e uma série a mais, Crucifixo sai
+        mvc.perform(put("/api/professor/treinos/{id}", b.getId()).with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nome": "Peito novo", "exercicios": [
+                                  {"exercicioId": %d, "series": [{"tipo": "TRABALHO", "repsMin": 10, "repsMax": 12}]},
+                                  {"id": %d, "exercicioId": %d, "descansoSegundos": 120, "series": [
+                                    {"id": %d, "tipo": "TRABALHO", "repsMin": 6, "repsMax": 8, "carga": 44},
+                                    {"id": %d, "tipo": "TRABALHO", "repsMin": 6, "repsMax": 8, "carga": 44},
+                                    {"tipo": "TRABALHO", "repsMin": 6, "repsMax": 8, "carga": 44}
+                                  ]}
+                                ]}
+                                """.formatted(legPress, supino.getId(), supino.getExercicio().getId(),
+                                primeiraDoSupino, segundaDoSupino)))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/professor/treinos/{id}", b.getId()).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.exercicios", hasSize(2)))
+                .andExpect(jsonPath("$.exercicios[0].exercicio.nome").value("Leg press"))
+                .andExpect(jsonPath("$.exercicios[1].id").value(supino.getId()))
+                .andExpect(jsonPath("$.exercicios[1].descansoSegundos").value(120))
+                .andExpect(jsonPath("$.exercicios[1].series", hasSize(3)))
+                .andExpect(jsonPath("$.exercicios[1].series[0].id").value(primeiraDoSupino))
+                .andExpect(jsonPath("$.exercicios[1].series[1].id").value(segundaDoSupino))
+                .andExpect(jsonPath("$.exercicios[1].series[1].carga").value(44.0))
+                .andExpect(jsonPath("$.exercicios[1].series[1].repsMax").value(8));
+
+        // Finalizar com as séries do Supino funciona: o id delas não mudou
+        mvc.perform(post("/api/aluno/sessoes").with(logadoComo(aluno)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"treinoId": %d, "series": [{"seriePrevistaId": %d, "carga": 44, "reps": 8}]}
+                                """.formatted(b.getId(), primeiraDoSupino)))
+                .andExpect(status().isCreated());
+        // A série que saiu do treino (Crucifixo) não existe mais
+        mvc.perform(post("/api/aluno/sessoes").with(logadoComo(aluno)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"treinoId": %d, "series": [{"seriePrevistaId": %d, "carga": 12, "reps": 12}]}
+                                """.formatted(b.getId(), serieDoCrucifixo)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void trocarOExercicioDoCatalogoOuMandarIdDeOutroTreinoCriaUmNovo() throws Exception {
+        Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE.minusDays(10));
+        Treino a = rotina.getTreinos().get(0);
+        Treino b = rotina.getTreinos().get(1);
+        var agachamento = a.getExercicios().getFirst();
+        Long serieDoAgachamento = agachamento.getSeries().get(1).getId();
+        Long serieDoSupino = b.getExercicios().getFirst().getSeries().getFirst().getId();
+
+        // Mesmo id do exercício, mas agora Leg press; e uma série com id do treino B
+        mvc.perform(put("/api/professor/treinos/{id}", a.getId()).with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nome": "Pernas", "exercicios": [
+                                  {"id": %d, "exercicioId": %d, "series": [
+                                    {"id": %d, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 100},
+                                    {"id": %d, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 100}
+                                  ]}
+                                ]}
+                                """.formatted(agachamento.getId(), legPress, serieDoAgachamento, serieDoSupino)))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/professor/treinos/{id}", a.getId()).with(logadoComo(professora)))
+                .andExpect(jsonPath("$.exercicios[0].exercicio.nome").value("Leg press"))
+                .andExpect(jsonPath("$.exercicios[0].id").value(org.hamcrest.Matchers.not(agachamento.getId().intValue())));
+        assertThat(jdbc.queryForObject("select count(*) from serie_prevista where id = ?", Integer.class,
+                serieDoAgachamento)).isZero();
+        // A série do treino B continua lá, intacta: um id de fora nunca muda outro treino
+        assertThat(jdbc.queryForObject("select exercicio_treino_id from serie_prevista where id = ?", Long.class,
+                serieDoSupino)).isEqualTo(b.getExercicios().getFirst().getId());
+        assertThat(jdbc.queryForObject("select carga from serie_prevista where id = ?", Double.class,
+                serieDoSupino)).isEqualTo(40.0);
+    }
+
+    @Test
     void removeTreinoQueNuncaFoiFeitoMasNaoOQueEstaNoHistorico() throws Exception {
         Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE.minusDays(10));
         Treino a = rotina.getTreinos().get(0);

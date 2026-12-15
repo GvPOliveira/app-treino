@@ -18,8 +18,10 @@ import java.time.DayOfWeek;
 import java.util.List;
 
 /**
- * Criar ou editar um treino. Na edição o treino é montado de novo com o que vier aqui:
- * a lista de exercícios substitui a anterior.
+ * Criar ou editar um treino. Na edição, a lista de exercícios e a de séries de cada um passam
+ * a ser exatamente as que vierem aqui. Exercício e série que já existem vêm com o {@code id}
+ * (o de {@code GET /api/professor/treinos/{id}}) e são atualizados no lugar, mantendo o id;
+ * sem id, entram como novos.
  */
 public record TreinoRequest(
         @NotBlank(message = "Dê um nome pro treino.")
@@ -42,6 +44,9 @@ public record TreinoRequest(
     }
 
     public record Exercicio(
+            /* Id do exercício dentro do treino, na edição. Nulo: exercício novo. */
+            Long id,
+
             @NotNull(message = "Escolha o exercício.")
             Long exercicioId,
 
@@ -58,6 +63,9 @@ public record TreinoRequest(
     }
 
     public record Serie(
+            /* Id da série, na edição. Nulo: série nova. */
+            Long id,
+
             @NotNull(message = "Informe o tipo de cada série.")
             TipoSerie tipo,
 

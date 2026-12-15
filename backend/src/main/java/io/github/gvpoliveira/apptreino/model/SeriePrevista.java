@@ -53,14 +53,44 @@ public class SeriePrevista {
     }
 
     /**
-     * O aluno fez mais carga do que a professora estipulou: a nova carga vira o estipulado,
-     * e o próximo treino já sugere ela. Só séries de trabalho com carga (aquecimento varia
-     * de um dia pro outro, e série sem carga não tem o que subir). Carga menor não muda nada.
+     * A carga prevista acompanha a do último treino, pra cima ou pra baixo: a professora sugere a
+     * carga de partida, e depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e
+     * às vezes a sugestão dela estava alta demais). O próximo treino já sugere a carga da última vez.
+     * <p>
+     * Só séries de trabalho com carga: aquecimento varia de um dia pro outro, e série sem carga
+     * (prancha, barra fixa) não tem o que acompanhar.
      */
-    public void progredirCarga(double feita) {
-        if (tipo == TipoSerie.TRABALHO && carga != null && feita > carga) {
+    public void acompanharCarga(double feita) {
+        if (tipo == TipoSerie.TRABALHO && carga != null) {
             carga = feita;
         }
+    }
+
+    /**
+     * O último treino com esta série foi corrigido ou excluído no histórico: a carga prevista, que
+     * veio dele, passa a ser {@code nova} (a carga corrigida, ou a que valia antes dele).
+     * <p>
+     * Só se ela ainda for a que esse treino colocou. Se a professora mudou a carga depois, a dela
+     * fica: quem decidiu por último vale. Quem garante que o treino é o último é quem chama
+     * (ver SessaoRepository.seriesComTreinoDepois).
+     *
+     * @param registrada a carga que o treino tinha registrado
+     * @param nova       a carga que a prevista deve ter agora
+     */
+    public void trocarCargaDoUltimoTreino(double registrada, Double nova) {
+        if (tipo == TipoSerie.TRABALHO && carga != null && nova != null && carga == registrada) {
+            carga = nova;
+        }
+    }
+
+    // Só a edição do treino (ExercicioTreino.editarSeries) muda a série: no lugar, com o mesmo id
+    void editar(int ordem, TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
+        this.ordem = ordem;
+        this.tipo = tipo;
+        this.repsMin = repsMin;
+        this.repsMax = repsMax;
+        this.carga = carga;
+        this.sobraAlvo = sobraAlvo;
     }
 
     public Long getId() {

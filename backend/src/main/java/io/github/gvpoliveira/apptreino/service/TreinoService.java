@@ -58,7 +58,7 @@ public class TreinoService {
         DayOfWeek dia = diaValidado(rotina, null, dados.diaSemana());
 
         Treino treino = rotina.adicionarTreino(rotina.proximaLetra(), dados.nome().strip(), dia);
-        montarExercicios(treino, dados.exercicios());
+        treino.editarExercicios(exercicios(dados.exercicios()));
         treino.trocarCardios(cardios(dados));
         // saveAndFlush pra o banco gerar o id do treino novo agora (o cascade salva tudo pela rotina)
         treinoRepository.saveAndFlush(treino);
@@ -77,11 +77,11 @@ public class TreinoService {
                 .toList();
 
         List<TreinoEdicaoResponse.Exercicio> exercicios = treino.getExercicios().stream()
-                .map(et -> new TreinoEdicaoResponse.Exercicio(
+                .map(et -> new TreinoEdicaoResponse.Exercicio(et.getId(),
                         ExercicioCatalogoResponse.de(et.getExercicio()), et.getDescansoSegundos(), et.getObservacao(),
                         et.getSeries().stream()
-                                .map(s -> new TreinoEdicaoResponse.Serie(s.getTipo(), s.getRepsMin(), s.getRepsMax(),
-                                        s.getCarga(), s.getSobraAlvo()))
+                                .map(s -> new TreinoEdicaoResponse.Serie(s.getId(), s.getTipo(), s.getRepsMin(),
+                                        s.getRepsMax(), s.getCarga(), s.getSobraAlvo()))
                                 .toList()))
                 .toList();
 
@@ -92,16 +92,16 @@ public class TreinoService {
     }
 
     /**
-     * Monta o treino de novo com o que veio. Se o aluno estiver no meio deste treino
-     * quando a professora salvar, ele recebe "recarregue a página" ao finalizar: as séries
-     * antigas deixam de existir. O histórico dele não muda.
+     * Atualiza o treino no lugar: exercícios e séries que continuam mantêm o id (ver
+     * {@link Treino#editarExercicios}). Assim, se o aluno estiver no meio deste treino, ou tiver
+     * um treino guardado no celular sem internet, ele consegue finalizar normalmente. Só uma
+     * série que a professora tirou do treino deixa de existir. O histórico dele não muda.
      */
     @Transactional
     public void editar(Long professoraId, Long treinoId, TreinoRequest dados) {
         Treino treino = treinoDaProfessora(professoraId, treinoId);
         treino.editar(dados.nome().strip(), diaValidado(treino.getRotina(), treino, dados.diaSemana()));
-        treino.limparExercicios();
-        montarExercicios(treino, dados.exercicios());
+        treino.editarExercicios(exercicios(dados.exercicios()));
         treino.trocarCardios(cardios(dados));
     }
 
@@ -146,8 +146,8 @@ public class TreinoService {
         return dia;
     }
 
-    private void montarExercicios(Treino treino, List<TreinoRequest.Exercicio> exercicios) {
-        // Uma consulta só pra todos os exercícios do catálogo usados no treino
+    /** Troca os ids do catálogo pelos exercícios do banco (uma consulta só pra todos). */
+    private List<Treino.DadosExercicio> exercicios(List<TreinoRequest.Exercicio> exercicios) {
         List<Long> ids = exercicios.stream().map(TreinoRequest.Exercicio::exercicioId).distinct().toList();
         Map<Long, Exercicio> catalogo = exercicioRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Exercicio::getId, Function.identity()));
@@ -155,13 +155,13 @@ public class TreinoService {
             throw new RegraDeNegocioException("Um dos exercícios não existe mais no catálogo. Recarregue a página.");
         }
 
-        for (TreinoRequest.Exercicio dados : exercicios) {
-            ExercicioTreino exercicio = treino.adicionarExercicio(catalogo.get(dados.exercicioId()),
-                    dados.descansoSegundos(), Textos.ouNulo(dados.observacao()));
-            for (TreinoRequest.Serie serie : dados.series()) {
-                exercicio.adicionarSerie(serie.tipo(), serie.repsMin(), serie.repsMax(), serie.carga(),
-                        serie.sobraAlvo());
-            }
-        }
+        return exercicios.stream()
+                .map(dados -> new Treino.DadosExercicio(dados.id(), catalogo.get(dados.exercicioId()),
+                        dados.descansoSegundos(), Textos.ouNulo(dados.observacao()),
+                        dados.series().stream()
+                                .map(serie -> new ExercicioTreino.DadosSerie(serie.id(), serie.tipo(), serie.repsMin(),
+                                        serie.repsMax(), serie.carga(), serie.sobraAlvo()))
+                                .toList()))
+                .toList();
     }
 }

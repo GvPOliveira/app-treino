@@ -21,10 +21,12 @@ public record TreinoEdicaoResponse(
                             List<DayOfWeek> diasOcupados) {
     }
 
-    public record Exercicio(ExercicioCatalogoResponse exercicio, Integer descansoSegundos, String observacao,
+    /** {@code id}: o do exercício dentro do treino, que a edição devolve pra manter o mesmo. */
+    public record Exercicio(Long id, ExercicioCatalogoResponse exercicio, Integer descansoSegundos, String observacao,
                             List<Serie> series) {
     }
 
-    public record Serie(TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
+    /** {@code id}: o da série, que a edição devolve pra manter a mesma. */
+    public record Serie(Long id, TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
     }
 }

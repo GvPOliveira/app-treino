@@ -19,13 +19,17 @@ export function textoDaDor(dor) {
 // O texto do cardio é o mesmo nas telas do aluno e da professora: fica no ui.js
 export { textoDoCardio };
 
-// Selos de um treino registrado: dor (amarelo) e progressão de carga (verde).
-// O aviso de "pode subir a carga" é só do aluno; aqui aparece quando ele de fato subiu.
+// Selos de um treino registrado: dor (amarelo) e mudança de carga (verde quando subiu, cinza quando baixou).
+// O aviso de "pode subir a carga" é só do aluno; aqui aparece o que ele de fato fez.
+export const subiu = (m) => m.para > m.de;
+
 export function tagsDoTreino(treino) {
   const tags = [];
   const dor = textoDaDor(treino.dor);
   if (dor) tags.push(badge(dor, "warn"));
-  for (const p of treino.progressoes ?? []) tags.push(badge(`Subiu a carga: ${p.exercicio}`, "ok"));
+  for (const m of treino.mudancasDeCarga ?? []) {
+    tags.push(subiu(m) ? badge(`Subiu a carga: ${m.exercicio}`, "ok") : badge(`Baixou a carga: ${m.exercicio}`, "neutral"));
+  }
   return tags;
 }
 
@@ -45,6 +49,6 @@ export function textoDaDivisao(tipoDivisao, metaSemanal) {
 }
 
 // "Supino: de 40 para 42,5 kg" (com "por halter" quando é o caso)
-export function textoDaProgressao(p) {
-  return `${p.exercicio}: de ${num(p.de)} para ${num(p.para)} kg${p.cargaPorHalter ? " por halter" : ""}.`;
+export function textoDaMudancaDeCarga(m) {
+  return `${m.exercicio}: de ${num(m.de)} para ${num(m.para)} kg${m.cargaPorHalter ? " por halter" : ""}.`;
 }
