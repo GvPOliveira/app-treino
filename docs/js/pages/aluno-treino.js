@@ -507,6 +507,32 @@ form.addEventListener("click", (ev) => {
   pararDescanso();
 });
 
+// ---------- Conferência da carga antes de finalizar ----------
+// Carga acima da prevista numa série de trabalho vira a nova carga prevista (o próximo treino já
+// sugere ela). Então um erro de digitação, como 120 no lugar de 12, mudaria o treino montado pela
+// professora. Antes de enviar, a tela pede pra conferir os saltos grandes.
+const SALTO_GRANDE = 1.5;   // 50% acima do previsto...
+const SALTO_MINIMO_KG = 5;  // ...e pelo menos 5 kg a mais (de 2 pra 4 kg num halter é normal)
+
+function cargasPraConferir(series) {
+  const previstas = new Map(treino.exercicios.flatMap((ex) => ex.series.map((s) => [s.id, { ex, s }])));
+  const avisos = new Map(); // um aviso por exercício
+  for (const feita of series) {
+    const achada = previstas.get(feita.seriePrevistaId);
+    if (!achada || avisos.has(achada.ex.id)) continue;
+    const { ex, s } = achada;
+    // Sem carga prevista (ex.: peso do corpo), compara com a última vez
+    const base = s.carga ?? ex.ultimaExecucao?.carga;
+    if (!base) continue;
+    if (feita.carga > base * SALTO_GRANDE && feita.carga - base >= SALTO_MINIMO_KG) {
+      const halter = ex.cargaPorHalter ? " por halter" : "";
+      const comparado = s.carga != null ? "previsto" : "última vez";
+      avisos.set(ex.id, `• ${ex.nome}: ${num(feita.carga)} kg${halter} (${comparado}: ${num(base)} kg)`);
+    }
+  }
+  return [...avisos.values()];
+}
+
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
 
@@ -526,6 +552,12 @@ form.addEventListener("submit", async (ev) => {
   }
   if (!series.length && !cardios.length) {
     return mostrarErro("Marque pelo menos uma série ou um cardio como feito antes de finalizar.");
+  }
+
+  const conferir = cargasPraConferir(series);
+  if (conferir.length && !confirm(`Confira a carga antes de finalizar:\n\n${conferir.join("\n")}\n\n`
+      + "Carga acima da prevista vira a nova carga do seu treino. Está certo?")) {
+    return mostrarErro("Corrija a carga e toque em Finalizar treino de novo.");
   }
 
   const dor = Number($("#dor").value);

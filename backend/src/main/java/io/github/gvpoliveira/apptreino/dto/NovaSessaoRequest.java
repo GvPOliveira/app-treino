@@ -58,6 +58,7 @@ public record NovaSessaoRequest(
 
             @NotNull(message = "Informe a carga de todas as séries feitas.")
             @PositiveOrZero(message = "A carga não pode ser negativa.")
+            @Max(value = 1000, message = "A carga pode ser de no máximo 1000 kg.")
             Double carga,
 
             @NotNull(message = "Informe as repetições de todas as séries feitas.")

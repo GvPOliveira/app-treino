@@ -155,7 +155,7 @@ Registra um treino feito. Responde `201` com `{ "id": 503 }`, ou `200` com o mes
 Validações (`400` com mensagem):
 
 - pelo menos uma série ou um cardio;
-- `carga` ≥ 0 e `reps` ≥ 0 em toda série;
+- `carga` de 0 a 1000 e `reps` ≥ 0 em toda série;
 - cardio com `minutos`; `velocidadeKmh`, `inclinacao`, `nivel` e `distanciaKm` são opcionais (cada aparelho usa só alguns);
 - `dor.nivel` de 0 a 10; `outroLocal` até 60 caracteres; `observacao` até 1000;
 - o treino tem que ser da rotina ativa do aluno (`"Treino inválido."`);
@@ -166,6 +166,8 @@ Validações (`400` com mensagem):
 O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) junto com cada série feita, pra que editar o treino depois não mude o histórico.
 
 Carga maior que a estipulada numa série de trabalho vira o novo estipulado dessa série: o próximo treino já sugere ela, e a professora vê a progressão no resumo do treino (`progressoes`). Carga menor não muda nada.
+
+Como um erro de digitação (120 no lugar de 12) mudaria o estipulado, a tela do treino pede confirmação antes de enviar quando a carga passa de 50% acima da prevista (e de pelo menos 5 kg a mais). Se passar mesmo assim, o aluno corrige no histórico (`PUT /api/aluno/sessoes/{id}`), que desfaz a progressão.
 
 ### `POST /api/aluno/descanso`
 

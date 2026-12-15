@@ -157,6 +157,8 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                         "Informe o treino."),
                 Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": -1, \"reps\": 10 } ] }",
                         "A carga não pode ser negativa."),
+                Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 1200, \"reps\": 10 } ] }",
+                        "A carga pode ser de no máximo 1000 kg."),
                 Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"carga\": 40, \"reps\": -1 } ] }",
                         "As repetições não podem ser negativas."),
                 Arguments.of("{ \"treinoId\": %1$d, \"series\": [ { \"seriePrevistaId\": %2$d, \"reps\": 10 } ] }",
