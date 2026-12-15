@@ -238,6 +238,33 @@ Validações (`400`): as mesmas de carga, repetições, cardio, dor e observaç�
 
 Exclui um treino do histórico, com as séries, o cardio e a dor. Responde `204`; `404` se não for do aluno. Como na correção, desfaz as subidas de carga que esse treino causou (se ainda valem).
 
+### `GET /api/aluno/medidas`
+
+Peso e medidas do aluno logado, da mais nova pra mais antiga. Sem paginação: pesando toda semana são umas 50 por ano, e o gráfico usa todas. O que não foi medido vem `null`.
+
+```json
+[
+  { "data": "2026-12-14", "pesoKg": 79.2, "gorduraPercentual": 18.5, "cinturaCm": 85, "abdomenCm": 89,
+    "quadrilCm": null, "peitoCm": null, "bracoCm": 36, "coxaCm": null, "panturrilhaCm": null }
+]
+```
+
+### `PUT /api/aluno/medidas/{data}`
+
+Registra a medida do dia (`data` no formato `2026-12-14`). Uma por dia: se o dia já tem medida, substitui inteira (campo que não vier fica `null`). Responde `201` quando cria e `200` quando substitui, com a medida gravada no corpo.
+
+É `PUT`, e não `POST`, porque o endereço identifica a medida (o aluno e o dia) e repetir o pedido dá o mesmo resultado.
+
+```json
+{ "pesoKg": 79.2, "gorduraPercentual": 18.5, "cinturaCm": 85 }
+```
+
+Validações (`400`): pelo menos um valor; peso de 20 a 400 kg; gordura de 1% a 75%; circunferências de 10 a 250 cm; a data não pode ser no futuro; data fora do formato. As faixas são largas de propósito: servem pra pegar erro de digitação (78 virou 780).
+
+### `DELETE /api/aluno/medidas/{data}`
+
+Exclui a medida do dia. `204`; `404` se não existir.
+
 ### `POST /api/aluno/descanso`
 
 Começou um descanso: o backend manda uma notificação para os aparelhos inscritos do aluno daqui a `segundos`. Responde `204`. Cada aluno tem no máximo um aviso pendente: um novo substitui o anterior.

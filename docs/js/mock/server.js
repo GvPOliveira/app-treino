@@ -128,7 +128,14 @@ function seed() {
     treinos: [treinoA, treinoB, treinoC],
   };
 
-  db = { usuario: null, catalogo, rotinas: [rotina], sessoes: [] };
+  // Peso toda semana, e as medidas (cm) uma vez por mês
+  const medidas = [[35, 81.2, 20, 88], [28, 80.6, null, null], [21, 80.1, null, null], [14, 80.4, null, null],
+    [7, 79.6, null, null], [1, 79.2, 18.5, 85]].map(([dias, pesoKg, gorduraPercentual, cinturaCm]) => ({
+    data: daysAgo(dias), pesoKg, gorduraPercentual, cinturaCm, abdomenCm: cinturaCm && cinturaCm + 4,
+    quadrilCm: null, peitoCm: null, bracoCm: cinturaCm && 36, coxaCm: null, panturrilhaCm: null,
+  }));
+
+  db = { usuario: null, catalogo, rotinas: [rotina], sessoes: [], medidas };
 
   // Sessões antigas: uma do B (pra ter "última vez") e uma do A (o último feito)
   const feitas = (treino, ajuste = () => null) => treino.exercicios.flatMap((e) =>
@@ -298,6 +305,7 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved) {
       nextId = saved.nextId;
+      saved.medidas ??= [];
       return saved;
     }
   } catch { /* sem localStorage: usa os dados iniciais em memória */ }
@@ -553,6 +561,32 @@ function corrigirSessao(sessao, body) {
   return noContent();
 }
 
+// ---------- Peso e medidas (no backend: MedidaService) ----------
+
+const CAMPOS_MEDIDA = ["pesoKg", "gorduraPercentual", "cinturaCm", "abdomenCm", "quadrilCm", "peitoCm", "bracoCm", "coxaCm", "panturrilhaCm"];
+const FAIXAS_MEDIDA = {
+  pesoKg: [20, 400, "O peso vai de 20 a 400 kg."],
+  gorduraPercentual: [1, 75, "A gordura vai de 1% a 75%."],
+};
+const FAIXA_CM = [10, 250, "As medidas vão de 10 a 250 cm."];
+
+function registrarMedida(data, body) {
+  if (data > isoLocal(new Date())) return badRequest("A data da medida não pode ser no futuro.");
+  const medida = { data };
+  for (const campo of CAMPOS_MEDIDA) {
+    const valor = body?.[campo] ?? null;
+    const [min, max, mensagem] = FAIXAS_MEDIDA[campo] ?? FAIXA_CM;
+    if (valor != null && (valor < min || valor > max)) return badRequest(mensagem);
+    medida[campo] = valor;
+  }
+  if (CAMPOS_MEDIDA.every((c) => medida[c] == null)) return badRequest("Preencha pelo menos uma medida.");
+  const i = db.medidas.findIndex((m) => m.data === data);
+  if (i >= 0) db.medidas[i] = medida;
+  else db.medidas.push(medida);
+  save();
+  return i >= 0 ? ok(medida) : created(medida);
+}
+
 function resumo(sessao) {
   return {
     id: sessao.id,
@@ -789,6 +823,18 @@ const routes = [
     if (!sessao) return notFound("Treino não encontrado no seu histórico.");
     sessao.series.forEach(desfazerProgressao);
     db.sessoes = db.sessoes.filter((s) => s !== sessao);
+    save();
+    return noContent();
+  }],
+
+  // Peso e medidas: da mais nova pra mais antiga; uma por dia (PUT cria ou substitui)
+  ["GET", /^\/aluno\/medidas$/, () => ok([...db.medidas].sort((a, b) => (a.data < b.data ? 1 : -1)))],
+
+  ["PUT", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m, body) => registrarMedida(m[1], body)],
+
+  ["DELETE", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) => {
+    if (!db.medidas.some((x) => x.data === m[1])) return notFound("Medida não encontrada.");
+    db.medidas = db.medidas.filter((x) => x.data !== m[1]);
     save();
     return noContent();
   }],
