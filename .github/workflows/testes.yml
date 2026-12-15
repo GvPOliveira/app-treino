@@ -1,0 +1,45 @@
+# Roda todos os testes do backend a cada pull request e a cada push na main.
+#
+# Por que: o Render publica a main sozinho, então a main é produção. Com o pull request
+# só entrando depois deste workflow passar, um erro aparece aqui, e não no app em uso.
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # PostgreSQL só para os testes, com o mesmo usuário, senha e banco do
+    # application-test.properties (o mesmo PostgreSQL 17 do compose.yaml)
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app_treino
+          POSTGRES_PASSWORD: app_treino
+          POSTGRES_DB: app_treino_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_treino"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven # guarda as dependências do Maven entre uma execução e outra
+
+      - name: Rodar os testes
+        working-directory: backend
+        run: ./mvnw -B test
