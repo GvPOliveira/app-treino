@@ -63,6 +63,16 @@ public class SeriePrevista {
         }
     }
 
+    // Só a edição do treino (ExercicioTreino.editarSeries) muda a série: no lugar, com o mesmo id
+    void editar(int ordem, TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
+        this.ordem = ordem;
+        this.tipo = tipo;
+        this.repsMin = repsMin;
+        this.repsMax = repsMax;
+        this.carga = carga;
+        this.sobraAlvo = sobraAlvo;
+    }
+
     public Long getId() {
         return id;
     }

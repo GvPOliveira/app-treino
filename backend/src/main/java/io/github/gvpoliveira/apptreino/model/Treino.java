@@ -19,7 +19,10 @@ import jakarta.persistence.OrderColumn;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /** Um treino da rotina (ex.: "Treino A: pernas"), com os exercícios em ordem. */
 @Entity
@@ -77,13 +80,45 @@ public class Treino {
         this.diaSemana = diaSemana;
     }
 
+    /** Um exercício como a professora mandou na edição. {@code id} nulo quer dizer exercício novo. */
+    public record DadosExercicio(Long id, Exercicio exercicio, Integer descansoSegundos, String observacao,
+                                 List<ExercicioTreino.DadosSerie> series) {
+    }
+
     /**
-     * Tira todos os exercícios, pra montar o treino de novo do zero. As séries vão junto
-     * (cascade). O histórico do aluno não muda: cada série feita guarda uma cópia do
-     * previsto, e o banco só apaga o vínculo (serie_prevista_id fica nulo).
+     * Os exercícios passam a ser exatamente estes, nesta ordem. Mesma regra das séries
+     * ({@link ExercicioTreino#editarSeries}): o que já existe é atualizado no lugar e mantém o id;
+     * o que não veio sai do banco, com as séries (cascade).
+     * <p>
+     * Um exercício só continua o mesmo se continuar apontando pro mesmo exercício do catálogo:
+     * trocar Supino por Leg press é outro exercício, e as séries antigas não valem pra ele.
+     * <p>
+     * O histórico do aluno não muda: cada série feita guarda uma cópia do previsto, e se a
+     * série prevista sair, o banco só apaga o vínculo (serie_prevista_id fica nulo).
      */
-    public void limparExercicios() {
+    public void editarExercicios(List<DadosExercicio> dados) {
+        Map<Long, ExercicioTreino> atuais = new HashMap<>();
+        for (ExercicioTreino exercicio : exercicios) {
+            atuais.put(exercicio.getId(), exercicio);
+        }
+
+        List<ExercicioTreino> novos = new ArrayList<>();
+        for (DadosExercicio d : dados) {
+            int ordem = novos.size() + 1;
+            ExercicioTreino exercicio = d.id() == null ? null : atuais.remove(d.id());
+            if (exercicio != null && !Objects.equals(exercicio.getExercicio().getId(), d.exercicio().getId())) {
+                exercicio = null; // trocou o exercício do catálogo: o antigo sai e entra um novo
+            }
+            if (exercicio == null) {
+                exercicio = new ExercicioTreino(this, d.exercicio(), ordem, d.descansoSegundos(), d.observacao());
+            } else {
+                exercicio.editar(ordem, d.descansoSegundos(), d.observacao());
+            }
+            exercicio.editarSeries(d.series());
+            novos.add(exercicio);
+        }
         exercicios.clear();
+        exercicios.addAll(novos);
     }
 
     /** Troca o cardio do treino pelo que veio (na edição ele é montado de novo, como os exercícios). */

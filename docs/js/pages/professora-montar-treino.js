@@ -71,14 +71,20 @@ const TIPOS = {
 
 // ---------- Estado ----------
 
+// id: o da série no banco (null = nova). Na edição ele volta pro backend, que atualiza a série
+// no lugar em vez de criar outra: assim o aluno que estiver no meio do treino não perde nada.
 function serie(tipo = "TRABALHO", repsMin = 10, repsMax = 12) {
   // carga fica como texto enquanto ela digita ("22,5"); vira número só ao salvar
-  return { tipo, repsMin, repsMax, carga: "", sobraAlvo: null };
+  return { id: null, tipo, repsMin, repsMax, carga: "", sobraAlvo: null };
 }
+
+// Cópia de uma série pra criar outra: a cópia é uma série nova, então sem o id
+const copiaDaSerie = (s) => ({ ...s, id: null });
 
 function novoExercicio(ex) {
   const anterior = exercicios.at(-1);
   return {
+    id: null,
     exercicio: ex,
     descansoSegundos: anterior?.descansoSegundos ?? 60,
     observacao: "",
@@ -88,6 +94,7 @@ function novoExercicio(ex) {
 
 function doServidor(e) {
   return {
+    id: e.id,
     exercicio: e.exercicio,
     descansoSegundos: e.descansoSegundos,
     observacao: e.observacao ?? "",
@@ -348,7 +355,7 @@ function aoClicar(ev) {
       // Aquecimento entra depois do último aquecimento (antes das séries de trabalho),
       // copiando o último aquecimento; sem nenhum, uma série leve de 12 a 15
       const ultimoAq = item.series.findLastIndex((x) => x.tipo === "AQUECIMENTO");
-      const nova = ultimoAq >= 0 ? { ...item.series[ultimoAq] } : { ...serie("AQUECIMENTO", 12, 15) };
+      const nova = ultimoAq >= 0 ? copiaDaSerie(item.series[ultimoAq]) : serie("AQUECIMENTO", 12, 15);
       const k = ultimoAq + 1;
       item.series.splice(k, 0, nova);
       renderExercicios({ indice: i, seletor: `[data-serie="${k}"] [data-input="repsMin"]` });
@@ -357,7 +364,7 @@ function aoClicar(ev) {
     case "adicionar-trabalho": {
       // Trabalho vai pro fim, copiando a última de trabalho: normalmente é só mais uma igual
       const ultimaTr = item.series.findLast((x) => x.tipo === "TRABALHO");
-      item.series.push(ultimaTr ? { ...ultimaTr } : serie());
+      item.series.push(ultimaTr ? copiaDaSerie(ultimaTr) : serie());
       const k = item.series.length - 1;
       renderExercicios({ indice: i, seletor: `[data-serie="${k}"] [data-input="repsMin"]` });
       break;
@@ -491,9 +498,10 @@ function corpoDoTreino() {
       if (s.repsMin == null || s.repsMax == null) return { erro: `Preencha as repetições de todas as séries de ${nomeEx}.` };
       const carga = parseNum(s.carga);
       if (String(s.carga).trim() !== "" && carga == null) return { erro: `A carga de ${nomeEx} não é um número.` };
-      series.push({ tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga, sobraAlvo: s.sobraAlvo });
+      series.push({ id: s.id ?? null, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga, sobraAlvo: s.sobraAlvo });
     }
     lista.push({
+      id: item.id ?? null,
       exercicioId: item.exercicio.id,
       descansoSegundos: item.descansoSegundos,
       observacao: item.observacao,

@@ -410,10 +410,11 @@ O treino para editar, com os dias já usados pelos outros treinos da rotina.
   },
   "exercicios": [
     {
+      "id": 1007,
       "exercicio": { "id": 1, "nome": "Supino reto com barra", "grupoMuscular": "Peito", "cargaPorHalter": false },
       "descansoSegundos": 90,
       "observacao": "Se bater 10 em todas, sobe 2 kg",
-      "series": [{ "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 40, "sobraAlvo": 2 }]
+      "series": [{ "id": 1008, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 40, "sobraAlvo": 2 }]
     }
   ],
   "cardios": [{ "momento": "DEPOIS", "tipo": "ESCADA", "minutos": 15, "velocidadeKmh": null, "inclinacao": null,
@@ -423,7 +424,32 @@ O treino para editar, com os dias já usados pelos outros treinos da rotina.
 
 ### `PUT /api/professor/treinos/{id}`
 
-Mesmo corpo do `POST`; substitui os exercícios, as séries e o cardio. Responde `204`. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
+Mesmo corpo do `POST`, com um campo a mais: o `id` de cada exercício e de cada série que já existem (os que o `GET` devolve). Responde `204`.
+
+```json
+{
+  "nome": "Treino B: peito e tríceps",
+  "exercicios": [
+    {
+      "id": 1007, "exercicioId": 1, "descansoSegundos": 90, "observacao": null,
+      "series": [
+        { "id": 1008, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 42, "sobraAlvo": 2 },
+        { "id": null, "tipo": "TRABALHO", "repsMin": 8, "repsMax": 10, "carga": 42, "sobraAlvo": 2 }
+      ]
+    }
+  ]
+}
+```
+
+Os exercícios e as séries passam a ser exatamente os da lista, na ordem da lista:
+
+- com `id` de um que já existe neste treino: é **atualizado no lugar e mantém o id**;
+- sem `id` (ou com um `id` que não é deste treino): entra como novo;
+- o que não veio na lista sai do treino. O cardio é sempre trocado pelo que veio.
+
+Um exercício só mantém o id se continuar apontando para o mesmo `exercicioId`: trocar o exercício do catálogo cria um novo, com séries novas.
+
+Manter os ids é o que deixa o aluno finalizar um treino que começou antes da edição: o rascunho no celular e o treino guardado sem internet apontam para o id de cada série. Só uma série que a professora tirou do treino deixa de ser aceita. O histórico do aluno não muda, porque cada série feita guarda uma cópia do que estava previsto.
 
 ### `DELETE /api/professor/treinos/{id}`
 

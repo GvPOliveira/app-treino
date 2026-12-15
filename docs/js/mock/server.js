@@ -540,16 +540,30 @@ function montarCardios(body) {
   }));
 }
 
-function montarExercicios(body) {
-  return body.exercicios.map((e) => ({
-    id: id(),
-    exercicio: db.catalogo.find((c) => c.id === e.exercicioId),
-    descansoSegundos: e.descansoSegundos ?? null,
-    observacao: e.observacao?.trim() || null,
-    series: e.series.map((s, i) => ({
-      id: id(), ordem: i + 1, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga: s.carga ?? null, sobraAlvo: s.sobraAlvo ?? null,
-    })),
-  }));
+// Exercício e série que já existem (mesmo id) continuam com o mesmo id; sem id, ou com id
+// que não é deste treino, entram como novos (no backend: Treino.editarExercicios)
+function montarExercicios(body, atuais = []) {
+  const exerciciosAtuais = new Map(atuais.map((e) => [e.id, e]));
+  return body.exercicios.map((e) => {
+    let atual = e.id != null ? exerciciosAtuais.get(e.id) : null;
+    exerciciosAtuais.delete(e.id);
+    if (atual && atual.exercicio.id !== e.exercicioId) atual = null; // trocou o exercício do catálogo
+    const seriesAtuais = new Map((atual?.series ?? []).map((s) => [s.id, s]));
+    return {
+      id: atual ? atual.id : id(),
+      exercicio: db.catalogo.find((c) => c.id === e.exercicioId),
+      descansoSegundos: e.descansoSegundos ?? null,
+      observacao: e.observacao?.trim() || null,
+      series: e.series.map((s, i) => {
+        const mesma = s.id != null && seriesAtuais.has(s.id);
+        seriesAtuais.delete(s.id);
+        return {
+          id: mesma ? s.id : id(), ordem: i + 1, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax,
+          carga: s.carga ?? null, sobraAlvo: s.sobraAlvo ?? null,
+        };
+      }),
+    };
+  });
 }
 
 function proximaLetra(rotina) {
@@ -648,7 +662,7 @@ const routes = [
     if (!body.series?.length && !body.cardios?.length) return badRequest("Registre pelo menos uma série ou um cardio.");
     const validas = new Set(achado.treino.exercicios.flatMap((e) => e.series.map((s) => s.id)));
     if ((body.series ?? []).some((s) => !validas.has(s.seriePrevistaId))) {
-      return badRequest("O treino mudou enquanto você treinava. Recarregue a página.");
+      return badRequest("Uma das séries não é deste treino. Recarregue a página.");
     }
     const sessao = registrar(body);
     save();
@@ -774,10 +788,11 @@ const routes = [
         diasOcupados: rotina.treinos.filter((t) => t !== treino && t.diaSemana).map((t) => t.diaSemana),
       },
       exercicios: treino.exercicios.map((e) => ({
+        id: e.id,
         exercicio: e.exercicio,
         descansoSegundos: e.descansoSegundos,
         observacao: e.observacao,
-        series: e.series.map(({ tipo, repsMin, repsMax, carga, sobraAlvo }) => ({ tipo, repsMin, repsMax, carga, sobraAlvo })),
+        series: e.series.map(({ id, tipo, repsMin, repsMax, carga, sobraAlvo }) => ({ id, tipo, repsMin, repsMax, carga, sobraAlvo })),
       })),
       cardios: treino.cardios ?? [],
     });
@@ -791,7 +806,7 @@ const routes = [
     if (erro) return badRequest(erro);
     treino.nome = body.nome.trim();
     treino.diaSemana = rotina.tipoDivisao === "DIA_DA_SEMANA" ? body.diaSemana : null;
-    treino.exercicios = montarExercicios(body);
+    treino.exercicios = montarExercicios(body, treino.exercicios);
     treino.cardios = montarCardios(body);
     save();
     return noContent();
