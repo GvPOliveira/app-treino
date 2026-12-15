@@ -74,6 +74,27 @@ public class SerieFeita {
         this.previstoSobraAlvo = prevista.getSobraAlvo();
     }
 
+    /**
+     * Corrige o que o aluno registrou. Se a carga mudou, a carga prevista acompanha: desfaz a subida
+     * que a carga errada causou e aplica a regra de progressão de novo com a carga certa.
+     */
+    public void corrigir(double carga, int reps, Integer sobra) {
+        if (seriePrevista != null && carga != this.carga) {
+            seriePrevista.desfazerProgressao(this.carga, previstoCarga);
+            seriePrevista.progredirCarga(carga);
+        }
+        this.carga = carga;
+        this.reps = reps;
+        this.sobra = sobra;
+    }
+
+    /** A série vai sair do histórico: a subida de carga que ela causou, se ainda vale, é desfeita. */
+    void desfazerProgressao() {
+        if (seriePrevista != null) {
+            seriePrevista.desfazerProgressao(carga, previstoCarga);
+        }
+    }
+
     public Long getId() {
         return id;
     }

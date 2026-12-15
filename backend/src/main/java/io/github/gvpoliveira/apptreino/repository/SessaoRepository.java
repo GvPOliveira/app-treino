@@ -3,6 +3,8 @@ package io.github.gvpoliveira.apptreino.repository;
 import io.github.gvpoliveira.apptreino.model.Sessao;
 import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -17,6 +19,15 @@ public interface SessaoRepository extends JpaRepository<Sessao, Long> {
     boolean existsByAlunoIdAndData(Long alunoId, LocalDate data);
 
     Optional<Sessao> findByAlunoIdAndIdCliente(Long alunoId, UUID idCliente);
+
+    /** A sessão só se for deste aluno: trocar o id na URL não abre o treino de outra pessoa. */
+    Optional<Sessao> findByIdAndAlunoId(Long id, Long alunoId);
+
+    /**
+     * Uma página do histórico, do mais novo pro mais antigo. Slice (e não Page) porque a tela só
+     * precisa saber se tem mais: o Page faria também um "select count(*)" a cada página.
+     */
+    Slice<Sessao> findByAlunoIdOrderByDataDescIdDesc(Long alunoId, Pageable pagina);
 
     boolean existsByTreinoId(Long treinoId);
 

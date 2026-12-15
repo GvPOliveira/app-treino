@@ -120,14 +120,10 @@ public class AcompanhamentoService {
     static ResumoSessao resumo(Sessao sessao) {
         Treino treino = sessao.getTreino();
         Usuario aluno = sessao.getAluno();
-        Dor dor = sessao.getDorNivel() == null ? null
-                : new Dor(sessao.getDorNivel(), sessao.getDorLocais(), sessao.getDorOutroLocal());
-        List<CardioFeito> cardios = sessao.getCardios().stream()
-                .map(c -> new CardioFeito(c.getTipo(), c.getMinutos(), c.getVelocidadeKmh(), c.getInclinacao(),
-                        c.getNivel(), c.getDistanciaKm()))
-                .toList();
+        List<CardioFeito> cardios = sessao.getCardios().stream().map(CardioFeito::de).toList();
         return new ResumoSessao(sessao.getId(), new AlunoRef(aluno.getId(), aluno.getNome()), treino.getLetra(),
-                treino.getNome(), sessao.getData(), sessao.getRegistradaEm(), sessao.getObservacao(), dor, cardios,
+                treino.getNome(), sessao.getData(), sessao.getRegistradaEm(), sessao.getObservacao(), Dor.da(sessao),
+                cardios,
                 ProgressaoDeCarga.doTreino(sessao.getSeries()));
     }
 }

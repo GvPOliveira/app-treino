@@ -63,6 +63,23 @@ public class SeriePrevista {
         }
     }
 
+    /**
+     * Desfaz a subida de carga que um treino causou, quando o aluno corrige ou exclui esse treino
+     * no histórico (ex.: digitou 120 no lugar de 12). Volta pra carga que valia antes dele, mas só
+     * se a carga prevista ainda for a que esse treino colocou. Se a professora mudou a carga depois,
+     * ou se outro treino subiu de novo, a carga atual fica: quem decidiu por último vale.
+     *
+     * @param cargaFeita   a carga que o aluno registrou naquele treino
+     * @param cargaDaquele a carga prevista naquele dia, antes do treino (a cópia na série feita)
+     */
+    public void desfazerProgressao(double cargaFeita, Double cargaDaquele) {
+        boolean aqueleTreinoSubiu = cargaDaquele != null && cargaFeita > cargaDaquele;
+        boolean aindaEhAQueSubiu = carga != null && carga == cargaFeita;
+        if (tipo == TipoSerie.TRABALHO && aqueleTreinoSubiu && aindaEhAQueSubiu) {
+            carga = cargaDaquele;
+        }
+    }
+
     // Só a edição do treino (ExercicioTreino.editarSeries) muda a série: no lugar, com o mesmo id
     void editar(int ordem, TipoSerie tipo, int repsMin, int repsMax, Double carga, Integer sobraAlvo) {
         this.ordem = ordem;

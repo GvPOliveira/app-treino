@@ -1,5 +1,7 @@
 package io.github.gvpoliveira.apptreino.dto;
 
+import io.github.gvpoliveira.apptreino.model.Cardio;
+import io.github.gvpoliveira.apptreino.model.Sessao;
 import io.github.gvpoliveira.apptreino.model.enums.LocalDor;
 import io.github.gvpoliveira.apptreino.model.enums.TipoCardio;
 
@@ -38,10 +40,21 @@ public record ResumoSessao(
         public Dor {
             locais = Collections.unmodifiableSortedSet(new TreeSet<>(locais));
         }
+
+        /** A dor relatada no treino; nula quando o aluno não informou. */
+        public static Dor da(Sessao sessao) {
+            return sessao.getDorNivel() == null ? null
+                    : new Dor(sessao.getDorNivel(), sessao.getDorLocais(), sessao.getDorOutroLocal());
+        }
     }
 
     public record CardioFeito(TipoCardio tipo, int minutos, Double velocidadeKmh, Double inclinacao, Integer nivel,
                               Double distanciaKm) {
+
+        public static CardioFeito de(Cardio cardio) {
+            return new CardioFeito(cardio.getTipo(), cardio.getMinutos(), cardio.getVelocidadeKmh(),
+                    cardio.getInclinacao(), cardio.getNivel(), cardio.getDistanciaKm());
+        }
     }
 
     /** O aluno usou mais carga do que o estipulado ({@code de}): a maior carga feita foi {@code para}. */

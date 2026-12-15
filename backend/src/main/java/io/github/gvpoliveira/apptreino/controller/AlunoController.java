@@ -1,14 +1,18 @@
 package io.github.gvpoliveira.apptreino.controller;
 
+import io.github.gvpoliveira.apptreino.dto.CorrecaoSessaoRequest;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse;
+import io.github.gvpoliveira.apptreino.dto.HistoricoResponse;
 import io.github.gvpoliveira.apptreino.dto.ExecucaoTreinoResponse;
 import io.github.gvpoliveira.apptreino.dto.IdResponse;
 import io.github.gvpoliveira.apptreino.dto.InicioAlunoResponse;
 import io.github.gvpoliveira.apptreino.dto.NovaSessaoRequest;
 import io.github.gvpoliveira.apptreino.dto.Periodo;
+import io.github.gvpoliveira.apptreino.dto.SessaoDetalheResponse;
 import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
 import io.github.gvpoliveira.apptreino.service.EstatisticasService;
 import io.github.gvpoliveira.apptreino.service.ExecucaoTreinoService;
+import io.github.gvpoliveira.apptreino.service.HistoricoService;
 import io.github.gvpoliveira.apptreino.service.InicioAlunoService;
 import io.github.gvpoliveira.apptreino.service.RelatorioDeEvolucao;
 import io.github.gvpoliveira.apptreino.service.SessaoService;
@@ -16,12 +20,15 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -39,15 +46,17 @@ public class AlunoController {
     private final SessaoService sessaoService;
     private final EstatisticasService estatisticasService;
     private final RelatorioDeEvolucao relatorio;
+    private final HistoricoService historicoService;
 
     public AlunoController(InicioAlunoService inicioAlunoService, ExecucaoTreinoService execucaoTreinoService,
                            SessaoService sessaoService, EstatisticasService estatisticasService,
-                           RelatorioDeEvolucao relatorio) {
+                           RelatorioDeEvolucao relatorio, HistoricoService historicoService) {
         this.inicioAlunoService = inicioAlunoService;
         this.execucaoTreinoService = execucaoTreinoService;
         this.sessaoService = sessaoService;
         this.estatisticasService = estatisticasService;
         this.relatorio = relatorio;
+        this.historicoService = historicoService;
     }
 
     @GetMapping("/inicio")
@@ -68,6 +77,34 @@ public class AlunoController {
         return ResponseEntity.status(registro.nova() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(new IdResponse(registro.id()));
     }
+
+    // ---------- Histórico ----------
+
+    @GetMapping("/sessoes")
+    public HistoricoResponse historico(@RequestParam(defaultValue = "0") int pagina,
+                                       @AuthenticationPrincipal UsuarioLogado aluno) {
+        return historicoService.listar(aluno.getId(), pagina);
+    }
+
+    @GetMapping("/sessoes/{id}")
+    public SessaoDetalheResponse sessao(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado aluno) {
+        return historicoService.detalhe(aluno.getId(), id);
+    }
+
+    @PutMapping("/sessoes/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void corrigirSessao(@PathVariable Long id, @RequestBody @Valid CorrecaoSessaoRequest dados,
+                               @AuthenticationPrincipal UsuarioLogado aluno) {
+        historicoService.corrigir(aluno.getId(), id, dados);
+    }
+
+    @DeleteMapping("/sessoes/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluirSessao(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado aluno) {
+        historicoService.excluir(aluno.getId(), id);
+    }
+
+    // ---------- Evolução ----------
 
     @GetMapping("/estatisticas")
     public EstatisticasResponse estatisticas(@RequestParam(defaultValue = "MESES_3") Periodo periodo,

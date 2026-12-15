@@ -111,6 +111,28 @@ public class Sessao {
         }
     }
 
+    // ---------- Correção pelo histórico ----------
+
+    /** Tira uma série que o aluno marcou sem ter feito. O orphanRemoval apaga ela do banco. */
+    public void removerSerie(SerieFeita serie) {
+        serie.desfazerProgressao();
+        series.remove(serie);
+    }
+
+    public void trocarCardios(List<Cardio> novos) {
+        cardios.clear();
+        cardios.addAll(novos);
+    }
+
+    public void corrigirObservacao(String observacao) {
+        this.observacao = observacao;
+    }
+
+    /** O treino vai ser excluído: desfaz as subidas de carga que ele causou (ver SeriePrevista). */
+    public void desfazerProgressoes() {
+        series.forEach(SerieFeita::desfazerProgressao);
+    }
+
     public Long getId() {
         return id;
     }
