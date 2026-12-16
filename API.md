@@ -191,7 +191,7 @@ O histórico do aluno logado: os treinos feitos, do mais novo pro mais antigo, 2
 
 ### `GET /api/aluno/sessoes/{id}`
 
-Um treino do histórico, completo. `404` se não existir ou for de outro aluno (a resposta é a mesma, pra não revelar que o id existe).
+Um treino do histórico, completo, com o que ficou sem marcar. `404` se não existir ou for de outro aluno (a resposta é a mesma, pra não revelar que o id existe).
 
 ```json
 {
@@ -205,16 +205,26 @@ Um treino do histórico, completo. `404` se não existir ou for de outro aluno (
       "series": [
         { "id": 9001, "ordem": 3, "tipo": "TRABALHO", "previstoRepsMin": 8, "previstoRepsMax": 10,
           "previstoCarga": 40, "previstoSobraAlvo": 2, "carga": 42, "reps": 10, "sobra": 1 }
+      ],
+      "naoFeitas": [
+        { "seriePrevistaId": 14, "ordem": 4, "tipo": "TRABALHO", "previstoRepsMin": 8, "previstoRepsMax": 10,
+          "previstoCarga": 42, "previstoSobraAlvo": 2 }
       ]
     }
   ],
   "cardios": [
     { "tipo": "ESTEIRA", "minutos": 15, "velocidadeKmh": 6, "inclinacao": 2, "nivel": null, "distanciaKm": null }
+  ],
+  "cardiosPrevistos": [
+    { "momento": "DEPOIS", "tipo": "ESTEIRA", "minutos": 20, "velocidadeKmh": 6, "inclinacao": null, "nivel": null,
+      "distanciaKm": null, "observacao": null }
   ]
 }
 ```
 
-O `id` de cada série é o da série **feita** (o que a correção manda de volta). Os campos `previsto*` são a cópia do que valia naquele dia.
+- O `id` de cada série é o da série **feita** (o que a correção manda de volta). Os campos `previsto*` são a cópia do que valia naquele dia.
+- `naoFeitas`: as séries do treino que não estão neste registro (o aluno finalizou antes de marcar, ou pulou). Um exercício pulado inteiro vem no fim, com `series` vazia. Como elas não foram feitas, não houve cópia no dia: o previsto é o do treino agora.
+- `cardiosPrevistos`: o cardio que a professora montou no treino. A tela usa pra acrescentar o cardio que ficou sem marcar já com os valores dela.
 
 ### `PUT /api/aluno/sessoes/{id}`
 
@@ -223,18 +233,20 @@ Corrige um treino do histórico. Responde `204`. Manda o treino inteiro, como de
 ```json
 {
   "series": [ { "id": 9001, "carga": 40, "reps": 10, "sobra": 1 } ],
+  "novas": [ { "seriePrevistaId": 14, "carga": 40, "reps": 9, "sobra": 1 } ],
   "cardios": [ { "tipo": "ESTEIRA", "minutos": 10, "velocidadeKmh": null, "inclinacao": null, "nivel": null, "distanciaKm": null } ],
   "observacao": "A polia estava ocupada.",
   "dor": { "nivel": 0, "locais": [], "outroLocal": "" }
 }
 ```
 
-- Série que **não vier** sai do treino. Não dá pra acrescentar série (cada série feita aponta pra uma série prevista, e quem prevê é a professora).
+- Série que **não vier** sai do treino.
+- `novas`: séries que o aluno fez e não marcou (por exemplo, finalizou o treino antes da hora). Só entram séries de `naoFeitas`: do treino e que ainda não estão nele. Não dá pra inventar série fora do treino, porque cada série feita aponta pra uma série prevista, e quem prevê é a professora. Uma série tirada nesta correção volta pra `naoFeitas` e pode ser acrescentada de novo em outra.
 - `cardios` substitui a lista inteira: pode tirar, mudar ou acrescentar cardio.
 - `dor` ausente (`null`) mantém a dor que estava.
-- **Carga:** se este é o último treino com a série, a carga prevista (que veio dele) passa a ser a carga corrigida. Num treino antigo, a carga prevista não muda: ela veio de um treino mais novo. E se a professora mudou a carga depois do treino, fica a dela: quem decidiu por último vale.
+- **Carga:** se este é o último treino com a série, a carga prevista (que veio dele) passa a ser a carga corrigida, ou a da série acrescentada. Num treino antigo, a carga prevista não muda: ela veio de um treino mais novo. E se a professora mudou a carga depois do treino, fica a dela: quem decidiu por último vale.
 
-Validações (`400`): as mesmas de carga, repetições, cardio, dor e observação do registro; pelo menos uma série ou um cardio (pra apagar tudo, exclua); cada `id` tem que ser uma série deste treino, sem repetir. `404` se o treino não for do aluno.
+Validações (`400`): as mesmas de carga, repetições, cardio, dor e observação do registro; pelo menos uma série ou um cardio (pra apagar tudo, exclua); cada `id` tem que ser uma série deste treino, sem repetir; cada `seriePrevistaId` de `novas` tem que estar em `naoFeitas`, sem repetir. Se uma regra falha, nada muda. `404` se o treino não for do aluno.
 
 ### `DELETE /api/aluno/sessoes/{id}`
 

@@ -440,6 +440,16 @@ const podeSubir = (feitas) =>
 
 // Guarda a sessão com uma cópia do previsto em cada série, como o backend faz:
 // assim editar o treino depois não muda o histórico
+// Série feita com a cópia do previsto de agora (SerieFeita no backend)
+function serieFeita(e, s, f) {
+  return {
+    id: id(), seriePrevistaId: s.id,
+    exercicioId: e.exercicio.id, nome: e.exercicio.nome, cargaPorHalter: e.exercicio.cargaPorHalter, tipo: s.tipo,
+    previstoOrdem: s.ordem, previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga,
+    previstoSobraAlvo: s.sobraAlvo ?? null, carga: f.carga, reps: f.reps, sobra: f.sobra ?? null,
+  };
+}
+
 function registrar(body, data = isoLocal(new Date())) {
   const { treino } = acharTreino(body.treinoId);
   const previstas = new Map(treino.exercicios.flatMap((e) => e.series.map((s) => [s.id, { e, s }])));
@@ -455,12 +465,7 @@ function registrar(body, data = isoLocal(new Date())) {
     cardios: body.cardios ?? [],
     series: (body.series ?? []).map((f) => {
       const { e, s } = previstas.get(f.seriePrevistaId);
-      return {
-        id: id(), seriePrevistaId: s.id,
-        exercicioId: e.exercicio.id, nome: e.exercicio.nome, cargaPorHalter: e.exercicio.cargaPorHalter, tipo: s.tipo,
-        previstoOrdem: s.ordem, previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax, previstoCarga: s.carga,
-        previstoSobraAlvo: s.sobraAlvo ?? null, carga: f.carga, reps: f.reps, sobra: f.sobra ?? null,
-      };
+      return serieFeita(e, s, f);
     }),
   };
   db.sessoes.push(sessao);
@@ -514,20 +519,37 @@ function itemDoHistorico(sessao) {
   };
 }
 
+// As séries do treino que não estão na sessão, na ordem do treino (Sessao.seriesNaoFeitas)
+function seriesNaoFeitas(sessao) {
+  const treino = acharTreino(sessao.treinoId)?.treino;
+  const feitas = new Set(sessao.series.map((s) => s.seriePrevistaId));
+  return (treino?.exercicios ?? []).flatMap((e) => e.series.filter((s) => !feitas.has(s.id)).map((s) => ({ e, s })));
+}
+
 function detalheDoHistorico(sessao) {
+  // Os exercícios na ordem em que foram feitos; depois, os que ficaram sem nenhuma série marcada
   const porExercicio = new Map();
-  for (const s of sessao.series) {
-    if (!porExercicio.has(s.exercicioId)) porExercicio.set(s.exercicioId, { nome: s.nome, cargaPorHalter: s.cargaPorHalter, series: [] });
-    porExercicio.get(s.exercicioId).series.push(s);
+  const grupo = (exercicioId, nome, cargaPorHalter) => {
+    if (!porExercicio.has(exercicioId)) porExercicio.set(exercicioId, { nome, cargaPorHalter, series: [], naoFeitas: [] });
+    return porExercicio.get(exercicioId);
+  };
+  for (const s of sessao.series) grupo(s.exercicioId, s.nome, s.cargaPorHalter).series.push(s);
+  for (const { e, s } of seriesNaoFeitas(sessao)) {
+    grupo(e.exercicio.id, e.exercicio.nome, e.exercicio.cargaPorHalter).naoFeitas.push(s);
   }
   return {
     id: sessao.id, data: sessao.data, registradaEm: sessao.registradaEm, letra: sessao.letra, treino: sessao.treino,
     observacao: sessao.observacao, dor: sessao.dor, cardios: sessao.cardios,
+    cardiosPrevistos: acharTreino(sessao.treinoId)?.treino.cardios ?? [],
     exercicios: [...porExercicio.values()].map((e) => ({
       nome: e.nome, cargaPorHalter: e.cargaPorHalter,
       series: [...e.series].sort((a, b) => a.previstoOrdem - b.previstoOrdem).map((s) => ({
         id: s.id, ordem: s.previstoOrdem, tipo: s.tipo, previstoRepsMin: s.previstoRepsMin, previstoRepsMax: s.previstoRepsMax,
         previstoCarga: s.previstoCarga, previstoSobraAlvo: s.previstoSobraAlvo, carga: s.carga, reps: s.reps, sobra: s.sobra,
+      })),
+      naoFeitas: e.naoFeitas.map((s) => ({
+        seriePrevistaId: s.id, ordem: s.ordem, tipo: s.tipo, previstoRepsMin: s.repsMin, previstoRepsMax: s.repsMax,
+        previstoCarga: s.carga, previstoSobraAlvo: s.sobraAlvo ?? null,
       })),
     })),
   };
@@ -535,12 +557,23 @@ function detalheDoHistorico(sessao) {
 
 function corrigirSessao(sessao, body) {
   const series = body?.series ?? [];
+  const novas = body?.novas ?? [];
   const cardios = body?.cardios ?? [];
-  if (!series.length && !cardios.length) {
+  if (!series.length && !novas.length && !cardios.length) {
     return badRequest("O treino precisa de pelo menos uma série ou um cardio. Pra apagar tudo, exclua o treino.");
   }
-  if (series.some((s) => s.carga == null || s.reps == null)) return badRequest("Informe a carga e as repetições de todas as séries.");
-  if (series.some((s) => s.carga < 0 || s.carga > 1000)) return badRequest("A carga pode ser de no máximo 1000 kg.");
+  const todas = [...series, ...novas];
+  if (todas.some((s) => s.carga == null || s.reps == null)) return badRequest("Informe a carga e as repetições de todas as séries.");
+  if (todas.some((s) => s.carga < 0 || s.carga > 1000)) return badRequest("A carga pode ser de no máximo 1000 kg.");
+  // Só entra série do treino que ainda não está nele (o aluno fez e não marcou)
+  const podemEntrar = new Map(seriesNaoFeitas(sessao).map((x) => [x.s.id, x]));
+  const acrescentadas = [];
+  for (const dados of novas) {
+    const prevista = podemEntrar.get(dados.seriePrevistaId);
+    if (!prevista) return badRequest("Uma das séries acrescentadas não é deste treino, ou já está nele. Recarregue a página.");
+    podemEntrar.delete(dados.seriePrevistaId);
+    acrescentadas.push([prevista, dados]);
+  }
   const naoCorrigidas = new Map(sessao.series.map((s) => [s.id, s]));
   const corrigidas = [];
   for (const dados of series) {
@@ -556,6 +589,12 @@ function corrigirSessao(sessao, body) {
   }
   for (const removida of naoCorrigidas.values()) trocarCargaDoUltimoTreino(sessao, removida, removida.previstoCarga);
   sessao.series = sessao.series.filter((s) => !naoCorrigidas.has(s.id));
+  for (const [{ e, s }, dados] of acrescentadas) {
+    const nova = serieFeita(e, s, dados);
+    sessao.series.push(nova);
+    // Igual ao registro: a carga prevista acompanha, se este é o último treino com a série
+    if (s.tipo === TR && s.carga != null && ehDoUltimoTreino(sessao, nova)) s.carga = nova.carga;
+  }
   sessao.cardios = cardios;
   sessao.observacao = body.observacao?.trim() || null;
   if (body.dor) {
