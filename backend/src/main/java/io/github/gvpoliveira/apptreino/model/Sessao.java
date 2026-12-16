@@ -91,8 +91,10 @@ public class Sessao {
     }
 
     /** Registra uma série feita, guardando junto uma cópia do que estava previsto. */
-    public void registrarSerie(SeriePrevista prevista, double carga, int reps, Integer sobra) {
-        series.add(new SerieFeita(this, prevista, carga, reps, sobra));
+    public SerieFeita registrarSerie(SeriePrevista prevista, double carga, int reps, Integer sobra) {
+        SerieFeita feita = new SerieFeita(this, prevista, carga, reps, sobra);
+        series.add(feita);
+        return feita;
     }
 
     public void adicionarCardio(Cardio cardio) {
@@ -112,6 +114,23 @@ public class Sessao {
     }
 
     // ---------- Correção pelo histórico ----------
+
+    /**
+     * As séries do treino que não estão nesta sessão, na ordem do treino: o aluno finalizou antes
+     * de marcar, ou pulou. É o treino como está agora: se a professora editou depois, valem as séries novas.
+     */
+    public List<SeriePrevista> seriesNaoFeitas() {
+        Set<Long> feitas = new HashSet<>();
+        for (SerieFeita serie : series) {
+            if (serie.getSeriePrevista() != null) {
+                feitas.add(serie.getSeriePrevista().getId());
+            }
+        }
+        return treino.getExercicios().stream()
+                .flatMap(exercicio -> exercicio.getSeries().stream())
+                .filter(prevista -> !feitas.contains(prevista.getId()))
+                .toList();
+    }
 
     /**
      * Tira uma série que o aluno marcou sem ter feito. O orphanRemoval apaga ela do banco.

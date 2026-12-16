@@ -38,8 +38,9 @@
     <form id="form-correcao" class="content-stack" novalidate>
       <div class="note-box">
         <strong>Corrigindo um treino</strong>
-        <span>Ajuste o que ficou errado e toque em Salvar. Se este é o seu último treino, a carga
-          prevista do próximo acompanha a correção.</span>
+        <span>Ajuste o que ficou errado e toque em Salvar. As séries que ficaram sem marcar aparecem
+          apagadas: se você fez, toque no + e preencha. Se este é o seu último treino, a carga prevista
+          do próximo acompanha a correção.</span>
       </div>
 
       <div id="exercicios" class="content-stack"></div>
@@ -48,6 +49,7 @@
         <h2 class="card__title">Cardio</h2>
         <div id="cardios"></div>
         <p class="list-item__meta subhead-gap" data-role="sem-cardio">Nenhum cardio neste treino.</p>
+        <p class="list-item__meta subhead-gap is-hidden" data-role="cardio-previsto"></p>
         <div class="cardio-novo subhead-gap">
           <label class="sr-only" for="novo-cardio">Tipo de cardio</label>
           <select class="input" id="novo-cardio"></select>
@@ -103,13 +105,14 @@
     </section>
   </template>
 
-  <!-- Uma série feita: o previsto daquele dia em cima, o que foi registrado embaixo -->
+  <!-- Uma série feita: o previsto daquele dia em cima, o que foi registrado embaixo.
+       Também serve pra série que ficou sem marcar (data-serie-prevista-id), que começa apagada. -->
   <template id="tpl-serie">
     <li class="set-row">
       <span class="set-row__n"><span data-field="ordem"></span><small data-field="tipo"></small></span>
       <span class="set-row__plan">
         <small>Previsto:</small> <span data-field="previsto"></span> <small data-field="unidade"></small>
-        <br><small data-role="removida" class="is-hidden">Vai sair do treino</small>
+        <br><small data-role="removida" class="is-hidden"></small>
       </span>
       <button type="button" class="icon-btn" data-acao="remover-serie">
         <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-close"/></svg>

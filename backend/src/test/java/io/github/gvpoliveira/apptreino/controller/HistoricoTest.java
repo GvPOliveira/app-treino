@@ -99,6 +99,108 @@ class HistoricoTest extends TesteDeIntegracao {
     }
 
     @Test
+    void detalheMostraAsSeriesQueFicaramSemMarcarEOCardioPrevisto() throws Exception {
+        jdbc.update("""
+                insert into treino_cardio (treino_id, ordem, momento, tipo, minutos, velocidade_kmh)
+                values (?, 0, 'DEPOIS', 'ESTEIRA', 20, 6)
+                """, treinoB.getId());
+        // Finalizou depois da 1ª série do Supino: faltou a 2ª e o Crucifixo inteiro
+        Long id = registrar(HOJE, primeiraDoSupino, 40);
+
+        mvc.perform(get("/api/aluno/sessoes/{id}", id).with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercicios", hasSize(2)))
+                .andExpect(jsonPath("$.exercicios[0].nome").value("Supino"))
+                .andExpect(jsonPath("$.exercicios[0].series", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios[0].naoFeitas", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios[0].naoFeitas[0].seriePrevistaId").value(segundaDoSupino.getId()))
+                .andExpect(jsonPath("$.exercicios[0].naoFeitas[0].ordem").value(2))
+                .andExpect(jsonPath("$.exercicios[0].naoFeitas[0].previstoCarga").value(40.0))
+                .andExpect(jsonPath("$.exercicios[1].nome").value("Crucifixo"))
+                .andExpect(jsonPath("$.exercicios[1].series", hasSize(0)))
+                .andExpect(jsonPath("$.exercicios[1].naoFeitas", hasSize(1)))
+                .andExpect(jsonPath("$.cardios", hasSize(0)))
+                .andExpect(jsonPath("$.cardiosPrevistos", hasSize(1)))
+                .andExpect(jsonPath("$.cardiosPrevistos[0].tipo").value("ESTEIRA"))
+                .andExpect(jsonPath("$.cardiosPrevistos[0].minutos").value(20));
+    }
+
+    @Test
+    void completarOTreinoAcrescentaASerieQueFaltouEACargaPrevistaAcompanha() throws Exception {
+        Long id = registrar(HOJE, primeiraDoSupino, 40);
+
+        corrigir(id, """
+                {"series": [{"id": %d, "carga": 40, "reps": 10}],
+                 "novas": [{"seriePrevistaId": %d, "carga": 36, "reps": 9}],
+                 "cardios": [{"tipo": "ESTEIRA", "minutos": 20}]}
+                """.formatted(serieFeitaDa(id, primeiraDoSupino), segundaDoSupino.getId()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/aluno/sessoes/{id}", id).with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.exercicios[0].series", hasSize(2)))
+                .andExpect(jsonPath("$.exercicios[0].series[1].ordem").value(2))
+                .andExpect(jsonPath("$.exercicios[0].series[1].carga").value(36.0))
+                .andExpect(jsonPath("$.exercicios[0].series[1].reps").value(9))
+                .andExpect(jsonPath("$.exercicios[0].series[1].previstoCarga").value(40.0))
+                .andExpect(jsonPath("$.exercicios[0].naoFeitas", hasSize(0)))
+                .andExpect(jsonPath("$.cardios", hasSize(1)));
+        // É o último treino com essa série: a carga prevista acompanha
+        assertThat(cargaPrevista(segundaDoSupino)).isEqualTo(36.0);
+    }
+
+    @Test
+    void completarUmTreinoAntigoNaoMudaACargaQueVeioDoMaisNovo() throws Exception {
+        Long antigo = registrar(HOJE.minusDays(3), primeiraDoSupino, 40);
+        registrarComCarga(40, HOJE.minusDays(1)); // as duas séries do Supino, a 2ª com 40
+        jdbc.update("update serie_prevista set carga = 45 where id = ?", segundaDoSupino.getId());
+
+        corrigir(antigo, """
+                {"series": [{"id": %d, "carga": 40, "reps": 10}],
+                 "novas": [{"seriePrevistaId": %d, "carga": 30, "reps": 10}]}
+                """.formatted(serieFeitaDa(antigo, primeiraDoSupino), segundaDoSupino.getId()))
+                .andExpect(status().isNoContent());
+
+        assertThat(cargaPrevista(segundaDoSupino)).isEqualTo(45.0);
+        assertThat(jdbc.queryForObject("select count(*) from serie_feita where sessao_id = ?", Integer.class, antigo))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void soAcrescentaSerieDesteTreinoQueAindaNaoEstaNele() throws Exception {
+        Long id = registrar(HOJE, primeiraDoSupino, 40);
+        Long primeira = serieFeitaDa(id, primeiraDoSupino);
+        Long doTreinoA = treinoA.getExercicios().getFirst().getSeries().getFirst().getId();
+        String mensagem = "Uma das séries acrescentadas não é deste treino, ou já está nele. Recarregue a página.";
+
+        for (Long seriePrevista : new Long[] {doTreinoA, primeiraDoSupino.getId()}) {
+            corrigir(id, """
+                    {"series": [{"id": %d, "carga": 40, "reps": 10}],
+                     "novas": [{"seriePrevistaId": %d, "carga": 40, "reps": 10}]}
+                    """.formatted(primeira, seriePrevista))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensagem").value(mensagem));
+        }
+        corrigir(id, """
+                {"series": [{"id": %1$d, "carga": 40, "reps": 10}],
+                 "novas": [{"seriePrevistaId": %2$d, "carga": 40, "reps": 10},
+                           {"seriePrevistaId": %2$d, "carga": 40, "reps": 9}]}
+                """.formatted(primeira, segundaDoSupino.getId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(mensagem));
+        corrigir(id, """
+                {"series": [{"id": %d, "carga": 40, "reps": 10}],
+                 "novas": [{"seriePrevistaId": %d, "reps": 10}]}
+                """.formatted(primeira, segundaDoSupino.getId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Informe a carga de todas as séries feitas."));
+
+        // Nada mudou
+        assertThat(jdbc.queryForObject("select count(*) from serie_feita where sessao_id = ?", Integer.class, id))
+                .isEqualTo(1);
+        assertThat(cargaPrevista(segundaDoSupino)).isEqualTo(40.0);
+    }
+
+    @Test
     void corrigirACargaErradaDesfazASubidaDoPrevisto() throws Exception {
         Long id = registrarComCarga(400); // digitou 400 no lugar de 40
         assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(400.0);
@@ -177,9 +279,13 @@ class HistoricoTest extends TesteDeIntegracao {
                  "dor": {"nivel": 0, "locais": ["TORNOZELO"]}}
                 """.formatted(primeira)).andExpect(status().isNoContent());
 
+        // As séries tiradas voltam a aparecer como não feitas: dá pra acrescentar de novo
         mvc.perform(get("/api/aluno/sessoes/{id}", id).with(logadoComo(aluno)))
-                .andExpect(jsonPath("$.exercicios", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios", hasSize(2)))
                 .andExpect(jsonPath("$.exercicios[0].series", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios[0].naoFeitas", hasSize(1)))
+                .andExpect(jsonPath("$.exercicios[1].series", hasSize(0)))
+                .andExpect(jsonPath("$.exercicios[1].naoFeitas", hasSize(1)))
                 .andExpect(jsonPath("$.cardios", hasSize(1)))
                 .andExpect(jsonPath("$.cardios[0].tipo").value("BICICLETA"))
                 .andExpect(jsonPath("$.observacao").value("Corrigido"))
@@ -265,6 +371,19 @@ class HistoricoTest extends TesteDeIntegracao {
                                 ]}
                                 """.formatted(treinoB.getId(), data, primeiraDoSupino.getId(), carga,
                                 segundaDoSupino.getId())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return Long.valueOf(resposta.replaceAll("\\D", ""));
+    }
+
+    /** Registra pela API o treino B com uma série só, como se o aluno tivesse finalizado antes da hora. */
+    private Long registrar(LocalDate data, SeriePrevista serie, double carga) throws Exception {
+        String resposta = mvc.perform(post("/api/aluno/sessoes").with(logadoComo(aluno)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"treinoId": %d, "data": "%s", "series": [
+                                  {"seriePrevistaId": %d, "carga": %s, "reps": 10}
+                                ]}
+                                """.formatted(treinoB.getId(), data, serie.getId(), carga)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return Long.valueOf(resposta.replaceAll("\\D", ""));

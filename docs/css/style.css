@@ -1457,6 +1457,13 @@ details[open] .exercise__chevron {
   text-decoration: line-through;
 }
 
+/* Série que ficou sem marcar no treino: apagada até o aluno acrescentar */
+.set-row.is-nao-feita .set-row__n,
+.set-row.is-nao-feita .set-row__plan > span,
+.set-row.is-nao-feita .set-row__inputs {
+  opacity: 0.45;
+}
+
 .mini-field {
   display: grid;
   gap: 2px;

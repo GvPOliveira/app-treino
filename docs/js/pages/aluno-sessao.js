@@ -3,11 +3,13 @@
 //
 // A correção manda o treino inteiro: as séries que ficaram (com a carga, as repetições e o que
 // sobrou), os cardios, o "como foi" e a dor. Série removida é a que não vai no PUT.
+// As séries do treino que ficaram sem marcar (finalizou antes da hora) aparecem apagadas; as que o
+// aluno acrescentar vão em "novas".
 
 import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
-import { $, $$, fromTemplate, fill, icon, num, parseNum, dataCurta, quandoComHora, cargaMuitoDiferente, toast, showError, CARDIOS } from "../ui.js";
+import { $, $$, fromTemplate, fill, icon, num, parseNum, dataCurta, quandoComHora, cargaMuitoDiferente, toast, showError, CARDIOS, textoDoCardio } from "../ui.js";
 
 const sessaoId = Number(new URLSearchParams(location.search).get("id"));
 const conteudo = $("#conteudo");
@@ -35,10 +37,12 @@ function ligarLabels(bloco, prefixo) {
   }
 }
 
-function renderSerie(ex, s) {
+// Série feita (s.id) ou que ficou sem marcar (nova: s.seriePrevistaId, sem carga nem repetições)
+function renderSerie(ex, s, nova = false) {
   const li = fromTemplate("tpl-serie");
   li.classList.add(s.tipo === "AQUECIMENTO" ? "set-row--warmup" : "set-row--work");
-  li.dataset.serieId = s.id;
+  if (nova) li.dataset.seriePrevistaId = s.seriePrevistaId;
+  else li.dataset.serieId = s.id;
   const previsto = s.previstoCarga != null
     ? `${faixa(s.previstoRepsMin, s.previstoRepsMax)} × ${num(s.previstoCarga)}`
     : faixa(s.previstoRepsMin, s.previstoRepsMax);
@@ -50,33 +54,53 @@ function renderSerie(ex, s) {
     cargaLabel: ex.cargaPorHalter ? "Kg por halter" : "Kg",
   });
   ligarLabels(li, "serie");
-  li.querySelector('[data-input="carga"]').value = num(s.carga);
-  li.querySelector('[data-input="reps"]').value = s.reps;
+  const carga = li.querySelector('[data-input="carga"]');
+  const reps = li.querySelector('[data-input="reps"]');
+  if (nova) {
+    reps.placeholder = faixa(s.previstoRepsMin, s.previstoRepsMax);
+  } else {
+    carga.value = num(s.carga);
+    reps.value = s.reps;
+  }
   if (s.previstoSobraAlvo == null && s.sobra == null) {
     li.querySelector('[data-role="sobra"]').remove();
     li.querySelector(".set-row__inputs").classList.add("set-row__inputs--two");
   } else if (s.sobra != null) {
     li.querySelector('[data-input="sobra"]').value = s.sobra;
+  } else if (nova) {
+    li.querySelector('[data-input="sobra"]').placeholder = s.previstoSobraAlvo;
   }
-  marcarRemovida(li, false);
+  marcarFora(li, nova); // a que ficou sem marcar começa fora do treino
   return li;
 }
 
-// Tocar no X tira a série do treino; tocar de novo traz de volta (até salvar, nada muda)
-function marcarRemovida(li, removida) {
-  li.classList.toggle("is-removida", removida);
-  li.querySelector('[data-role="removida"]').classList.toggle("is-hidden", !removida);
-  for (const input of li.querySelectorAll("input")) input.disabled = removida;
+const ehNova = (li) => "seriePrevistaId" in li.dataset;
+const estaFora = (li) => li.classList.contains(ehNova(li) ? "is-nao-feita" : "is-removida");
+
+// Tocar no X tira a série do treino; no + de uma série que ficou sem marcar, acrescenta. Tocar de
+// novo desfaz: até salvar, nada muda.
+function marcarFora(li, fora) {
+  const nova = ehNova(li);
+  li.classList.toggle(nova ? "is-nao-feita" : "is-removida", fora);
+  const aviso = li.querySelector('[data-role="removida"]');
+  aviso.textContent = nova ? (fora ? "Não marcada. Se fez, toque no +" : "Vai entrar no treino") : "Vai sair do treino";
+  aviso.classList.toggle("is-hidden", !nova && !fora);
+  for (const input of li.querySelectorAll("input")) input.disabled = fora;
   const botao = li.querySelector('[data-acao="remover-serie"]');
-  botao.replaceChildren(icon(removida ? "plus" : "close"));
-  botao.setAttribute("aria-label", removida ? `Manter a série ${li.querySelector('[data-field="ordem"]').textContent}`
-    : `Remover a série ${li.querySelector('[data-field="ordem"]').textContent}`);
+  botao.replaceChildren(icon(fora ? "plus" : "close"));
+  const n = li.querySelector('[data-field="ordem"]').textContent;
+  botao.setAttribute("aria-label", nova
+    ? (fora ? `Acrescentar a série ${n}` : `Não acrescentar a série ${n}`)
+    : (fora ? `Manter a série ${n}` : `Remover a série ${n}`));
 }
 
 function renderExercicio(ex) {
   const card = fromTemplate("tpl-exercicio");
   fill(card, { nome: ex.nome });
-  card.querySelector(".set-list").append(...ex.series.map((s) => renderSerie(ex, s)));
+  card.querySelector(".set-list").append(
+    ...[...ex.series.map((s) => renderSerie(ex, s)), ...ex.naoFeitas.map((s) => renderSerie(ex, s, true))]
+      .sort((a, b) => Number(a.querySelector('[data-field="ordem"]').textContent)
+        - Number(b.querySelector('[data-field="ordem"]').textContent)));
   return card;
 }
 
@@ -136,6 +160,13 @@ function render() {
 
   const select = $("#novo-cardio");
   select.append(...Object.entries(CARDIOS).map(([tipo, { nome }]) => new Option(nome, tipo)));
+  // O cardio que a professora montou: "Adicionar" já vem com o tipo e os valores dele
+  const previstos = sessao.cardiosPrevistos ?? [];
+  const linhaPrevisto = $('[data-role="cardio-previsto"]');
+  linhaPrevisto.textContent = `Previsto: ${previstos.map(textoDoCardio).join("; ")}.`;
+  linhaPrevisto.classList.toggle("is-hidden", !previstos.length);
+  const sugerido = previstos.find((c) => !sessao.cardios.some((feito) => feito.tipo === c.tipo));
+  if (sugerido) select.value = sugerido.tipo;
 
   preencherComoFoi();
   ligarEventos(form);
@@ -150,12 +181,16 @@ function ligarEventos(form) {
     const acao = botao.dataset.acao;
     if (acao === "remover-serie") {
       const li = botao.closest(".set-row");
-      marcarRemovida(li, !li.classList.contains("is-removida"));
+      const entrando = ehNova(li) && estaFora(li);
+      marcarFora(li, !estaFora(li));
+      if (entrando) preencherComOPrevisto(li);
     } else if (acao === "remover-cardio") {
       botao.closest(".cardio").remove();
       atualizarSemCardio();
     } else if (acao === "adicionar-cardio") {
-      const novo = renderCardio({ tipo: $("#novo-cardio").value });
+      const tipo = $("#novo-cardio").value;
+      const previsto = (sessao.cardiosPrevistos ?? []).find((c) => c.tipo === tipo);
+      const novo = renderCardio({ ...previsto, tipo });
       $("#cardios").append(novo);
       atualizarSemCardio();
       novo.querySelector('[data-input="minutos"]').focus();
@@ -173,6 +208,16 @@ function ligarEventos(form) {
   form.addEventListener("submit", salvar);
 }
 
+// Série acrescentada: a carga já vem com a prevista (a mais comum), e o cursor vai pras repetições
+function preencherComOPrevisto(li) {
+  const s = naoFeitas().get(Number(li.dataset.seriePrevistaId))?.s;
+  const carga = li.querySelector('[data-input="carga"]');
+  if (s?.previstoCarga != null && carga.value === "") carga.value = num(s.previstoCarga);
+  li.querySelector('[data-input="reps"]').focus();
+}
+
+const naoFeitas = () => new Map(sessao.exercicios.flatMap((ex) => ex.naoFeitas.map((s) => [s.seriePrevistaId, { ex, s }])));
+
 function mostrarErro(msg) {
   erro.textContent = msg;
   erro.classList.remove("is-hidden");
@@ -185,23 +230,29 @@ const mensagemDeErro = (err, padrao) =>
 
 function lerSeries() {
   const originais = new Map(sessao.exercicios.flatMap((ex) => ex.series.map((s) => [s.id, { ex, s }])));
+  const previstas = naoFeitas();
   const series = [];
+  const novas = [];
   const avisos = new Map(); // um aviso por exercício
-  for (const li of $$(".set-row:not(.is-removida)")) {
-    const { ex, s } = originais.get(Number(li.dataset.serieId));
+  for (const li of $$(".set-row")) {
+    if (estaFora(li)) continue;
+    const nova = ehNova(li);
+    const { ex, s } = nova ? previstas.get(Number(li.dataset.seriePrevistaId)) : originais.get(Number(li.dataset.serieId));
     const carga = parseNum(li.querySelector('[data-input="carga"]').value);
     const reps = parseNum(li.querySelector('[data-input="reps"]').value);
     const sobraInput = li.querySelector('[data-input="sobra"]');
     const sobra = sobraInput ? parseNum(sobraInput.value) : null;
-    if (carga == null || reps == null) return { erro: "Preencha a carga e as repetições de todas as séries, ou remova a série." };
-    series.push({ id: s.id, carga, reps: Math.trunc(reps), sobra: sobra == null ? null : Math.trunc(sobra) });
-    // Só confere a carga que mudou, numa série de trabalho com carga prevista (a que muda o treino)
-    if (carga !== s.carga && s.tipo === "TRABALHO" && cargaMuitoDiferente(carga, s.previstoCarga) && !avisos.has(ex.nome)) {
+    if (carga == null || reps == null) return { erro: "Preencha a carga e as repetições de todas as séries, ou tire a série." };
+    const valores = { carga, reps: Math.trunc(reps), sobra: sobra == null ? null : Math.trunc(sobra) };
+    if (nova) novas.push({ seriePrevistaId: s.seriePrevistaId, ...valores });
+    else series.push({ id: s.id, ...valores });
+    // Só confere a carga que mudou (ou que entrou), numa série de trabalho com carga prevista (a que muda o treino)
+    if ((nova || carga !== s.carga) && s.tipo === "TRABALHO" && cargaMuitoDiferente(carga, s.previstoCarga) && !avisos.has(ex.nome)) {
       const halter = ex.cargaPorHalter ? " por halter" : "";
       avisos.set(ex.nome, `• ${ex.nome}: ${num(carga)} kg${halter} (previsto: ${num(s.previstoCarga)} kg)`);
     }
   }
-  return { series, avisos: [...avisos.values()] };
+  return { series, novas, avisos: [...avisos.values()] };
 }
 
 function lerCardios() {
@@ -225,7 +276,7 @@ async function salvar(ev) {
   if (lidas.erro) return mostrarErro(lidas.erro);
   const { cardios, erro: erroCardio } = lerCardios();
   if (erroCardio) return mostrarErro(erroCardio);
-  if (!lidas.series.length && !cardios.length) {
+  if (!lidas.series.length && !lidas.novas.length && !cardios.length) {
     return mostrarErro("O treino ficou vazio. Pra apagar tudo, use Excluir este treino.");
   }
   if (lidas.avisos.length && !confirm(`Confira a carga antes de salvar:\n\n${lidas.avisos.join("\n")}\n\n`
@@ -236,6 +287,7 @@ async function salvar(ev) {
   const nivel = Number($("#dor").value);
   const body = {
     series: lidas.series,
+    novas: lidas.novas,
     cardios,
     observacao: $("#como-foi").value.trim(),
     // Sem dor no registro e sem mexer agora: não manda, e continua "não informado"

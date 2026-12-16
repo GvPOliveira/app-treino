@@ -508,6 +508,25 @@ form.addEventListener("click", (ev) => {
   pararDescanso();
 });
 
+// ---------- Conferência do que ficou sem marcar ----------
+// O botão Finalizar fica sempre na tela: dá pra tocar sem querer no meio do treino. Antes de
+// enviar, a tela lista o que falta marcar. Se passar mesmo assim, o aluno completa pelo histórico.
+
+function oQueFaltaMarcar() {
+  const faltando = [];
+  for (const ex of treino.exercicios) {
+    const card = $(`#exercicios > details[data-exercicio-id="${ex.id}"]`);
+    const n = card ? $$(".set-row", card).filter((li) => !valoresDaSerie(li).feita).length : 0;
+    if (n) faltando.push(`• ${ex.nome}: ${n} ${n === 1 ? "série" : "séries"}`);
+  }
+  for (const bloco of $$("[data-cardio]")) {
+    if (bloco.querySelector('[data-input="feito"]').checked) continue;
+    const cardio = treino.cardios[Number(bloco.dataset.cardio)];
+    faltando.push(`• Cardio: ${(CARDIOS[cardio.tipo]?.nome ?? "cardio").toLowerCase()}`);
+  }
+  return faltando;
+}
+
 // ---------- Conferência da carga antes de finalizar ----------
 // A carga feita vira a carga prevista do próximo treino, então um erro de digitação mudaria o
 // treino (ver cargaMuitoDiferente em ui.js). Antes de enviar, a tela pede pra conferir.
@@ -549,6 +568,11 @@ form.addEventListener("submit", async (ev) => {
   }
   if (!series.length && !cardios.length) {
     return mostrarErro("Marque pelo menos uma série ou um cardio como feito antes de finalizar.");
+  }
+
+  const faltando = oQueFaltaMarcar();
+  if (faltando.length && !confirm(`Ainda falta marcar:\n\n${faltando.join("\n")}\n\nFinalizar o treino mesmo assim?`)) {
+    return;
   }
 
   const conferir = cargasPraConferir(series);

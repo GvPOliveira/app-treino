@@ -29,9 +29,9 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 **Aluno** (`docs/aluno/`)
 
 - Início: treino de hoje, semana e rotina
-- Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino
+- Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino. Finalizar com séries ou cardio sem marcar também pede confirmação
 - Sua evolução: frequência, cargas, recordes, cardio e relatório em PDF
-- Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Corrigir ou excluir o último treino corrige também a carga prevista
+- Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Dá pra completar um treino finalizado antes da hora: as séries que ficaram sem marcar aparecem pra acrescentar, e o cardio previsto já vem preenchido. Corrigir ou excluir o último treino corrige também a carga prevista
 - Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma
 
 ## Estrutura
