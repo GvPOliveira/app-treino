@@ -98,7 +98,7 @@ function renderExercicio(ex) {
   const card = fromTemplate("tpl-exercicio");
   fill(card, { nome: ex.nome });
   card.querySelector(".set-list").append(
-    ...[...ex.series.map((s) => renderSerie(ex, s)), ...ex.naoFeitas.map((s) => renderSerie(ex, s, true))]
+    ...[...ex.series.map((s) => renderSerie(ex, s)), ...(ex.naoFeitas ?? []).map((s) => renderSerie(ex, s, true))]
       .sort((a, b) => Number(a.querySelector('[data-field="ordem"]').textContent)
         - Number(b.querySelector('[data-field="ordem"]').textContent)));
   return card;
@@ -216,7 +216,9 @@ function preencherComOPrevisto(li) {
   li.querySelector('[data-input="reps"]').focus();
 }
 
-const naoFeitas = () => new Map(sessao.exercicios.flatMap((ex) => ex.naoFeitas.map((s) => [s.seriePrevistaId, { ex, s }])));
+// "?? []": sem internet (ou com o servidor acordando), a página pode receber a resposta guardada no
+// celular antes da versão que trouxe as séries não feitas. Aí só não aparece o que completar.
+const naoFeitas = () => new Map(sessao.exercicios.flatMap((ex) => (ex.naoFeitas ?? []).map((s) => [s.seriePrevistaId, { ex, s }])));
 
 function mostrarErro(msg) {
   erro.textContent = msg;
