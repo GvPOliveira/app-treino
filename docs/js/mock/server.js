@@ -123,7 +123,7 @@ function seed() {
   };
   const rotina = {
     id: 10, nome: "Rotina de dezembro", objetivo: "HIPERTROFIA", dificuldade: "INICIANTE",
-    tipoDivisao: "SEQUENCIA", treinosPorSemana: 3, ativa: true, dataInicio: daysAgo(14),
+    tipoDivisao: "SEQUENCIA", treinosPorSemana: 3, ativa: true, dataInicio: daysAgo(42),
     orientacoes: "Descanse de 60 a 90 segundos entre as séries. Se sentir dor nas articulações, pare o exercício e me avise.",
     treinos: [treinoA, treinoB, treinoC],
   };
@@ -137,38 +137,50 @@ function seed() {
 
   db = { usuario: null, catalogo, rotinas: [rotina], sessoes: [], medidas };
 
-  // Sessões antigas: uma do B (pra ter "última vez") e uma do A (o último feito)
-  const feitas = (treino, ajuste = () => null) => treino.exercicios.flatMap((e) =>
-    e.series.map((s) => ajuste(e, s) || { seriePrevistaId: s.id, carga: s.carga, reps: s.repsMax, sobra: s.sobraAlvo }));
+  // Seis semanas de treino em sequência A, B, C, umas 3 por semana (uma semana com 2). As cargas seguem
+  // a dupla progressão: as repetições sobem até o topo da faixa; aí a carga sobe e elas voltam pro começo.
+  // A cadeira extensora e o tríceps ficam parados, pra demonstração ter "sem progresso" também.
+  // Cada linha: [carga, repetições da 1ª série de trabalho] da 1ª, 2ª, 3ª... vez que o exercício foi feito.
+  const PROGRESSAO = {
+    "Agachamento livre": [[50, 8], [50, 9], [50, 10], [52.5, 8], [52.5, 9], [52.5, 9]],
+    "Leg press 45°": [[120, 10], [120, 11], [120, 12], [130, 10], [130, 11], [130, 12]],
+    "Cadeira extensora": [[35, 15], [35, 15], [35, 15], [35, 15], [35, 15], [35, 15]],
+    "Mesa flexora": [[30, 10], [30, 11], [30, 11], [30, 12], [32, 10], [32, 11]],
+    "Panturrilha em pé": [[40, 12], [40, 13], [40, 13], [40, 14], [40, 15], [40, 15]],
+    "Supino reto com barra": [[36, 9], [36, 10], [38, 8], [38, 9], [38, 10]],
+    "Crucifixo com halteres": [[12, 10], [12, 11], [12, 12], [12, 12], [12, 12]],
+    "Tríceps na polia com corda": [[20, 12], [20, 12], [20, 12], [20, 12], [20, 12]],
+    "Puxada frontal": [[45, 8], [45, 9], [45, 10], [47.5, 8], [47.5, 9]],
+    "Remada baixa": [[40, 10], [40, 12], [42.5, 10], [42.5, 11], [42.5, 12]],
+    "Rosca direta com barra": [[20, 8], [20, 9], [20, 9], [20, 10], [22, 8]],
+    "Rosca martelo": [[10, 10], [10, 11], [10, 12], [12, 10], [12, 10]],
+  };
+  const vezes = new Map(); // quantas vezes cada exercício já foi feito
+  const feitas = (treino) => treino.exercicios.flatMap((e) => {
+    const k = vezes.get(e.exercicio.nome) ?? 0;
+    vezes.set(e.exercicio.nome, k + 1);
+    const [carga, reps] = PROGRESSAO[e.exercicio.nome][k];
+    let trabalho = 0;
+    return e.series.map((s) => (s.tipo === TR
+      // As séries depois da primeira saem com uma repetição a menos, como costuma ser
+      ? { seriePrevistaId: s.id, carga, reps: trabalho++ === 0 ? reps : reps - 1, sobra: s.sobraAlvo }
+      : { seriePrevistaId: s.id, carga: s.carga, reps: s.repsMax, sobra: null }));
+  });
 
-  for (const [dias, carga] of [[35, 34], [28, 36], [21, 36], [14, 38]]) {
+  const DIAS = [41, 39, 37, 34, 32, 30, 27, 25, 20, 18, 16, 13, 11, 9, 6, 2];
+  const treinos = [treinoA, treinoB, treinoC];
+  DIAS.forEach((dias, i) => {
+    const treino = treinos[i % 3];
+    const ultimo = i === DIAS.length - 1;
     registrar({
-      treinoId: 2,
-      series: feitas(treinoB, (e, s) => (e.exercicio.nome === "Supino reto com barra" && s.tipo === TR
-        ? { seriePrevistaId: s.id, carga, reps: 10, sobra: 1 } : null)),
-      cardios: [], observacao: "", dor: null,
+      treinoId: treino.id,
+      series: feitas(treino),
+      cardios: treino === treinoA
+        ? [{ tipo: "ESTEIRA", minutos: 15, velocidadeKmh: 6, inclinacao: 2, nivel: null, distanciaKm: null }] : [],
+      observacao: ultimo ? "Leg press estava ocupado, fiz por último." : "",
+      dor: ultimo ? { nivel: 2, locais: ["TORNOZELO"], outroLocal: "" } : null,
     }, daysAgo(dias));
-  }
-  registrar({
-    treinoId: 2,
-    series: feitas(treinoB, (e, s) => {
-      if (e.exercicio.nome === "Crucifixo com halteres") {
-        return { seriePrevistaId: s.id, carga: 12, reps: [12, 11, 10][s.ordem - 1], sobra: 1 };
-      }
-      if (e.exercicio.nome === "Supino reto com barra" && s.tipo === TR) {
-        return { seriePrevistaId: s.id, carga: 40, reps: s.ordem === 3 ? 10 : 9, sobra: 1 };
-      }
-      return null;
-    }),
-    cardios: [], observacao: "", dor: { nivel: 0, locais: [], outroLocal: "" },
-  }, daysAgo(7));
-  registrar({
-    treinoId: 1,
-    series: feitas(treinoA),
-    cardios: [{ tipo: "ESTEIRA", minutos: 15, velocidadeKmh: 6, inclinacao: 2, nivel: null, distanciaKm: null }],
-    observacao: "Leg press estava ocupado, fiz por último.",
-    dor: { nivel: 2, locais: ["TORNOZELO"], outroLocal: "" },
-  }, daysAgo(2));
+  });
 
   return {
     ...db,
@@ -191,7 +203,10 @@ function estatisticas(periodo = "MESES_3") {
   const inicioDate = new Date();
   if (periodo === "SEMANAS_4") inicioDate.setDate(inicioDate.getDate() - 27);
   if (periodo === "MESES_3") { inicioDate.setMonth(inicioDate.getMonth() - 3); inicioDate.setDate(inicioDate.getDate() + 1); }
-  const inicio = periodo === "TUDO" ? (todas[0]?.data && todas[0].data < hoje ? todas[0].data : hoje) : isoLocal(inicioDate);
+  const padrao = periodo === "TUDO" ? hoje : isoLocal(inicioDate);
+  // Nunca antes do primeiro treino (Periodo.inicio no backend)
+  const primeiro = todas[0]?.data;
+  const inicio = primeiro && primeiro <= hoje && (periodo === "TUDO" || primeiro > padrao) ? primeiro : padrao;
   const noPeriodo = (data) => data >= inicio && data <= hoje;
   const doPeriodo = todas.filter((s) => noPeriodo(s.data));
 
@@ -204,6 +219,16 @@ function estatisticas(periodo = "MESES_3") {
   }
   const dias = Math.round((parseIso(hoje) - parseIso(inicio)) / 86400000) + 1;
   const rotina = rotinaAtiva();
+  const refDoTreino = (treinoId) => {
+    const { treino } = acharTreino(treinoId);
+    return { id: treino.id, letra: treino.letra, nome: treino.nome };
+  };
+  // Os dias com treino, pro calendário
+  const diasComTreino = [];
+  for (const s of doPeriodo) {
+    if (diasComTreino.at(-1)?.data !== s.data) diasComTreino.push({ data: s.data, treinos: [] });
+    diasComTreino.at(-1).treinos.push(refDoTreino(s.treinoId));
+  }
 
   // História de cada exercício: as séries de trabalho de cada treino e a melhor delas
   const melhor = (a, b) => (b.carga > a.carga || (b.carga === a.carga && b.reps > a.reps) ? b : a);
@@ -216,12 +241,13 @@ function estatisticas(periodo = "MESES_3") {
     }
     for (const [exercicioId, trabalho] of doDia) {
       if (!historia.has(exercicioId)) historia.set(exercicioId, { info: trabalho[0], treinos: [] });
-      historia.get(exercicioId).treinos.push({ data: sessao.data, trabalho, melhor: trabalho.reduce(melhor) });
+      historia.get(exercicioId).treinos.push({ data: sessao.data, treinoId: sessao.treinoId, trabalho, melhor: trabalho.reduce(melhor) });
     }
   }
 
+  // Passou da melhor série até então: mais carga, ou a mesma carga com mais repetições
+  const passou = (a, b) => b.carga > a.carga || (b.carga === a.carga && b.reps > a.reps);
   const exercicios = [];
-  const estagnados = [];
   const abaixoDaFaixa = [];
   for (const [exercicioId, { info, treinos }] of historia) {
     const semCarga = treinos.every((t) => t.melhor.carga === 0);
@@ -231,23 +257,28 @@ function estatisticas(periodo = "MESES_3") {
         data: t.data, carga: t.melhor.carga, reps: t.melhor.reps,
         series: t.trabalho.map((f) => ({ carga: f.carga, reps: f.reps })),
       }));
-      const recordeT = treinos.reduce((a, b) => (melhor(a.melhor, b.melhor) === a.melhor ? a : b));
+      // A última vez que passou da melhor série é o recorde (CalculoDeEstatisticas.ultimaMelhora)
+      let ultimaMelhora = 0;
+      treinos.forEach((t, i) => { if (i > 0 && passou(treinos[ultimaMelhora].melhor, t.melhor)) ultimaMelhora = i; });
+      const recordeT = treinos[ultimaMelhora];
+      const semPassar = treinos.length - ultimaMelhora;
+      const situacao = treinos.length === 1 ? "NOVO"
+        : semPassar >= 4 ? "SEM_PROGRESSO"
+          : ultimaMelhora > 0 && noPeriodo(recordeT.data) ? "EVOLUINDO" : "MANTENDO";
       const primeiro = pontos[0];
       const ultimo = pontos.at(-1);
+      const maisNovo = periodoEx.at(-1);
+      const { rotina: daRotina, treino } = acharTreino(maisNovo.treinoId);
       exercicios.push({
-        id: exercicioId, nome: info.nome, cargaPorHalter: info.cargaPorHalter, semCarga, pontos,
+        id: exercicioId, nome: info.nome, cargaPorHalter: info.cargaPorHalter, semCarga,
+        treino: refDoTreino(maisNovo.treinoId),
+        repsMin: maisNovo.melhor.previstoRepsMin, repsMax: maisNovo.melhor.previstoRepsMax,
+        situacao, treinosSemPassar: semPassar, pontos,
         recorde: { data: recordeT.data, carga: recordeT.melhor.carga, reps: recordeT.melhor.reps },
         variacao: pontos.length > 1 ? (semCarga ? ultimo.reps - primeiro.reps : ultimo.carga - primeiro.carga) : null,
+        // Só pra ordenar como a rotina (não vai na resposta)
+        ordem: [daRotina.dataInicio, daRotina.treinos.indexOf(treino), treino.exercicios.findIndex((e) => e.exercicio.id === exercicioId)],
       });
-
-      // Parado: treinos desde que a carga passou da maior até então
-      if (!semCarga && noPeriodo(treinos.at(-1).data)) {
-        let ultimaSubida = 0;
-        let teto = treinos[0].melhor.carga;
-        treinos.forEach((t, i) => { if (t.melhor.carga > teto) { ultimaSubida = i; teto = t.melhor.carga; } });
-        const semSubir = treinos.length - ultimaSubida;
-        if (semSubir >= 4) estagnados.push({ exercicio: info.nome, cargaPorHalter: info.cargaPorHalter, treinos: semSubir, carga: teto });
-      }
 
       // Abaixo da faixa em pelo menos metade dos treinos (mínimo 2)
       const media = (lista) => lista.reduce((n, x) => n + x, 0) / lista.length;
@@ -263,7 +294,13 @@ function estatisticas(periodo = "MESES_3") {
       }
     }
   }
-  exercicios.sort((a, b) => b.pontos.length - a.pontos.length || a.nome.localeCompare(b.nome, "pt-BR"));
+  // A rotina mais nova primeiro; dentro dela, A, B, C; dentro do treino, a ordem dos exercícios
+  exercicios.sort((a, b) => (a.ordem[0] !== b.ordem[0] ? (a.ordem[0] < b.ordem[0] ? 1 : -1)
+    : a.ordem[1] - b.ordem[1] || a.ordem[2] - b.ordem[2] || a.nome.localeCompare(b.nome, "pt-BR")));
+  for (const e of exercicios) delete e.ordem;
+  const estagnados = exercicios.filter((e) => e.situacao === "SEM_PROGRESSO")
+    .map((e) => ({ exercicio: e.nome, cargaPorHalter: e.cargaPorHalter, semCarga: e.semCarga, treinos: e.treinosSemPassar, carga: e.recorde.carga, reps: e.recorde.reps }))
+    .sort((a, b) => b.treinos - a.treinos || a.exercicio.localeCompare(b.exercicio, "pt-BR"));
 
   const dores = doPeriodo.filter((s) => s.dor?.nivel > 0).reverse().map((s) => ({
     data: s.data, treinoLetra: s.letra, treinoNome: s.treino, nivel: s.dor.nivel, locais: s.dor.locais, outroLocal: s.dor.outroLocal,
@@ -286,6 +323,7 @@ function estatisticas(periodo = "MESES_3") {
       treinos: doPeriodo.length,
       mediaPorSemana: Math.round(doPeriodo.length / Math.max(1, dias / 7) * 10) / 10,
       semanas: [...porSemana].map(([inicioSemana, n]) => ({ inicio: inicioSemana, treinos: n })),
+      dias: diasComTreino,
     },
     exercicios,
     atencao: { estagnados, abaixoDaFaixa, dores },

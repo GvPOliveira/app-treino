@@ -97,6 +97,18 @@ class EstatisticasTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.atencao.estagnados[0].exercicio").value("Agachamento"))
                 .andExpect(jsonPath("$.atencao.estagnados[0].treinos").value(4))
                 .andExpect(jsonPath("$.atencao.estagnados[0].carga").value(50.0))
+                .andExpect(jsonPath("$.atencao.estagnados[0].reps").value(7))
+                .andExpect(jsonPath("$.exercicios[?(@.nome == 'Agachamento')].situacao").value("SEM_PROGRESSO"))
+                .andExpect(jsonPath("$.exercicios[?(@.nome == 'Supino')].situacao").value("EVOLUINDO"))
+                // Na ordem da rotina: o treino A antes do B
+                .andExpect(jsonPath("$.exercicios[0].nome").value("Agachamento"))
+                .andExpect(jsonPath("$.exercicios[0].treino.letra").value("A"))
+                .andExpect(jsonPath("$.exercicios[?(@.nome == 'Supino')].treino.letra").value("B"))
+                .andExpect(jsonPath("$.exercicios[?(@.nome == 'Supino')].repsMax").value(10))
+                // O calendário: os 8 dias com treino, do mais antigo pro mais novo
+                .andExpect(jsonPath("$.frequencia.dias.length()").value(8))
+                .andExpect(jsonPath("$.frequencia.dias[0].data").value("2026-11-16"))
+                .andExpect(jsonPath("$.frequencia.dias[0].treinos[0].letra").value("A"))
                 .andExpect(jsonPath("$.atencao.abaixoDaFaixa.length()").value(1))
                 .andExpect(jsonPath("$.atencao.abaixoDaFaixa[0].exercicio").value("Agachamento"))
                 .andExpect(jsonPath("$.atencao.abaixoDaFaixa[0].vezes").value(4))

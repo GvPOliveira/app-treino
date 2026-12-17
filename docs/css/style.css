@@ -1764,7 +1764,8 @@ details > .rest-timer {
 /* ---------- Animação só pra quem não pediu menos movimento ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  .exercise__chevron {
+  .exercise__chevron,
+  .exercicio__seta {
     transition: transform 0.2s ease;
   }
 }
@@ -1845,19 +1846,232 @@ button.tab {
   color: var(--text);
 }
 
-/* Três números lado a lado */
-.resumo {
+/* Resumo da evolução: quatro números em duas colunas e a leitura deles numa frase */
+.painel {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
 }
 
-.evolucao > p {
+.painel__detalhe {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.painel__frase {
+  margin-top: 14px;
+  padding-top: 14px;
+  font-size: 15px;
+  border-top: 1px solid var(--line);
+}
+
+/* Constância: calendário com uma linha por semana */
+.calendario {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) 44px;
+  gap: 4px;
+  align-items: center;
+}
+
+/* Nome do mês, numa linha inteira, antes da semana em que ele começa */
+.calendario__mes {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.calendario__mes::first-letter {
+  text-transform: uppercase;
+}
+
+.calendario__cab {
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.calendario__dia {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-height: 44px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-soft);
+  background: var(--field);
+  border-radius: var(--radius-sm);
+}
+
+.calendario__dia--fora {
+  background: transparent;
+}
+
+.calendario__dia--treino {
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--on-brand);
+  background: var(--primary);
+  border: 0;
+  cursor: pointer;
+}
+
+.calendario__dia--hoje {
+  font-weight: 700;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--text-soft);
+}
+
+.calendario__dia--treino.calendario__dia--hoje {
+  color: var(--on-brand);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75);
+}
+
+.calendario__dia--treino[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.calendario__total {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-soft);
+}
+
+.calendario__total--meta {
+  font-weight: 700;
+  color: var(--primary-ink);
+}
+
+.calendario__total .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.calendario__legenda {
+  min-height: 22px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+/* Exercícios, agrupados pelo treino da rotina */
+.grupo__titulo {
+  margin: 16px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.exercicio {
+  border-bottom: 1px solid var(--line);
+}
+
+.grupo > .exercicio:last-child {
+  border-bottom: none;
+}
+
+.exercicio__resumo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 10px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.exercicio__resumo::-webkit-details-marker {
+  display: none;
+}
+
+.exercicio__corpo {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercicio__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.exercicio__linha .badge {
+  gap: 4px;
+}
+
+.exercicio__linha .badge .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.exercicio__seta {
+  color: var(--text-soft);
+}
+
+.exercicio[open] .exercicio__seta {
+  transform: rotate(180deg);
+}
+
+.exercicio__detalhe {
+  padding-bottom: 12px;
+}
+
+.exercicio__texto {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.peso__texto {
   margin-top: 8px;
 }
 
-.evolucao .badge {
-  vertical-align: middle;
+/* Legenda das marcas do gráfico de progressão */
+.grafico-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.grafico-legenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.grafico-legenda__ponto::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--primary);
+  border-radius: 50%;
+}
+
+.grafico-legenda__recorde::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+}
+
+.grafico-legenda__faixa::before {
+  content: "";
+  width: 16px;
+  border-top: 1.5px dashed var(--text-soft);
 }
 
 .card > select.input {
@@ -1944,6 +2158,20 @@ button.tab {
 .chart__dot {
   fill: var(--primary);
   stroke: var(--card);
+  stroke-width: 2;
+}
+
+/* Nome de cada painel do gráfico de progressão ("Carga (kg)", "Repetições") */
+.chart__panel {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text-soft);
+}
+
+/* Anel em volta do ponto do recorde, na cor do texto */
+.chart__recorde {
+  fill: none;
+  stroke: var(--text);
   stroke-width: 2;
 }
 

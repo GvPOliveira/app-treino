@@ -6,6 +6,7 @@ import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.AbaixoDaFaixa;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Atencao;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.CardioPorTipo;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.CardioResumo;
+import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.DiaDeTreino;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.DorRelatada;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Estagnado;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.EvolucaoExercicio;
@@ -14,11 +15,15 @@ import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Ponto;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Recorde;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.SemanaDeTreino;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.SerieDoDia;
+import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Situacao;
+import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.TreinoRef;
 import io.github.gvpoliveira.apptreino.dto.Periodo;
 import io.github.gvpoliveira.apptreino.model.Cardio;
 import io.github.gvpoliveira.apptreino.model.Exercicio;
+import io.github.gvpoliveira.apptreino.model.ExercicioTreino;
 import io.github.gvpoliveira.apptreino.model.SerieFeita;
 import io.github.gvpoliveira.apptreino.model.Sessao;
+import io.github.gvpoliveira.apptreino.model.Treino;
 import io.github.gvpoliveira.apptreino.model.enums.TipoCardio;
 import io.github.gvpoliveira.apptreino.model.enums.TipoSerie;
 
@@ -42,7 +47,11 @@ import java.util.TreeSet;
  */
 final class CalculoDeEstatisticas {
 
-    /** A partir de quantos treinos seguidos sem passar da mesma carga o exercício conta como estagnado. */
+    /**
+     * A partir de quantos treinos seguidos na mesma melhor série (sem passar dela) o exercício fica
+     * "sem progresso". Com 3 treinos por semana em A/B/C, cada exercício é feito uma vez por semana:
+     * são umas 4 semanas sem subir carga nem repetições.
+     */
     static final int TREINOS_PRA_ESTAGNAR = 4;
 
     private CalculoDeEstatisticas() {
@@ -62,12 +71,13 @@ final class CalculoDeEstatisticas {
                 .toList();
 
         Map<Exercicio, List<TreinoDoExercicio>> historia = historiaPorExercicio(sessoes);
+        List<EvolucaoExercicio> exercicios = evolucao(historia, inicio, hoje);
 
         return new EstatisticasResponse(
                 aluno, periodo, inicio, hoje,
                 frequencia(doPeriodo, metaSemanal, inicio, hoje),
-                evolucao(historia, inicio, hoje),
-                new Atencao(estagnados(historia, inicio, hoje), abaixoDaFaixa(historia, inicio, hoje), dores(doPeriodo)),
+                exercicios,
+                new Atencao(estagnados(exercicios), abaixoDaFaixa(historia, inicio, hoje), dores(doPeriodo)),
                 cardio(doPeriodo));
     }
 
@@ -86,7 +96,18 @@ final class CalculoDeEstatisticas {
         // Semanas "de verdade" do período (28 dias = 4 semanas), pra semana pela metade não puxar a média pra baixo
         double semanasNoPeriodo = Math.max(1.0, (ChronoUnit.DAYS.between(inicio, fim) + 1) / 7.0);
         double media = Math.round(doPeriodo.size() / semanasNoPeriodo * 10) / 10.0;
-        return new Frequencia(meta, doPeriodo.size(), media, semanas);
+
+        // Os dias com treino, pro calendário (os treinos já vêm em ordem de data)
+        Map<LocalDate, List<TreinoRef>> porDia = new LinkedHashMap<>();
+        doPeriodo.forEach(s -> porDia.computeIfAbsent(s.getData(), d -> new ArrayList<>()).add(ref(s.getTreino())));
+        List<DiaDeTreino> dias = porDia.entrySet().stream()
+                .map(e -> new DiaDeTreino(e.getKey(), e.getValue()))
+                .toList();
+        return new Frequencia(meta, doPeriodo.size(), media, semanas, dias);
+    }
+
+    private static TreinoRef ref(Treino treino) {
+        return new TreinoRef(treino.getId(), treino.getLetra(), treino.getNome());
     }
 
     private static LocalDate segundaDe(LocalDate data) {
@@ -96,7 +117,7 @@ final class CalculoDeEstatisticas {
     // ---------- Evolução e recordes ----------
 
     /** Um treino em que o exercício foi feito: as séries de trabalho e a melhor delas. */
-    private record TreinoDoExercicio(LocalDate data, List<SerieFeita> trabalho, SerieFeita melhor) {
+    private record TreinoDoExercicio(LocalDate data, Treino treino, List<SerieFeita> trabalho, SerieFeita melhor) {
 
         boolean noPeriodo(LocalDate inicio, LocalDate fim) {
             return !data.isBefore(inicio) && !data.isAfter(fim);
@@ -118,7 +139,8 @@ final class CalculoDeEstatisticas {
             }
             trabalhoDoDia.forEach((exercicio, trabalho) -> historia
                     .computeIfAbsent(exercicio, e -> new ArrayList<>())
-                    .add(new TreinoDoExercicio(sessao.getData(), trabalho, trabalho.stream().max(MELHOR).orElseThrow())));
+                    .add(new TreinoDoExercicio(sessao.getData(), sessao.getTreino(), trabalho,
+                            trabalho.stream().max(MELHOR).orElseThrow())));
         }
         return historia;
     }
@@ -128,9 +150,20 @@ final class CalculoDeEstatisticas {
         return treinos.stream().allMatch(t -> t.melhor().getCarga() == 0);
     }
 
+    /** Um exercício do período e onde ele aparece na rotina, pra ordenar como a professora montou. */
+    private record ExercicioNaRotina(EvolucaoExercicio evolucao, Treino treino, int ordemNoTreino) {
+    }
+
+    /** A rotina mais nova primeiro; dentro dela, A, B, C; dentro do treino, a ordem dos exercícios. */
+    private static final Comparator<ExercicioNaRotina> ORDEM_DA_ROTINA = Comparator
+            .comparing((ExercicioNaRotina e) -> e.treino().getRotina().getDataInicio(), Comparator.reverseOrder())
+            .thenComparingInt(e -> e.treino().getOrdem())
+            .thenComparingInt(ExercicioNaRotina::ordemNoTreino)
+            .thenComparing(e -> e.evolucao().nome());
+
     private static List<EvolucaoExercicio> evolucao(Map<Exercicio, List<TreinoDoExercicio>> historia,
                                                     LocalDate inicio, LocalDate fim) {
-        List<EvolucaoExercicio> exercicios = new ArrayList<>();
+        List<ExercicioNaRotina> exercicios = new ArrayList<>();
         historia.forEach((exercicio, treinos) -> {
             List<TreinoDoExercicio> doPeriodo = treinos.stream().filter(t -> t.noPeriodo(inicio, fim)).toList();
             if (doPeriodo.isEmpty()) {
@@ -138,9 +171,10 @@ final class CalculoDeEstatisticas {
             }
             boolean semCarga = semCarga(treinos);
             List<Ponto> pontos = doPeriodo.stream().map(CalculoDeEstatisticas::ponto).toList();
-            SerieFeita recorde = treinos.stream().map(TreinoDoExercicio::melhor).max(MELHOR).orElseThrow();
-            LocalDate dataDoRecorde = treinos.stream().filter(t -> t.melhor() == recorde)
-                    .findFirst().orElseThrow().data();
+            // O recorde é a série que o exercício alcançou na última melhora
+            int ultimaMelhora = ultimaMelhora(treinos);
+            TreinoDoExercicio doRecorde = treinos.get(ultimaMelhora);
+            SerieFeita recorde = doRecorde.melhor();
 
             Double variacao = null;
             if (pontos.size() > 1) {
@@ -148,13 +182,55 @@ final class CalculoDeEstatisticas {
                 Ponto ultimo = pontos.getLast();
                 variacao = semCarga ? (double) (ultimo.reps() - primeiro.reps()) : ultimo.carga() - primeiro.carga();
             }
-            exercicios.add(new EvolucaoExercicio(exercicio.getId(), exercicio.getNome(), exercicio.isCargaPorHalter(),
-                    semCarga, pontos, new Recorde(dataDoRecorde, recorde.getCarga(), recorde.getReps()), variacao));
+            TreinoDoExercicio maisNovo = doPeriodo.getLast();
+            EvolucaoExercicio evolucao = new EvolucaoExercicio(exercicio.getId(), exercicio.getNome(),
+                    exercicio.isCargaPorHalter(), semCarga, ref(maisNovo.treino()),
+                    maisNovo.melhor().getPrevistoRepsMin(), maisNovo.melhor().getPrevistoRepsMax(),
+                    situacao(treinos, ultimaMelhora, inicio, fim), treinos.size() - ultimaMelhora,
+                    pontos, new Recorde(doRecorde.data(), recorde.getCarga(), recorde.getReps()), variacao);
+            exercicios.add(new ExercicioNaRotina(evolucao, maisNovo.treino(), ordemNoTreino(maisNovo.treino(), exercicio)));
         });
-        // Os mais feitos primeiro: são os que têm mais o que mostrar
-        exercicios.sort(Comparator.comparingInt((EvolucaoExercicio e) -> e.pontos().size()).reversed()
-                .thenComparing(EvolucaoExercicio::nome));
-        return exercicios;
+        return exercicios.stream().sorted(ORDEM_DA_ROTINA).map(ExercicioNaRotina::evolucao).toList();
+    }
+
+    private static int ordemNoTreino(Treino treino, Exercicio exercicio) {
+        return treino.getExercicios().stream()
+                // Pelo id: o do treino pode vir como proxy do Hibernate, e o Exercicio não tem equals
+                .filter(e -> e.getExercicio() == exercicio
+                        || exercicio.getId() != null && exercicio.getId().equals(e.getExercicio().getId()))
+                .mapToInt(ExercicioTreino::getOrdem)
+                .min()
+                .orElse(Integer.MAX_VALUE); // saiu do treino depois: vai pro fim do grupo
+    }
+
+    /**
+     * O índice do treino em que a melhor série passou da melhor até então pela última vez (0 se nunca
+     * passou da do primeiro treino). "Passar" é ter mais carga, ou a mesma carga com mais repetições:
+     * baixar a carga e voltar pro peso de antes não conta.
+     */
+    private static int ultimaMelhora(List<TreinoDoExercicio> treinos) {
+        int ultima = 0;
+        SerieFeita melhor = treinos.getFirst().melhor();
+        for (int i = 1; i < treinos.size(); i++) {
+            if (MELHOR.compare(treinos.get(i).melhor(), melhor) > 0) {
+                ultima = i;
+                melhor = treinos.get(i).melhor();
+            }
+        }
+        return ultima;
+    }
+
+    private static Situacao situacao(List<TreinoDoExercicio> treinos, int ultimaMelhora, LocalDate inicio, LocalDate fim) {
+        if (treinos.size() == 1) {
+            return Situacao.NOVO;
+        }
+        if (treinos.size() - ultimaMelhora >= TREINOS_PRA_ESTAGNAR) {
+            return Situacao.SEM_PROGRESSO;
+        }
+        if (ultimaMelhora > 0 && treinos.get(ultimaMelhora).noPeriodo(inicio, fim)) {
+            return Situacao.EVOLUINDO;
+        }
+        return Situacao.MANTENDO;
     }
 
     private static Ponto ponto(TreinoDoExercicio treino) {
@@ -167,32 +243,16 @@ final class CalculoDeEstatisticas {
     // ---------- Pontos de atenção ----------
 
     /**
-     * Exercícios feitos no período que estão há {@link #TREINOS_PRA_ESTAGNAR} treinos ou mais sem passar da
-     * mesma carga. Conta a partir do último treino em que a carga passou da maior até então.
+     * Os exercícios do período "sem progresso": {@link #TREINOS_PRA_ESTAGNAR} treinos ou mais na mesma
+     * melhor série, sem passar dela (nem em carga, nem em repetições). Os há mais tempo parados primeiro.
      */
-    private static List<Estagnado> estagnados(Map<Exercicio, List<TreinoDoExercicio>> historia,
-                                              LocalDate inicio, LocalDate fim) {
-        List<Estagnado> estagnados = new ArrayList<>();
-        historia.forEach((exercicio, treinos) -> {
-            if (semCarga(treinos) || !treinos.getLast().noPeriodo(inicio, fim)) {
-                return;
-            }
-            // "Subir" é passar da maior carga desde a última subida: baixar e voltar pro mesmo peso não conta
-            int ultimaSubida = 0;
-            double teto = treinos.getFirst().melhor().getCarga();
-            for (int i = 1; i < treinos.size(); i++) {
-                if (treinos.get(i).melhor().getCarga() > teto) {
-                    ultimaSubida = i;
-                    teto = treinos.get(i).melhor().getCarga();
-                }
-            }
-            int semSubir = treinos.size() - ultimaSubida;
-            if (semSubir >= TREINOS_PRA_ESTAGNAR) {
-                estagnados.add(new Estagnado(exercicio.getNome(), exercicio.isCargaPorHalter(), semSubir, teto));
-            }
-        });
-        estagnados.sort(Comparator.comparingInt(Estagnado::treinos).reversed().thenComparing(Estagnado::exercicio));
-        return estagnados;
+    private static List<Estagnado> estagnados(List<EvolucaoExercicio> exercicios) {
+        return exercicios.stream()
+                .filter(e -> e.situacao() == Situacao.SEM_PROGRESSO)
+                .map(e -> new Estagnado(e.nome(), e.cargaPorHalter(), e.semCarga(), e.treinosSemPassar(),
+                        e.recorde().carga(), e.recorde().reps()))
+                .sorted(Comparator.comparingInt(Estagnado::treinos).reversed().thenComparing(Estagnado::exercicio))
+                .toList();
     }
 
     /**

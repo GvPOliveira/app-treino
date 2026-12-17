@@ -297,19 +297,20 @@ Cancela o aviso pendente (o aluno desmarcou a série ou finalizou o treino). Res
 
 ### `GET /api/aluno/estatisticas?periodo=MESES_3`
 
-As estatísticas de evolução do aluno logado no período (contado até hoje). `periodo` é opcional (padrão `MESES_3`); valor inválido responde `400`.
+As estatísticas de evolução do aluno logado no período (contado até hoje). `periodo` é opcional (padrão `MESES_3`); valor inválido responde `400`. O período começa no primeiro treino do aluno quando ele é mais novo que o início do filtro (quem começou há duas semanas não tem "3 meses" de média), e `TUDO` começa sempre no primeiro treino.
 
 ```json
 {
   "aluno": { "id": 1, "nome": "Gabriel" },
   "periodo": "MESES_3",
-  "inicio": "2026-09-15",
+  "inicio": "2026-10-19",
   "fim": "2026-12-14",
   "frequencia": {
     "metaSemanal": 3,
     "treinos": 8,
-    "mediaPorSemana": 0.6,
-    "semanas": [{ "inicio": "2026-09-14", "treinos": 0 }, { "inicio": "2026-12-07", "treinos": 2 }]
+    "mediaPorSemana": 1,
+    "semanas": [{ "inicio": "2026-10-19", "treinos": 1 }, { "inicio": "2026-12-07", "treinos": 2 }],
+    "dias": [{ "data": "2026-10-19", "treinos": [{ "id": 2, "letra": "B", "nome": "Treino B: peito e tríceps" }] }]
   },
   "exercicios": [
     {
@@ -317,6 +318,11 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
       "nome": "Supino reto com barra",
       "cargaPorHalter": false,
       "semCarga": false,
+      "treino": { "id": 2, "letra": "B", "nome": "Treino B: peito e tríceps" },
+      "repsMin": 8,
+      "repsMax": 10,
+      "situacao": "EVOLUINDO",
+      "treinosSemPassar": 1,
       "pontos": [
         { "data": "2026-10-19", "carga": 32, "reps": 10, "series": [{ "carga": 32, "reps": 10 }, { "carga": 32, "reps": 10 }] }
       ],
@@ -325,7 +331,7 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
     }
   ],
   "atencao": {
-    "estagnados": [{ "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "treinos": 7, "carga": 12 }],
+    "estagnados": [{ "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "semCarga": false, "treinos": 7, "carga": 12, "reps": 10 }],
     "abaixoDaFaixa": [{ "exercicio": "Tríceps na polia com corda", "vezes": 6, "treinos": 7, "mediaReps": 9.4, "repsMin": 10, "repsMax": 12 }],
     "dores": [{ "data": "2026-11-09", "treinoLetra": "B", "treinoNome": "Treino B: peito e tríceps", "nivel": 4, "locais": ["TORNOZELO"], "outroLocal": null }]
   },
@@ -335,9 +341,12 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
 
 - Só as **séries de trabalho** entram nas contas; o aquecimento fica de fora.
 - `frequencia.semanas`: cada semana do período, de segunda a domingo (`inicio` é a segunda). `mediaPorSemana` = treinos ÷ (dias do período ÷ 7). `metaSemanal` é a da rotina ativa (`null` sem rotina).
-- `exercicios`: os feitos no período (os mais feitos primeiro). Cada ponto é um treino: a melhor série de trabalho (mais carga; empatou, mais repetições) e todas as séries de trabalho do dia. `recorde` é a melhor série **de todos os tempos**, não só do período. `variacao` é o último treino menos o primeiro do período (`null` com um treino só).
+- `frequencia.dias`: os dias com treino, do mais antigo para o mais novo, com o treino da rotina de cada um (a tela monta o calendário com eles).
+- `exercicios`: os feitos no período, na ordem da rotina (rotina mais nova primeiro, depois a ordem dos treinos e dos exercícios dentro deles). Cada ponto é um treino: a melhor série de trabalho (mais carga; empatou, mais repetições) e todas as séries de trabalho do dia. `recorde` é a melhor série **de todos os tempos**, não só do período. `variacao` é o último treino menos o primeiro do período (`null` com um treino só).
+- `treino`: o treino da rotina em que o exercício foi feito por último (a tela agrupa por ele). `repsMin` e `repsMax`: a faixa prevista na última vez.
+- `situacao`: olha a melhor série de cada treino de todos os tempos. Passar dela é ter mais carga ou, com a mesma carga, mais repetições (na dupla progressão as repetições sobem antes da carga). `NOVO`: feito uma vez só. `SEM_PROGRESSO`: 4 treinos ou mais seguidos sem passar da melhor série. `EVOLUINDO`: passou dela em algum treino do período. `MANTENDO`: o resto. `treinosSemPassar` conta os treinos desde a última vez que passou, contando aquele (1 = o último treino foi o recorde).
 - `semCarga`: exercício sempre feito com carga 0 (prancha, abdominal…). Aí `variacao` e o gráfico são em repetições.
-- `estagnados`: exercícios há 4 treinos ou mais sem passar da maior carga desde a última subida (baixar e voltar ao mesmo peso não conta como subir). Exercícios sem carga não entram.
+- `estagnados`: os exercícios `SEM_PROGRESSO`, com a melhor série em que pararam (`carga` × `reps`; só `reps` se sem carga). Baixar a carga e voltar ao mesmo peso não conta como passar.
 - `abaixoDaFaixa`: exercícios em que, em pelo menos metade dos treinos do período (e no mínimo 2), a média de repetições das séries de trabalho ficou abaixo do mínimo previsto.
 - `dores`: treinos do período com dor de nível 1 ou mais, do mais novo para o mais antigo.
 
