@@ -1,82 +1,109 @@
-// Página: estatísticas de evolução (aluno/estatisticas.html e professora/estatisticas.html?aluno=ID)
+// Página: evolução, a visão geral (aluno/estatisticas.html e professora/estatisticas.html?aluno=ID)
 // Dados: GET /aluno/estatisticas ou GET /professor/alunos/{id}/estatisticas, com ?periodo=;
 //        o peso vem de GET /aluno/medidas ou /professor/alunos/{id}/medidas
-//
-// A ordem da tela responde três perguntas: está treinando com constância? Está evoluindo?
-// O que merece atenção?
 // PDF:   o mesmo caminho + /pdf (gerado no backend)
+//
+// A tela responde três perguntas, nesta ordem: o que merece atenção e como está no geral (resumo),
+// está treinando com constância (calendário) e como está cada exercício (lista). O detalhe de um
+// exercício, com o gráfico, fica na tela dele (pages/evolucao-exercicio.js): aqui é só o resumo.
 //
 // A mesma tela serve aos dois perfis: o <body data-perfil="..."> diz quem é.
 
 import { api, irPara, PAGINA_DE_LOGIN } from "../api.js";
 import { USE_MOCK, API_BASE } from "../config.js";
 import { exigirPerfil } from "../sessao.js";
-import { $, num, parseDate, contar, paramNumero, showError, showLoading, LOCAIS_DOR, CARDIOS, icon } from "../ui.js";
-import { linha, progressao } from "../graficos.js";
+import { $, num, parseDate, isoLocal, contar, showError, showLoading, LOCAIS_DOR, CARDIOS, icon } from "../ui.js";
+import {
+  PERFIL, alunoId, el, card, diaMes, kg, serie, comSinal, selo, resumoDoExercicio,
+  periodoDoEndereco, abasDePeriodo, enderecoDoExercicio,
+} from "../evolucao.js";
 
-const PERFIL = document.body.dataset.perfil; // "ALUNO" ou "PROFESSOR"
-const alunoId = PERFIL === "PROFESSOR" ? paramNumero("aluno") : null;
 const caminho = PERFIL === "PROFESSOR" ? `/professor/alunos/${alunoId}/estatisticas` : "/aluno/estatisticas";
 const caminhoMedidas = PERFIL === "PROFESSOR" ? `/professor/alunos/${alunoId}/medidas` : "/aluno/medidas";
 const conteudo = $("#conteudo");
 
-let periodo = "MESES_3";
+let periodo = periodoDoEndereco();
 let dados = null;
-let medidas = null;            // peso e medidas (da mais nova pra mais antiga); null se não deu para buscar
-let abertos = new Set();       // exercícios abertos: continuam abertos ao trocar o período ou girar o celular
-let diaEscolhido = null;       // dia tocado no calendário
-let pdfPronto = null;          // File já gerado, esperando o toque de "Enviar"
-
-// ---------- Peças ----------
-
-// el("p", { class: "x" }, "texto", outroElemento)
-function el(tag, attrs = {}, ...filhos) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v != null) e.setAttribute(k, v);
-  }
-  e.append(...filhos.filter((f) => f != null));
-  return e;
-}
-
-function card(titulo, ...filhos) {
-  return el("section", { class: "card" }, el("div", { class: "card__head" }, el("h2", { class: "card__title" }, titulo)), ...filhos);
-}
+let medidas = null;      // peso e medidas (da mais nova pra mais antiga); null se não deu para buscar
+let diaEscolhido = null; // dia tocado no calendário
+let pdfPronto = null;    // File já gerado, esperando o toque de "Enviar"
 
 const DIA = 24 * 60 * 60 * 1000;
-const diaMes = (iso) => parseDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const maisDias = (isoData, n) => iso(new Date(parseDate(isoData).getTime() + n * DIA + 12 * 60 * 60 * 1000));
-const kg = (n) => `${num(n)} kg`;
-// "44 kg × 10" ou, sem carga, "40 reps"
-const serie = (semCarga, carga, reps) => (semCarga ? `${reps} reps` : `${kg(carga)} × ${reps}`);
-const comSinal = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${num(Math.abs(n))}`;
+// Soma dias a uma data "aaaa-mm-dd" (o meio-dia evita erro na troca de horário de verão)
+const maisDias = (data, n) => isoLocal(new Date(parseDate(data).getTime() + n * DIA + 12 * 60 * 60 * 1000));
 
-// Como cada situação aparece: cor, ícone e nome (a cor nunca vem sozinha)
-const SITUACOES = {
-  EVOLUINDO: { classe: "badge--ok", icone: "arrow-up", nome: "Evoluindo" },
-  MANTENDO: { classe: "badge--neutral", icone: null, nome: "Mantendo" },
-  SEM_PROGRESSO: { classe: "badge--warn", icone: "alert", nome: "Sem progresso" },
-  NOVO: { classe: "badge--neutral", icone: null, nome: "1º treino" },
-};
-
-function selo(situacao) {
-  const s = SITUACOES[situacao];
-  return el("span", { class: `badge ${s.classe}` }, s.icone ? icon(s.icone, "icon icon--sm") : null, s.nome);
-}
-
-// ---------- Seções ----------
+// ---------- Resumo ----------
 
 // Peso no período, das medidas: o último e quanto mudou desde o primeiro do período
 function pesoNoPeriodo() {
   if (!medidas) return null;
   const pesos = medidas.filter((m) => m.pesoKg != null && m.data <= dados.fim).reverse(); // do mais antigo pro mais novo
-  if (!pesos.length) return { pontos: [], ultimo: null, variacao: null };
+  if (!pesos.length) return null;
   const noPeriodo = pesos.filter((m) => m.data >= dados.inicio);
   const ultimo = pesos.at(-1);
-  const variacao = noPeriodo.length > 1 ? ultimo.pesoKg - noPeriodo[0].pesoKg : null;
-  return { pontos: noPeriodo, ultimo, variacao };
+  return { ultimo, variacao: noPeriodo.length > 1 ? ultimo.pesoKg - noPeriodo[0].pesoKg : null };
 }
+
+function renderResumo() {
+  const f = dados.frequencia;
+  const comparaveis = dados.exercicios.filter((e) => e.situacao !== "NOVO");
+  const evoluindo = comparaveis.filter((e) => e.situacao === "EVOLUINDO");
+
+  const bloco = (rotulo, valor, detalhe, href) => el(href ? "a" : "div", { class: `painel__item${href ? " painel__item--link" : ""}`, href },
+    el("p", { class: "stat__label" }, rotulo, href ? icon("chevron-right", "icon icon--sm") : null),
+    el("p", { class: "stat__value" }, valor),
+    detalhe ? el("p", { class: "painel__detalhe" }, detalhe) : null);
+
+  const itens = [
+    bloco("Treinos", String(f.treinos), contar(f.semanas.length, "semana", "semanas")),
+    bloco("Por semana", num(f.mediaPorSemana), f.metaSemanal ? `meta: ${f.metaSemanal}` : null),
+  ];
+  if (comparaveis.length) itens.push(bloco("Evoluindo", `${evoluindo.length} de ${comparaveis.length}`, "exercícios"));
+  const peso = pesoNoPeriodo();
+  const linkMedidas = alunoId ? `medidas.html?aluno=${alunoId}` : "medidas.html";
+  if (peso) {
+    itens.push(bloco("Peso", kg(peso.ultimo.pesoKg),
+      peso.variacao != null ? `${comSinal(peso.variacao)} kg no período` : `em ${diaMes(peso.ultimo.data)}`, linkMedidas));
+  } else if (medidas) {
+    itens.push(bloco("Peso", "—", "nenhum registrado", linkMedidas));
+  }
+
+  return el("section", { class: "card" }, el("div", { class: "painel" }, itens), renderAtencao());
+}
+
+// Pontos de atenção, dentro do resumo: quem abre a tela vê logo o que precisa de cuidado.
+// Os de um exercício levam à tela dele.
+function renderAtencao() {
+  const a = dados.atencao;
+  const itens = [];
+  const item = (titulo, texto, href) => el("li", {}, el(href ? "a" : "div", { class: "list-item atencao-item", href },
+    icon("alert", "icon atencao-item__icone"),
+    el("span", { class: "list-item__body" }, el("span", { class: "list-item__title" }, titulo), el("span", { class: "list-item__meta" }, texto)),
+    href ? icon("chevron-right") : null));
+
+  for (const d of a.dores) {
+    const onde = d.locais.map((l) => (l === "OUTRO" ? d.outroLocal || "outro local" : LOCAIS_DOR[l])).join(", ");
+    itens.push(item(`Dor nível ${d.nivel} de 10${onde ? `, no ${onde}` : ""}`, `${diaMes(d.data)}, treino ${d.treinoLetra}`));
+  }
+  for (const e of a.estagnados) {
+    itens.push(item(e.exercicio,
+      `Sem progresso há ${e.treinos} treinos: não passou de ${serie(e.semCarga, e.carga, e.reps)}${e.cargaPorHalter ? " por halter" : ""}`,
+      enderecoDoExercicio(e.exercicioId, periodo)));
+  }
+  for (const f of a.abaixoDaFaixa) {
+    itens.push(item(f.exercicio,
+      `Abaixo da faixa em ${f.vezes} de ${f.treinos} treinos: média de ${num(f.mediaReps)} repetições, a faixa é de ${f.repsMin} a ${f.repsMax}`,
+      enderecoDoExercicio(f.exercicioId, periodo)));
+  }
+
+  const titulo = el("h3", { class: "atencao__titulo" }, "Atenção");
+  if (!itens.length) {
+    return el("div", { class: "atencao" }, titulo, el("p", { class: "list-item__meta" }, "Nada para apontar no período: nenhuma dor, nenhum exercício parado ou abaixo da faixa."));
+  }
+  return el("div", { class: "atencao" }, titulo, el("ul", { class: "list" }, itens));
+}
+
+// ---------- Constância ----------
 
 // Semanas em que bateu a meta. Uma semana cortada pelo período (a primeira, que começa no meio,
 // e a de hoje, que não acabou) só conta se a meta já veio: não dá pra cobrar a semana inteira dela.
@@ -87,57 +114,13 @@ function semanasNaMeta(f) {
   return { batidas: contadas.filter((s) => s.treinos >= f.metaSemanal).length, total: contadas.length };
 }
 
-function renderResumo() {
-  const f = dados.frequencia;
-  const exercicios = dados.exercicios;
-  const evoluindo = exercicios.filter((e) => e.situacao === "EVOLUINDO");
-  const parados = exercicios.filter((e) => e.situacao === "SEM_PROGRESSO");
-  const comparaveis = exercicios.filter((e) => e.situacao !== "NOVO");
-
-  const bloco = (rotulo, valor, detalhe) => el("div", { class: "painel__item" },
-    el("p", { class: "stat__label" }, rotulo),
-    el("p", { class: "stat__value" }, valor),
-    detalhe ? el("p", { class: "painel__detalhe" }, detalhe) : null);
-
-  const itens = [
-    bloco("Treinos", String(f.treinos), contar(f.semanas.length, "semana", "semanas")),
-    bloco("Por semana", num(f.mediaPorSemana), f.metaSemanal ? `meta: ${f.metaSemanal}` : null),
-  ];
-  if (comparaveis.length) {
-    itens.push(bloco("Evoluindo", `${evoluindo.length} de ${comparaveis.length}`, "exercícios"));
-  }
-  const peso = pesoNoPeriodo();
-  if (peso?.ultimo) {
-    itens.push(bloco("Peso", kg(peso.ultimo.pesoKg),
-      peso.variacao != null ? `${comSinal(peso.variacao)} kg no período` : `em ${diaMes(peso.ultimo.data)}`));
-  } else {
-    itens.push(bloco("Cardio", `${dados.cardio.minutos} min`, contar(dados.cardio.vezes, "vez", "vezes")));
-  }
-
-  // A leitura dos números, numa frase
-  const frases = [];
+function fraseDaMeta(f) {
   const meta = semanasNaMeta(f);
-  if (meta?.total) {
-    frases.push(`Meta de ${f.metaSemanal} treinos batida em ${meta.batidas} de ${contar(meta.total, "semana completa", "semanas completas")}.`);
-  } else if (meta) {
-    const semana = f.semanas.at(-1);
-    frases.push(`Semana em andamento: ${semana.treinos} de ${f.metaSemanal} treinos.`);
+  if (!meta) return null;
+  if (meta.total) {
+    return `Meta de ${f.metaSemanal} treinos batida em ${meta.batidas} de ${contar(meta.total, "semana completa", "semanas completas")}.`;
   }
-  if (comparaveis.length && evoluindo.length === comparaveis.length) {
-    frases.push(comparaveis.length === 1 ? "O exercício evoluiu no período." : "Todos os exercícios evoluíram no período.");
-  } else if (evoluindo.length) {
-    frases.push(`${contar(evoluindo.length, "exercício evoluiu", "exercícios evoluíram")} no período.`);
-  }
-  if (parados.length) {
-    frases.push(`Sem progresso: ${parados.map((e) => e.nome).join(", ")}.`);
-  }
-  if (dados.atencao.dores.length) {
-    frases.push(`${contar(dados.atencao.dores.length, "dor relatada", "dores relatadas")}.`);
-  }
-
-  return el("section", { class: "card" },
-    el("div", { class: "painel" }, ...itens),
-    frases.length ? el("p", { class: "painel__frase" }, frases.join(" ")) : null);
+  return `Semana em andamento: ${f.semanas.at(-1).treinos} de ${f.metaSemanal} treinos.`;
 }
 
 // Calendário: uma linha por semana (segunda a domingo), a letra do treino em cada dia treinado
@@ -172,7 +155,7 @@ function renderConstancia() {
         grade.append(el("span", { class: [...classes, "calendario__dia--fora"].join(" "), "aria-hidden": "true" }));
       } else if (treinos) {
         const texto = `${nomeDoDia}: ${treinos.map((t) => t.nome).join(" e ")}`;
-        const botao = el("button", { type: "button", class: [...classes, "calendario__dia--treino"].join(" "), "aria-label": texto },
+        const botao = el("button", { type: "button", class: [...classes, "calendario__dia--treino"].join(" "), "aria-label": texto, "aria-pressed": "false" },
           treinos.map((t) => t.letra).join(""));
         botao.addEventListener("click", () => {
           diaEscolhido = data;
@@ -180,7 +163,6 @@ function renderConstancia() {
           botao.setAttribute("aria-pressed", "true");
           legenda.textContent = texto.charAt(0).toUpperCase() + texto.slice(1);
         });
-        botao.setAttribute("aria-pressed", "false");
         grade.append(botao);
         if (data === diaEscolhido) requestAnimationFrame(() => botao.click());
       } else {
@@ -194,92 +176,20 @@ function renderConstancia() {
     }, f.metaSemanal ? `${semana.treinos}/${f.metaSemanal}` : String(semana.treinos), bateu ? icon("check", "icon icon--sm") : null));
   }
 
+  const frase = fraseDaMeta(f);
   const nota = f.semanas.length > semanas.length ? el("p", { class: "list-item__meta" }, "Mostrando as últimas 16 semanas.") : null;
-  return card("Constância", grade, legenda, nota);
-}
-
-// Texto curto do que mudou no período: "40 kg × 8 → 42,5 kg × 9"
-function mudanca(e) {
-  const antes = serie(e.semCarga, e.pontos[0].carga, e.pontos[0].reps);
-  const agora = serie(e.semCarga, e.pontos.at(-1).carga, e.pontos.at(-1).reps);
-  return antes === agora ? agora : `${antes} → ${agora}`;
-}
-
-// A linha embaixo do nome: o que mudou ou, parado, há quanto tempo
-function resumoDoExercicio(e) {
-  if (e.situacao === "SEM_PROGRESSO") {
-    return `${serie(e.semCarga, e.recorde.carga, e.recorde.reps)} há ${e.treinosSemPassar} treinos`;
-  }
-  return mudanca(e);
-}
-
-function renderExercicio(e) {
-  const resumo = el("summary", { class: "exercicio__resumo" },
-    el("span", { class: "exercicio__corpo" },
-      el("span", { class: "exercicio__linha" }, el("span", { class: "list-item__title" }, e.nome), selo(e.situacao)),
-      el("span", { class: "list-item__meta" }, resumoDoExercicio(e))),
-    icon("chevron-down", "icon exercicio__seta"));
-
-  const grafico = el("div", { class: "exercicio__grafico" });
-  const textos = [];
-  if (e.situacao === "SEM_PROGRESSO") {
-    textos.push(`${e.treinosSemPassar} treinos seguidos sem passar de ${serie(e.semCarga, e.recorde.carga, e.recorde.reps)}.`);
-  }
-  textos.push(`Recorde: ${serie(e.semCarga, e.recorde.carga, e.recorde.reps)} em ${diaMes(e.recorde.data)}${e.cargaPorHalter ? " (por halter)" : ""}.`);
-  if (e.repsMin && e.repsMax) {
-    textos.push(e.repsMin === e.repsMax ? `Previsto: ${e.repsMax} repetições.` : `Faixa prevista: ${e.repsMin} a ${e.repsMax} repetições.`);
-  }
-
-  // Tabela com todas as séries: o mesmo dado do gráfico, em texto
-  const tabela = el("table", { class: "tabela" },
-    el("thead", {}, el("tr", {}, el("th", {}, "Data"), el("th", {}, "Séries de trabalho"))),
-    el("tbody", {}, ...[...e.pontos].reverse().map((p) => el("tr", {},
-      el("td", {}, diaMes(p.data)),
-      el("td", {}, p.series.map((s) => (e.semCarga ? `${s.reps}` : `${num(s.carga)} × ${s.reps}`)).join(", "))))));
-
-  const legenda = e.pontos.length > 1
-    ? el("p", { class: "grafico-legenda", "aria-hidden": "true" },
-      el("span", { class: "grafico-legenda__ponto" }, "melhor série do treino"),
-      e.semCarga ? null : el("span", { class: "grafico-legenda__recorde" }, "recorde"),
-      e.repsMin ? el("span", { class: "grafico-legenda__faixa" }, "faixa de repetições") : null)
+  // O cardio é parte da constância: uma linha só, embaixo do calendário
+  const c = dados.cardio;
+  const cardio = c.vezes
+    ? el("p", { class: "constancia__cardio" }, el("strong", {}, "Cardio: "),
+      `${c.minutos} min em ${contar(c.vezes, "vez", "vezes")} (${c.porTipo.map((t) => `${(CARDIOS[t.tipo]?.nome ?? t.tipo).toLowerCase()} ${t.minutos} min`).join(", ")}).`)
     : null;
-
-  const detalhes = el("details", { class: "exercicio" }, resumo,
-    el("div", { class: "exercicio__detalhe" },
-      e.pontos.length > 1 ? grafico : null,
-      legenda,
-      ...textos.map((t) => el("p", { class: "exercicio__texto" }, t)),
-      el("details", { class: "detalhes" }, el("summary", {}, "Ver todos os treinos"), tabela)));
-
-  const desenhar = () => {
-    if (e.pontos.length < 2) return;
-    const recorde = e.pontos.findLastIndex((p) => p.data === e.recorde.data && p.carga === e.recorde.carga && p.reps === e.recorde.reps);
-    progressao(grafico, e.pontos.map((p, i) => ({
-      data: parseDate(p.data),
-      carga: p.carga,
-      reps: p.reps,
-      recorde: i === recorde,
-      dica: `${diaMes(p.data)}: ${serie(e.semCarga, p.carga, p.reps)}${i === recorde ? " (recorde)" : ""}`,
-    })), {
-      semCarga: e.semCarga,
-      repsMin: e.repsMin,
-      repsMax: e.repsMax,
-      rotulo: `${e.nome}: melhor série de cada treino, de ${mudanca(e)}. ${SITUACOES[e.situacao].nome}.`,
-    });
-  };
-  detalhes.addEventListener("toggle", () => {
-    if (detalhes.open) {
-      abertos.add(e.id);
-      desenhar(); // só agora o gráfico tem largura
-    } else {
-      abertos.delete(e.id);
-    }
-  });
-  if (abertos.has(e.id)) detalhes.open = true;
-  return detalhes;
+  return card("Constância", frase ? el("p", { class: "constancia__frase" }, frase) : null, grade, legenda, nota, cardio);
 }
 
-// Os exercícios agrupados pelo treino da rotina (A, B, C), na ordem da rotina
+// ---------- Exercícios ----------
+
+// A lista, agrupada pelo treino da rotina (A, B, C), na ordem da rotina. Tocar abre a tela do exercício.
 function renderExercicios(exercicios) {
   const grupos = new Map();
   for (const e of exercicios) {
@@ -287,70 +197,22 @@ function renderExercicios(exercicios) {
     if (!grupos.has(chave)) grupos.set(chave, { nome: e.treino?.nome ?? "Outros", itens: [] });
     grupos.get(chave).itens.push(e);
   }
-  const explicacao = el("p", { class: "list-item__meta" },
-    "A melhor série de cada treino: mais carga ou, com a mesma carga, mais repetições. Toque num exercício para ver o gráfico.");
-  const partes = [];
+  const partes = [el("p", { class: "list-item__meta" }, "A melhor série de cada treino: mais carga ou, com a mesma carga, mais repetições.")];
   for (const g of grupos.values()) {
-    partes.push(el("h3", { class: "grupo__titulo" }, g.nome), el("div", { class: "grupo" }, ...g.itens.map(renderExercicio)));
+    partes.push(el("h3", { class: "grupo__titulo" }, g.nome), el("ul", { class: "list" }, g.itens.map((e) => el("li", {},
+      el("a", { class: "list-item", href: enderecoDoExercicio(e.id, periodo) },
+        el("span", { class: "list-item__body" },
+          el("span", { class: "exercicio__linha" }, el("span", { class: "list-item__title" }, e.nome), selo(e.situacao)),
+          el("span", { class: "list-item__meta" }, resumoDoExercicio(e))),
+        icon("chevron-right"))))));
   }
-  return card("Exercícios", explicacao, ...partes);
+  return card("Exercícios", ...partes);
 }
 
-function renderAtencao(a) {
-  const itens = [];
-  for (const d of a.dores) {
-    const onde = d.locais.map((l) => (l === "OUTRO" ? d.outroLocal || "outro local" : LOCAIS_DOR[l])).join(", ");
-    itens.push(aviso("Dor relatada", `${diaMes(d.data)}, treino ${d.treinoLetra}: nível ${d.nivel} de 10${onde ? `, no ${onde}` : ""}.`));
-  }
-  for (const e of a.estagnados) {
-    itens.push(aviso("Sem progresso", `${e.exercicio}: ${e.treinos} treinos seguidos sem passar de ${serie(e.semCarga, e.carga, e.reps)}${e.cargaPorHalter ? " por halter" : ""}.`));
-  }
-  for (const f of a.abaixoDaFaixa) {
-    itens.push(aviso("Abaixo da faixa", `${f.exercicio}: menos de ${f.repsMin} repetições em ${f.vezes} de ${f.treinos} treinos (média de ${num(f.mediaReps)}; a faixa é ${f.repsMin}–${f.repsMax}).`));
-  }
-  if (!itens.length) {
-    itens.push(el("p", { class: "list-item__meta" }, "Nada para apontar no período: nenhuma dor relatada, nenhum exercício parado e nenhum abaixo da faixa."));
-  }
-  return card("Pontos de atenção", el("div", { class: "atencao" }, ...itens));
-}
-
-function aviso(titulo, texto) {
-  return el("div", { class: "callout callout--pain" }, icon("alert"),
-    el("span", {}, el("strong", {}, titulo), texto));
-}
-
-// Peso no período, com o atalho para a tela de peso e medidas
-function renderCorpo() {
-  const peso = pesoNoPeriodo();
-  const link = el("a", { class: "card__link", href: alunoId ? `medidas.html?aluno=${alunoId}` : "medidas.html" },
-    "Peso e medidas", icon("chevron-right"));
-  const grafico = el("div");
-  let texto;
-  if (!peso.ultimo) {
-    texto = "Nenhum peso registrado ainda.";
-  } else if (peso.pontos.length > 1) {
-    texto = `${kg(peso.pontos[0].pesoKg)} em ${diaMes(peso.pontos[0].data)} → ${kg(peso.ultimo.pesoKg)} em ${diaMes(peso.ultimo.data)} (${comSinal(peso.variacao)} kg).`;
-    requestAnimationFrame(() => linha(grafico, peso.pontos.map((m) => ({
-      data: parseDate(m.data),
-      valor: m.pesoKg,
-      dica: `${diaMes(m.data)}: ${kg(m.pesoKg)}`,
-    })), { unidade: "kg", rotulo: `Peso no período: ${texto}` }));
-  } else {
-    texto = `Último peso: ${kg(peso.ultimo.pesoKg)} em ${diaMes(peso.ultimo.data)}.`;
-  }
-  return card("Peso", grafico, el("p", { class: "list-item__meta peso__texto" }, texto), el("div", { class: "card__actions" }, link));
-}
-
-function renderCardio(c) {
-  const lista = el("ul", { class: "list" }, ...c.porTipo.map((t) => el("li", {}, el("div", { class: "list-item" },
-    el("div", { class: "list-item__body" },
-      el("span", { class: "list-item__title" }, CARDIOS[t.tipo]?.nome ?? t.tipo),
-      el("span", { class: "list-item__meta" }, `${t.minutos} min em ${contar(t.vezes, "vez", "vezes")}`))))));
-  return card("Cardio", el("p", {}, `${c.minutos} minutos em ${contar(c.vezes, "cardio", "cardios")}.`), lista);
-}
+// ---------- PDF ----------
 
 function renderPdf() {
-  const botao = el("button", { type: "button", class: "btn", id: "baixar-pdf" }, "Baixar PDF");
+  const botao = el("button", { type: "button", class: "btn btn--outline", id: "baixar-pdf" }, "Baixar PDF");
   const dica = el("p", { class: "list-item__meta", id: "dica-pdf" },
     "Os números do período escolhido, em tabelas, para guardar ou mandar para alguém.");
   if (USE_MOCK) {
@@ -358,10 +220,8 @@ function renderPdf() {
     dica.textContent = "No modo demonstração não dá para gerar o PDF: ele é feito pelo servidor.";
   }
   botao.addEventListener("click", () => baixarPdf(botao, dica));
-  return el("section", { class: "card" }, botao, dica);
+  return el("section", { class: "pdf" }, botao, dica);
 }
-
-// ---------- PDF ----------
 
 // No celular: gera, e o próximo toque abre o "Compartilhar" (salvar em Arquivos, mandar no WhatsApp...).
 // São dois toques porque o iPhone só abre o Compartilhar logo depois de um toque, e gerar o PDF demora.
@@ -411,13 +271,6 @@ async function baixarPdf(botao, dica) {
 
 // ---------- Página ----------
 
-function marcarPeriodo() {
-  for (const b of document.querySelectorAll("[data-periodo]")) {
-    if (b.dataset.periodo === periodo) b.setAttribute("aria-current", "true");
-    else b.removeAttribute("aria-current");
-  }
-}
-
 // Monta a tela com os dados que já vieram
 function montar() {
   pdfPronto = null; // a tela vai ser refeita: o botão volta a "Baixar PDF"
@@ -435,9 +288,6 @@ function montar() {
   }
   const partes = [renderResumo(), renderConstancia()];
   if (dados.exercicios.length) partes.push(renderExercicios(dados.exercicios));
-  partes.push(renderAtencao(dados.atencao));
-  if (medidas) partes.push(renderCorpo());
-  if (dados.cardio.vezes) partes.push(renderCardio(dados.cardio));
   partes.push(renderPdf());
   conteudo.replaceChildren(...partes);
 }
@@ -459,33 +309,16 @@ async function carregar() {
   }
 }
 
-for (const b of document.querySelectorAll("[data-periodo]")) {
-  b.addEventListener("click", () => {
-    if (b.dataset.periodo === periodo) return;
-    periodo = b.dataset.periodo;
-    marcarPeriodo();
-    carregar();
-  });
-}
-
-// Girar o celular muda a largura: redesenha os gráficos, sem buscar de novo.
-// Só a largura importa: no iPhone, a barra do Safari mudando de altura também dispara "resize".
-let larguraAntes = innerWidth;
-let redesenho;
-addEventListener("resize", () => {
-  if (innerWidth === larguraAntes) return;
-  larguraAntes = innerWidth;
-  clearTimeout(redesenho);
-  redesenho = setTimeout(() => dados && montar(), 200);
-});
-
 async function iniciar() {
   await exigirPerfil(PERFIL);
   if (PERFIL === "PROFESSOR") {
     if (!alunoId) return irPara("alunos.html");
     $("#voltar").href = `aluno-ficha.html?id=${alunoId}`;
   }
-  marcarPeriodo();
+  abasDePeriodo(periodo, (novo) => {
+    periodo = novo;
+    carregar();
+  });
   carregar();
 }
 

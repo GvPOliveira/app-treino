@@ -331,8 +331,8 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
     }
   ],
   "atencao": {
-    "estagnados": [{ "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "semCarga": false, "treinos": 7, "carga": 12, "reps": 10 }],
-    "abaixoDaFaixa": [{ "exercicio": "Tríceps na polia com corda", "vezes": 6, "treinos": 7, "mediaReps": 9.4, "repsMin": 10, "repsMax": 12 }],
+    "estagnados": [{ "exercicioId": 1007, "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "semCarga": false, "treinos": 7, "carga": 12, "reps": 10 }],
+    "abaixoDaFaixa": [{ "exercicioId": 1012, "exercicio": "Tríceps na polia com corda", "vezes": 6, "treinos": 7, "mediaReps": 9.4, "repsMin": 10, "repsMax": 12 }],
     "dores": [{ "data": "2026-11-09", "treinoLetra": "B", "treinoNome": "Treino B: peito e tríceps", "nivel": 4, "locais": ["TORNOZELO"], "outroLocal": null }]
   },
   "cardio": { "vezes": 7, "minutos": 75, "porTipo": [{ "tipo": "ESTEIRA", "vezes": 7, "minutos": 75 }] }
@@ -347,8 +347,25 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
 - `situacao`: olha a melhor série de cada treino de todos os tempos. Passar dela é ter mais carga ou, com a mesma carga, mais repetições (na dupla progressão as repetições sobem antes da carga). `NOVO`: feito uma vez só. `SEM_PROGRESSO`: 4 treinos ou mais seguidos sem passar da melhor série. `EVOLUINDO`: passou dela em algum treino do período. `MANTENDO`: o resto. `treinosSemPassar` conta os treinos desde a última vez que passou, contando aquele (1 = o último treino foi o recorde).
 - `semCarga`: exercício sempre feito com carga 0 (prancha, abdominal…). Aí `variacao` e o gráfico são em repetições.
 - `estagnados`: os exercícios `SEM_PROGRESSO`, com a melhor série em que pararam (`carga` × `reps`; só `reps` se sem carga). Baixar a carga e voltar ao mesmo peso não conta como passar.
+- `exercicioId` (em `estagnados` e `abaixoDaFaixa`): o exercício, para abrir a evolução dele (rota abaixo).
 - `abaixoDaFaixa`: exercícios em que, em pelo menos metade dos treinos do período (e no mínimo 2), a média de repetições das séries de trabalho ficou abaixo do mínimo previsto.
 - `dores`: treinos do período com dor de nível 1 ou mais, do mais novo para o mais antigo.
+
+### `GET /api/aluno/estatisticas/exercicios/{exercicioId}?periodo=MESES_3`
+
+A evolução de um exercício só, no período: o mesmo item de `exercicios` acima, com as mesmas regras. O backend calcula as estatísticas inteiras e pega o exercício pedido, pra lista e tela do exercício nunca discordarem.
+
+```json
+{
+  "aluno": { "id": 1, "nome": "Gabriel" },
+  "periodo": "MESES_3",
+  "inicio": "2026-10-19",
+  "fim": "2026-12-14",
+  "exercicio": { "id": 1004, "nome": "Supino reto com barra", "situacao": "EVOLUINDO", "pontos": [], "...": "igual a um item de exercicios" }
+}
+```
+
+Exercício que não foi feito no período (ou que não existe) responde `404` com `"Esse exercício não foi feito no período."`.
 
 ### `GET /api/aluno/estatisticas/pdf?periodo=MESES_3`
 
@@ -434,9 +451,11 @@ Sem rotina ativa, `rotina` e `semana` vêm `null`. `proximoTreino` é `null` se 
 
 ### `GET /api/professor/alunos/{id}/estatisticas?periodo=MESES_3`
 
+### `GET /api/professor/alunos/{id}/estatisticas/exercicios/{exercicioId}?periodo=MESES_3`
+
 ### `GET /api/professor/alunos/{id}/estatisticas/pdf?periodo=MESES_3`
 
-As mesmas estatísticas (e o mesmo PDF) de `/api/aluno/estatisticas`, de um aluno da professora. Aluno de outra professora: `404`.
+As mesmas estatísticas (a evolução de um exercício e o PDF também) de `/api/aluno/estatisticas`, de um aluno da professora. Aluno de outra professora: `404`.
 
 ### `GET /api/professor/alunos/{id}/medidas`
 

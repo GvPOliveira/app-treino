@@ -22,7 +22,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 - Início: total de alunos e os últimos treinos feitos, com dor relatada e os exercícios em que o aluno subiu ou baixou a carga
 - Alunos: lista com busca e data do último treino
 - Ficha do aluno: rotina atual, último treino, frequência da semana e anotações (só a professora vê)
-- Evolução do aluno: a mesma tela de "Sua evolução", do aluno
+- Evolução do aluno: as mesmas telas de "Sua evolução" e da evolução de um exercício, do aluno
 - Peso e medidas do aluno: a professora registra a avaliação física e vê o que o aluno registrou, com o mesmo gráfico da tela dele
 - Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
 - Rotina: os treinos, com o próximo do aluno e quando cada um foi feito
@@ -32,7 +32,8 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 
 - Início: treino de hoje, semana e rotina
 - Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino. Finalizar com séries ou cardio sem marcar também pede confirmação
-- Sua evolução: um resumo com a leitura dos números, o calendário dos dias treinados, cada exercício com a situação (evoluindo, mantendo ou sem progresso) e o gráfico de carga e repetições, os pontos de atenção, o peso, o cardio e o relatório em PDF
+- Sua evolução: o resumo (treinos, média por semana, exercícios evoluindo, peso) com os pontos de atenção, o calendário dos dias treinados com a meta da semana, a lista dos exercícios com a situação de cada um (evoluindo, mantendo ou sem progresso) e o relatório em PDF
+- Evolução de um exercício: aberta pela lista ou por um ponto de atenção, com o recorde, o gráfico de carga e repetições (com a faixa prevista) e todos os treinos
 - Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Dá pra completar um treino finalizado antes da hora: as séries que ficaram sem marcar aparecem pra acrescentar, e o cardio previsto já vem preenchido. Corrigir ou excluir o último treino corrige também a carga prevista
 - Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma. A professora vê e registra as mesmas medidas
 

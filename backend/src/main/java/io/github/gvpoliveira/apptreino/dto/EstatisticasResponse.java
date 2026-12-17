@@ -94,20 +94,22 @@ public record EstatisticasResponse(
 
     /**
      * Exercício que está há {@code treinos} treinos seguidos sem passar da melhor série,
-     * {@code carga} × {@code reps} (só as repetições, se sem carga).
+     * {@code carga} × {@code reps} (só as repetições, se sem carga). {@code exercicioId} leva à evolução dele.
      */
-    public record Estagnado(String exercicio, boolean cargaPorHalter, boolean semCarga, int treinos,
+    public record Estagnado(Long exercicioId, String exercicio, boolean cargaPorHalter, boolean semCarga, int treinos,
                             double carga, int reps) {
     }
 
     /**
      * Exercício em que o aluno costuma fazer menos repetições do que o mínimo previsto.
      *
+     * @param exercicioId leva à evolução do exercício
      * @param vezes     treinos do período em que ficou abaixo
      * @param treinos   treinos do período com esse exercício
      * @param mediaReps média de repetições das séries de trabalho no período
      */
-    public record AbaixoDaFaixa(String exercicio, int vezes, int treinos, double mediaReps, int repsMin, int repsMax) {
+    public record AbaixoDaFaixa(Long exercicioId, String exercicio, int vezes, int treinos, double mediaReps,
+                                int repsMin, int repsMax) {
     }
 
     public record DorRelatada(LocalDate data, String treinoLetra, String treinoNome, int nivel,
