@@ -15,4 +15,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     /** O aluno só se ele for desta professora: é o que impede ver o aluno de outra trocando o id. */
     Optional<Usuario> findByIdAndProfessorId(Long id, Long professorId);
+
+    /** Igual ao de cima, quando só importa saber se o aluno é dela: o banco responde sem carregar o aluno. */
+    boolean existsByIdAndProfessorId(Long id, Long professorId);
 }

@@ -24,6 +24,7 @@ import java.util.List;
 /**
  * Peso e medidas do aluno logado. Fica em /api/aluno/**, então o SecurityConfig já exige o
  * perfil ALUNO; cada consulta filtra pelo id de quem está logado, e um aluno não vê o do outro.
+ * A professora mexe nas mesmas medições pelas rotas dela, em ProfessoraController.
  */
 @RestController
 @RequestMapping("/api/aluno/medidas")

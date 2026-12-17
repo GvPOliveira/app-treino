@@ -1,14 +1,18 @@
-// Página: peso e medidas do aluno (aluno/medidas.html)
-// Dados: GET /aluno/medidas  ->  PUT /aluno/medidas/{data} (cria ou substitui) e DELETE /aluno/medidas/{data}
+// Página: peso e medidas (aluno/medidas.html e professora/medidas.html?aluno=ID)
+// Dados: GET {caminho}  ->  PUT {caminho}/{data} (cria ou substitui) e DELETE {caminho}/{data},
+//        com caminho = /aluno/medidas ou /professor/alunos/{id}/medidas
+//
+// A mesma tela serve aos dois perfis: o <body data-perfil="..."> diz quem é. Os dois mexem nas
+// mesmas medições do aluno (a professora costuma fazer a avaliação física; o aluno, se pesar).
 //
 // Uma medição por dia. O formulário é o mesmo pra registrar e pra corrigir: escolher um dia que
 // já tem medida preenche os campos, e salvar substitui.
 
-import { api } from "../api.js";
+import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
 import { linha } from "../graficos.js";
-import { $, fromTemplate, fill, num, parseNum, parseDate, dataCurta, isoLocal, toast, showError } from "../ui.js";
+import { $, fromTemplate, fill, num, parseNum, parseDate, dataCurta, isoLocal, paramNumero, toast, showError } from "../ui.js";
 
 // Os campos na ordem da tela. "principal" fica no topo do formulário; os outros são circunferências.
 const CAMPOS = [
@@ -23,6 +27,10 @@ const CAMPOS = [
   { chave: "panturrilhaCm", nome: "Panturrilha", unidade: "cm" },
 ];
 
+const PERFIL = document.body.dataset.perfil; // "ALUNO" ou "PROFESSOR"
+const alunoId = PERFIL === "PROFESSOR" ? paramNumero("aluno") : null;
+const caminho = PERFIL === "PROFESSOR" ? `/professor/alunos/${alunoId}/medidas` : "/aluno/medidas";
+
 const conteudo = $("#conteudo");
 let medidas = [];               // da mais nova pra mais antiga, como vem da API
 let campoDoGrafico = "pesoKg";
@@ -35,7 +43,7 @@ const doDia = (data) => medidas.find((m) => m.data === data) ?? null;
 function renderEvolucao() {
   const card = fromTemplate("tpl-evolucao");
   const select = card.querySelector("select");
-  // Só as medidas que o aluno já registrou alguma vez
+  // Só as medidas que já foram registradas alguma vez
   const usados = CAMPOS.filter((c) => medidas.some((m) => m[c.chave] != null));
   if (!usados.some((c) => c.chave === campoDoGrafico)) campoDoGrafico = usados[0]?.chave ?? "pesoKg";
   select.append(...usados.map((c) => new Option(c.nome, c.chave, false, c.chave === campoDoGrafico)));
@@ -57,7 +65,7 @@ function desenharEvolucao(card) {
   if (!pontos.length) {
     numeros.classList.add("is-hidden");
     grafico.replaceChildren();
-    fill(card, { aviso: "Registre sua primeira medida abaixo. O gráfico aparece a partir da segunda." });
+    fill(card, { aviso: "Registre a primeira medida abaixo. O gráfico aparece a partir da segunda." });
     return;
   }
   const primeira = pontos[0];
@@ -142,7 +150,7 @@ async function salvar(ev) {
   botao.disabled = true;
   try {
     const existia = !!doDia(data);
-    await api.put(`/aluno/medidas/${data}`, body);
+    await api.put(`${caminho}/${data}`, body);
     await recarregar();
     toast(existia ? "Medida corrigida." : "Medida registrada.");
   } catch (err) {
@@ -184,7 +192,7 @@ function renderLista() {
 async function excluir(m) {
   if (!confirm(`Excluir a medida de ${dataCurta(m.data)}?\n\n${textoDosValores(m)}`)) return;
   try {
-    await api.delete(`/aluno/medidas/${m.data}`);
+    await api.delete(`${caminho}/${m.data}`);
     await recarregar();
     toast("Medida excluída.");
   } catch (err) {
@@ -205,17 +213,42 @@ function render() {
 }
 
 async function recarregar() {
-  medidas = await api.get("/aluno/medidas");
+  medidas = await api.get(caminho);
   render();
 }
 
 async function carregar() {
   try {
-    await exigirPerfil("ALUNO");
     await recarregar();
-  } catch {
-    showError(conteudo, "Não foi possível carregar suas medidas. Confira a internet e tente de novo.", carregar);
+  } catch (e) {
+    if (e.status === 404) return showError(conteudo, e.message); // aluno que não é desta professora
+    showError(conteudo, "Não foi possível carregar as medidas. Confira a internet e tente de novo.", carregar);
   }
 }
 
-carregar();
+// Na tela da professora, o cabeçalho diz de quem são as medidas
+async function mostrarNomeDoAluno() {
+  try {
+    const ficha = await api.get(`/professor/alunos/${alunoId}`);
+    $("#contexto").textContent = ficha.nome;
+    document.title = `Peso e medidas de ${ficha.nome}`;
+  } catch {
+    // Sem o nome a tela funciona igual: o erro, se houver, aparece no carregar()
+  }
+}
+
+async function iniciar() {
+  try {
+    await exigirPerfil(PERFIL);
+  } catch {
+    return showError(conteudo, "Não foi possível carregar as medidas. Confira a internet e tente de novo.", iniciar);
+  }
+  if (PERFIL === "PROFESSOR") {
+    if (!alunoId) return irPara("alunos.html");
+    $("#voltar").href = `aluno-ficha.html?id=${alunoId}`;
+    mostrarNomeDoAluno();
+  }
+  carregar();
+}
+
+iniciar();

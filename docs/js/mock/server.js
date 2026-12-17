@@ -630,6 +630,15 @@ function registrarMedida(data, body) {
   return i >= 0 ? ok(medida) : created(medida);
 }
 
+const listarMedidas = () => ok([...db.medidas].sort((a, b) => (a.data < b.data ? 1 : -1)));
+
+function excluirMedida(data) {
+  if (!db.medidas.some((x) => x.data === data)) return notFound("Medida não encontrada.");
+  db.medidas = db.medidas.filter((x) => x.data !== data);
+  save();
+  return noContent();
+}
+
 function resumo(sessao) {
   return {
     id: sessao.id,
@@ -871,16 +880,11 @@ const routes = [
   }],
 
   // Peso e medidas: da mais nova pra mais antiga; uma por dia (PUT cria ou substitui)
-  ["GET", /^\/aluno\/medidas$/, () => ok([...db.medidas].sort((a, b) => (a.data < b.data ? 1 : -1)))],
+  ["GET", /^\/aluno\/medidas$/, () => listarMedidas()],
 
   ["PUT", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m, body) => registrarMedida(m[1], body)],
 
-  ["DELETE", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) => {
-    if (!db.medidas.some((x) => x.data === m[1])) return notFound("Medida não encontrada.");
-    db.medidas = db.medidas.filter((x) => x.data !== m[1]);
-    save();
-    return noContent();
-  }],
+  ["DELETE", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) => excluirMedida(m[1])],
 
   // ----- Professora -----
 
@@ -923,6 +927,16 @@ const routes = [
       ultimoTreino: ultima ? resumo(ultima) : null,
     });
   }],
+
+  // Peso e medidas do aluno pela professora: as mesmas medições do /aluno/medidas
+  ["GET", /^\/professor\/alunos\/(\d+)\/medidas$/, (m) =>
+    alunoNaoEncontrado(Number(m[1])) ?? listarMedidas()],
+
+  ["PUT", /^\/professor\/alunos\/(\d+)\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m, body) =>
+    alunoNaoEncontrado(Number(m[1])) ?? registrarMedida(m[2], body)],
+
+  ["DELETE", /^\/professor\/alunos\/(\d+)\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) =>
+    alunoNaoEncontrado(Number(m[1])) ?? excluirMedida(m[2])],
 
   ["PUT", /^\/professor\/alunos\/(\d+)\/anotacoes$/, (m, body) => {
     const erro = alunoNaoEncontrado(Number(m[1]));

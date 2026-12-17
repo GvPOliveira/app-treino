@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#4A1236">
+  <title>Peso e medidas</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/medidas.js"></script>
+</head>
+<body class="tema-professora" data-perfil="PROFESSOR">
+
+  <header class="app-header">
+    <a class="back-link" id="voltar" href="alunos.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Aluno
+    </a>
+    <h1 class="app-header__title">Peso e medidas</h1>
+    <p class="app-header__context" id="contexto">&nbsp;</p>
+  </header>
+
+  <main class="content" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <!-- ===== Templates ===== -->
+
+  <!-- Gráfico de uma medida (peso, cintura...) ao longo do tempo -->
+  <template id="tpl-evolucao">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Evolução</h2>
+      </div>
+      <label class="sr-only" for="medida-do-grafico">Medida do gráfico</label>
+      <select class="input subhead-gap" id="medida-do-grafico"></select>
+      <div class="stats" data-role="numeros">
+        <div><p class="stat__label">Última</p><p class="stat__value" data-field="ultima"></p></div>
+        <div><p class="stat__label" data-field="desdeQuando"></p><p class="stat__value" data-field="variacao"></p></div>
+      </div>
+      <div class="subhead-gap" data-role="grafico"></div>
+      <p class="muted subhead-gap" data-field="aviso"></p>
+    </section>
+  </template>
+
+  <template id="tpl-form">
+    <section class="card">
+      <h2 class="card__title" data-field="tituloForm">Registrar medida</h2>
+      <form id="form-medida" class="subhead-gap" novalidate>
+        <div class="field">
+          <label class="field__label" for="data">Dia</label>
+          <input class="input" type="date" id="data" required>
+          <p class="field__hint is-hidden" data-role="ja-existe">Já tem medida neste dia: salvar substitui o que estava.</p>
+        </div>
+        <div class="grid-2 subhead-gap" data-role="principais"></div>
+        <fieldset class="field fieldset subhead-gap">
+          <legend class="field__label">Circunferências</legend>
+          <p class="field__hint">Meça sempre do mesmo lado do corpo e, se der, no mesmo horário.</p>
+          <div class="grid-2" data-role="circunferencias"></div>
+        </fieldset>
+        <p class="field__hint subhead-gap">Preencha só o que você mediu. O aluno vê estas medidas na tela dele.</p>
+        <p class="form-error is-hidden" id="erro" role="alert"></p>
+        <button class="btn subhead-gap" type="submit" id="salvar">Salvar medida</button>
+      </form>
+    </section>
+  </template>
+
+  <template id="tpl-campo">
+    <div class="field field--compact">
+      <label class="field__label field__label--sm" data-field="nome"></label>
+      <div class="unit"><input class="input" type="text" inputmode="decimal"><span class="unit__label" data-field="unidade"></span></div>
+    </div>
+  </template>
+
+  <template id="tpl-lista">
+    <section class="card">
+      <h2 class="card__title">Todas as medidas</h2>
+      <ul class="list"></ul>
+    </section>
+  </template>
+
+  <template id="tpl-item">
+    <li>
+      <div class="list-item">
+        <span class="list-item__body">
+          <span class="list-item__title" data-field="data"></span>
+          <span class="list-item__meta" data-field="valores"></span>
+        </span>
+        <button type="button" class="icon-btn" data-acao="editar">
+          <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-edit"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-acao="excluir">
+          <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-close"/></svg>
+        </button>
+      </div>
+    </li>
+  </template>
+
+</body>
+</html>

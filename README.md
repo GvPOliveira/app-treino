@@ -22,6 +22,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 - Início: total de alunos e os últimos treinos feitos, com dor relatada e os exercícios em que o aluno subiu ou baixou a carga
 - Alunos: lista com busca e data do último treino
 - Ficha do aluno: rotina atual, último treino, frequência da semana e anotações (só a professora vê)
+- Peso e medidas do aluno: a professora registra a avaliação física e vê o que o aluno registrou, com o mesmo gráfico da tela dele
 - Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
 - Rotina: os treinos, com o próximo do aluno e quando cada um foi feito
 - Montar treino: exercícios do catálogo, séries (aquecimento ou trabalho, faixa de repetições, carga e sobra), descanso e observação; dá pra criar exercício novo no catálogo
@@ -32,7 +33,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 - Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino. Finalizar com séries ou cardio sem marcar também pede confirmação
 - Sua evolução: frequência, cargas, recordes, cardio e relatório em PDF
 - Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Dá pra completar um treino finalizado antes da hora: as séries que ficaram sem marcar aparecem pra acrescentar, e o cardio previsto já vem preenchido. Corrigir ou excluir o último treino corrige também a carga prevista
-- Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma
+- Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma. A professora vê e registra as mesmas medidas
 
 ## Estrutura
 
@@ -191,7 +192,6 @@ No Windows, o `gpg` vem com o [Gpg4win](https://gpg4win.org); o `docker run` é 
 
 ## Próximos passos
 
-- A professora ver o peso e as medidas na ficha do aluno
 - Uma conta só pra quem é professora e aluna ao mesmo tempo, com um botão pra trocar de área
 - "Lembrar de mim" no login, pra não precisar entrar de novo no celular
 - Ajustar as telas com o retorno de quem usa
