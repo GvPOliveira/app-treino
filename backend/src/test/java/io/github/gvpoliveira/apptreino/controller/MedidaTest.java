@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Peso e medidas: GET, PUT e DELETE de /api/aluno/medidas. */
+/** Peso e medidas: GET, PUT e DELETE de /api/aluno/medidas e de /api/professor/alunos/{id}/medidas. */
 class MedidaTest extends TesteDeIntegracao {
 
     private Usuario professora;
@@ -143,6 +143,77 @@ class MedidaTest extends TesteDeIntegracao {
 
         // A professora não usa essas rotas (são do perfil ALUNO)
         mvc.perform(get("/api/aluno/medidas").with(logadoComo(professora)))
+                .andExpect(status().isForbidden());
+    }
+
+    // ---------- Pela professora ----------
+
+    private ResultActions registrarPelaProfessora(Usuario quem, Usuario doAluno, LocalDate data, String corpo) throws Exception {
+        return mvc.perform(put("/api/professor/alunos/{id}/medidas/{data}", doAluno.getId(), data)
+                .with(logadoComo(quem)).with(comTokenCsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    @Test
+    void professoraRegistraCorrigeEExcluiAsMedidasDoAluno() throws Exception {
+        // A professora fez a avaliação física: o aluno vê na tela dele
+        registrarPelaProfessora(professora, aluno, HOJE.minusDays(7), """
+                { "pesoKg": 80.2, "gorduraPercentual": 19, "cinturaCm": 86 }
+                """).andExpect(status().isCreated());
+        mvc.perform(get("/api/aluno/medidas").with(logadoComo(aluno)))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].gorduraPercentual").value(19.0));
+
+        // O aluno se pesou hoje: a professora vê as duas, da mais nova pra mais antiga
+        registrar(aluno, HOJE, """
+                { "pesoKg": 79.4 }
+                """).andExpect(status().isCreated());
+        mvc.perform(get("/api/professor/alunos/{id}/medidas", aluno.getId()).with(logadoComo(professora)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].pesoKg").value(79.4))
+                .andExpect(jsonPath("$[1].cinturaCm").value(86.0));
+
+        // Continua uma por dia: a professora corrige o dia que o aluno registrou, e vale o que ela mandou
+        registrarPelaProfessora(professora, aluno, HOJE, """
+                { "pesoKg": 79.6, "cinturaCm": 85 }
+                """).andExpect(status().isOk());
+        // E as mesmas validações
+        registrarPelaProfessora(professora, aluno, HOJE.plusDays(1), """
+                { "pesoKg": 79 }
+                """).andExpect(status().isBadRequest());
+
+        mvc.perform(delete("/api/professor/alunos/{id}/medidas/{data}", aluno.getId(), HOJE.minusDays(7))
+                        .with(logadoComo(professora)).with(comTokenCsrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/aluno/medidas").with(logadoComo(aluno)))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].pesoKg").value(79.6))
+                .andExpect(jsonPath("$[0].cinturaCm").value(85.0));
+    }
+
+    @Test
+    void professoraSoMexeNasMedidasDosAlunosDela() throws Exception {
+        Usuario outraProfessora = cenario.professora("Bia", "bia");
+        registrar(aluno, HOJE, """
+                { "pesoKg": 79 }
+                """).andExpect(status().isCreated());
+
+        // Aluno de outra professora: 404 nas três rotas, e nada muda
+        mvc.perform(get("/api/professor/alunos/{id}/medidas", aluno.getId()).with(logadoComo(outraProfessora)))
+                .andExpect(status().isNotFound());
+        registrarPelaProfessora(outraProfessora, aluno, HOJE, """
+                { "pesoKg": 60 }
+                """).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/professor/alunos/{id}/medidas/{data}", aluno.getId(), HOJE)
+                        .with(logadoComo(outraProfessora)).with(comTokenCsrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/aluno/medidas").with(logadoComo(aluno)))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].pesoKg").value(79.0));
+
+        // E o aluno não usa as rotas da professora
+        mvc.perform(get("/api/professor/alunos/{id}/medidas", aluno.getId()).with(logadoComo(aluno)))
                 .andExpect(status().isForbidden());
     }
 }

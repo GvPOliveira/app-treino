@@ -7,6 +7,8 @@ import io.github.gvpoliveira.apptreino.dto.ExercicioCatalogoResponse;
 import io.github.gvpoliveira.apptreino.dto.FichaAlunoResponse;
 import io.github.gvpoliveira.apptreino.dto.IdResponse;
 import io.github.gvpoliveira.apptreino.dto.InicioProfessoraResponse;
+import io.github.gvpoliveira.apptreino.dto.MedidaRequest;
+import io.github.gvpoliveira.apptreino.dto.MedidaResponse;
 import io.github.gvpoliveira.apptreino.dto.NovoExercicioRequest;
 import io.github.gvpoliveira.apptreino.dto.Periodo;
 import io.github.gvpoliveira.apptreino.dto.RotinaRequest;
@@ -17,10 +19,12 @@ import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
 import io.github.gvpoliveira.apptreino.service.AcompanhamentoService;
 import io.github.gvpoliveira.apptreino.service.CatalogoService;
 import io.github.gvpoliveira.apptreino.service.EstatisticasService;
+import io.github.gvpoliveira.apptreino.service.MedidaService;
 import io.github.gvpoliveira.apptreino.service.RelatorioDeEvolucao;
 import io.github.gvpoliveira.apptreino.service.RotinaService;
 import io.github.gvpoliveira.apptreino.service.TreinoService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -53,16 +58,19 @@ public class ProfessoraController {
     private final CatalogoService catalogoService;
     private final EstatisticasService estatisticasService;
     private final RelatorioDeEvolucao relatorio;
+    private final MedidaService medidaService;
 
     public ProfessoraController(AcompanhamentoService acompanhamento, RotinaService rotinaService,
                                 TreinoService treinoService, CatalogoService catalogoService,
-                                EstatisticasService estatisticasService, RelatorioDeEvolucao relatorio) {
+                                EstatisticasService estatisticasService, RelatorioDeEvolucao relatorio,
+                                MedidaService medidaService) {
         this.acompanhamento = acompanhamento;
         this.rotinaService = rotinaService;
         this.treinoService = treinoService;
         this.catalogoService = catalogoService;
         this.estatisticasService = estatisticasService;
         this.relatorio = relatorio;
+        this.medidaService = medidaService;
     }
 
     // ---------- Alunos ----------
@@ -102,6 +110,31 @@ public class ProfessoraController {
                                                   @AuthenticationPrincipal UsuarioLogado professora) {
         EstatisticasResponse dados = estatisticasService.daProfessora(professora.getId(), id, periodo);
         return RespostaPdf.evolucao(dados, relatorio.gerar(dados));
+    }
+
+    // ---------- Peso e medidas do aluno (as mesmas do /api/aluno/medidas) ----------
+
+    @GetMapping("/alunos/{id}/medidas")
+    public List<MedidaResponse> medidas(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado professora) {
+        return medidaService.listarDoAluno(professora.getId(), id);
+    }
+
+    /** 201 quando cria a medição do dia; 200 quando substitui a que já existia. */
+    @PutMapping("/alunos/{id}/medidas/{data}")
+    public ResponseEntity<MedidaResponse> registrarMedida(@PathVariable Long id,
+                                                          @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
+                                                          @RequestBody @Valid MedidaRequest dados,
+                                                          @AuthenticationPrincipal UsuarioLogado professora) {
+        MedidaService.Registro registro = medidaService.registrarParaOAluno(professora.getId(), id, data, dados);
+        return ResponseEntity.status(registro.nova() ? HttpStatus.CREATED : HttpStatus.OK).body(registro.medida());
+    }
+
+    @DeleteMapping("/alunos/{id}/medidas/{data}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluirMedida(@PathVariable Long id,
+                              @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
+                              @AuthenticationPrincipal UsuarioLogado professora) {
+        medidaService.excluirDoAluno(professora.getId(), id, data);
     }
 
     // ---------- Rotinas ----------

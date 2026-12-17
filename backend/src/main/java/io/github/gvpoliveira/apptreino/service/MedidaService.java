@@ -15,7 +15,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-/** Peso e medidas do corpo: o aluno registra, corrige e exclui as próprias medições. */
+/**
+ * Peso e medidas do corpo. O aluno registra, corrige e exclui as próprias medições, e a professora
+ * faz o mesmo pelas rotas dela (é ela quem costuma fazer a avaliação física). As duas mexem nas
+ * mesmas medições: continua uma por dia, e quem salva por último no mesmo dia substitui.
+ */
 @Service
 public class MedidaService {
 
@@ -68,5 +72,33 @@ public class MedidaService {
         MedidaCorporal medida = medidaRepository.findByAlunoIdAndData(alunoId, data)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Medida não encontrada."));
         medidaRepository.delete(medida);
+    }
+
+    // ---------- Pela professora ----------
+    // As mesmas operações, depois de conferir que o aluno é dela. Aluno de outra professora
+    // responde 404, e não 403: assim a API nem revela que aquele id existe.
+
+    @Transactional(readOnly = true)
+    public List<MedidaResponse> listarDoAluno(Long professoraId, Long alunoId) {
+        conferirAlunoDaProfessora(professoraId, alunoId);
+        return listar(alunoId);
+    }
+
+    @Transactional
+    public Registro registrarParaOAluno(Long professoraId, Long alunoId, LocalDate data, MedidaRequest dados) {
+        conferirAlunoDaProfessora(professoraId, alunoId);
+        return registrar(alunoId, data, dados);
+    }
+
+    @Transactional
+    public void excluirDoAluno(Long professoraId, Long alunoId, LocalDate data) {
+        conferirAlunoDaProfessora(professoraId, alunoId);
+        excluir(alunoId, data);
+    }
+
+    private void conferirAlunoDaProfessora(Long professoraId, Long alunoId) {
+        if (!usuarioRepository.existsByIdAndProfessorId(alunoId, professoraId)) {
+            throw new RecursoNaoEncontradoException("Aluno não encontrado.");
+        }
     }
 }

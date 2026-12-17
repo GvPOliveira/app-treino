@@ -11,9 +11,9 @@
   <link rel="manifest" href="../manifest.json">
   <meta name="apple-mobile-web-app-title" content="AryFit">
   <link rel="stylesheet" href="../css/style.css">
-  <script type="module" src="../js/pages/aluno-medidas.js"></script>
+  <script type="module" src="../js/pages/medidas.js"></script>
 </head>
-<body class="tema-aluno">
+<body class="tema-aluno" data-perfil="ALUNO">
 
   <header class="app-header">
     <a class="back-link" href="inicio.html">
@@ -53,7 +53,7 @@
         <div class="field">
           <label class="field__label" for="data">Dia</label>
           <input class="input" type="date" id="data" required>
-          <p class="field__hint is-hidden" data-role="ja-existe">Você já registrou neste dia: salvar substitui o que estava.</p>
+          <p class="field__hint is-hidden" data-role="ja-existe">Já tem medida neste dia: salvar substitui o que estava.</p>
         </div>
         <div class="grid-2 subhead-gap" data-role="principais"></div>
         <fieldset class="field fieldset subhead-gap">

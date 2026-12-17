@@ -1,5 +1,6 @@
 // Página: ficha do aluno (professora/aluno-ficha.html?id=ALUNO_ID)
 // Dados: GET /professor/alunos/{id}  ->  PUT /professor/alunos/{id}/anotacoes
+// Daqui ela vai pra rotina, pra evolução (estatisticas.html) e pro peso e medidas (medidas.html).
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
@@ -76,6 +77,12 @@ function renderSemana(ficha) {
   return card;
 }
 
+function renderMedidas(ficha) {
+  const card = fromTemplate("tpl-medidas");
+  card.querySelector('[data-link="medidas"]').href = `medidas.html?aluno=${ficha.id}`;
+  return card;
+}
+
 function renderAnotacoes(ficha) {
   const form = fromTemplate("tpl-anotacoes");
   const campo = form.querySelector("textarea");
@@ -116,6 +123,7 @@ async function carregar() {
     const partes = [renderRotina(ficha)];
     if (ficha.ultimoTreino) partes.push(renderUltimo(ficha.ultimoTreino));
     if (ficha.semana) partes.push(renderSemana(ficha));
+    partes.push(renderMedidas(ficha));
     partes.push(renderAnotacoes(ficha));
     conteudo.replaceChildren(...partes);
   } catch (e) {

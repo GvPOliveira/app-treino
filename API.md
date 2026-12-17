@@ -254,7 +254,7 @@ Exclui um treino do histórico, com as séries, o cardio e a dor. Responde `204`
 
 ### `GET /api/aluno/medidas`
 
-Peso e medidas do aluno logado, da mais nova pra mais antiga. Sem paginação: pesando toda semana são umas 50 por ano, e o gráfico usa todas. O que não foi medido vem `null`.
+Peso e medidas do aluno logado (a professora vê e registra as mesmas, em `/api/professor/alunos/{id}/medidas`), da mais nova pra mais antiga. Sem paginação: pesando toda semana são umas 50 por ano, e o gráfico usa todas. O que não foi medido vem `null`.
 
 ```json
 [
@@ -428,6 +428,14 @@ Sem rotina ativa, `rotina` e `semana` vêm `null`. `proximoTreino` é `null` se 
 ### `GET /api/professor/alunos/{id}/estatisticas/pdf?periodo=MESES_3`
 
 As mesmas estatísticas (e o mesmo PDF) de `/api/aluno/estatisticas`, de um aluno da professora. Aluno de outra professora: `404`.
+
+### `GET /api/professor/alunos/{id}/medidas`
+
+### `PUT /api/professor/alunos/{id}/medidas/{data}`
+
+### `DELETE /api/professor/alunos/{id}/medidas/{data}`
+
+O peso e as medidas de um aluno da professora: as mesmas medições, respostas e validações de `/api/aluno/medidas`. A professora registra a avaliação física e o aluno vê na tela dele; o aluno se pesa e ela vê na ficha. Continua uma por dia: quem salvar por último num dia substitui o que estava. Aluno de outra professora: `404`.
 
 ### `PUT /api/professor/alunos/{id}/anotacoes`
 
