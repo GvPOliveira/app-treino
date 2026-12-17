@@ -2,6 +2,7 @@ package io.github.gvpoliveira.apptreino.service;
 
 import io.github.gvpoliveira.apptreino.dto.AlunoRef;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse;
+import io.github.gvpoliveira.apptreino.dto.EvolucaoDoExercicioResponse;
 import io.github.gvpoliveira.apptreino.dto.Periodo;
 import io.github.gvpoliveira.apptreino.exception.RecursoNaoEncontradoException;
 import io.github.gvpoliveira.apptreino.model.Rotina;
@@ -18,6 +19,10 @@ import java.time.LocalDate;
 /**
  * Busca os treinos do aluno e entrega pro CalculoDeEstatisticas, que faz as contas.
  * O aluno vê as próprias estatísticas; a professora, as dos alunos dela (outro aluno responde 404).
+ *
+ * A evolução de um exercício só sai das mesmas contas: calcula tudo e pega o exercício pedido.
+ * Faz mais conta que o necessário, mas as regras (melhor série, situação, recorde) ficam num lugar só,
+ * e a tela do exercício nunca discorda da lista. Com o histórico de um aluno, a conta é rápida.
  */
 @Service
 public class EstatisticasService {
@@ -47,6 +52,27 @@ public class EstatisticasService {
         Usuario aluno = usuarioRepository.findByIdAndProfessorId(alunoId, professoraId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aluno não encontrado."));
         return calcular(aluno, periodo);
+    }
+
+    @Transactional(readOnly = true)
+    public EvolucaoDoExercicioResponse exercicioDoAluno(Long alunoId, Long exercicioId, Periodo periodo) {
+        return doExercicio(doAluno(alunoId, periodo), exercicioId);
+    }
+
+    @Transactional(readOnly = true)
+    public EvolucaoDoExercicioResponse exercicioDaProfessora(Long professoraId, Long alunoId, Long exercicioId,
+                                                             Periodo periodo) {
+        return doExercicio(daProfessora(professoraId, alunoId, periodo), exercicioId);
+    }
+
+    /** Exercício que não foi feito no período (ou que não existe) responde 404. */
+    private static EvolucaoDoExercicioResponse doExercicio(EstatisticasResponse estatisticas, Long exercicioId) {
+        EstatisticasResponse.EvolucaoExercicio exercicio = estatisticas.exercicios().stream()
+                .filter(e -> e.id().equals(exercicioId))
+                .findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Esse exercício não foi feito no período."));
+        return new EvolucaoDoExercicioResponse(estatisticas.aluno(), estatisticas.periodo(), estatisticas.inicio(),
+                estatisticas.fim(), exercicio);
     }
 
     private EstatisticasResponse calcular(Usuario aluno, Periodo periodo) {

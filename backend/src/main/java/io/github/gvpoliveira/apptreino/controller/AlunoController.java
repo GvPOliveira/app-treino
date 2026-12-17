@@ -2,6 +2,7 @@ package io.github.gvpoliveira.apptreino.controller;
 
 import io.github.gvpoliveira.apptreino.dto.CorrecaoSessaoRequest;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse;
+import io.github.gvpoliveira.apptreino.dto.EvolucaoDoExercicioResponse;
 import io.github.gvpoliveira.apptreino.dto.HistoricoResponse;
 import io.github.gvpoliveira.apptreino.dto.ExecucaoTreinoResponse;
 import io.github.gvpoliveira.apptreino.dto.IdResponse;
@@ -110,6 +111,13 @@ public class AlunoController {
     public EstatisticasResponse estatisticas(@RequestParam(defaultValue = "MESES_3") Periodo periodo,
                                              @AuthenticationPrincipal UsuarioLogado aluno) {
         return estatisticasService.doAluno(aluno.getId(), periodo);
+    }
+
+    @GetMapping("/estatisticas/exercicios/{exercicioId}")
+    public EvolucaoDoExercicioResponse evolucaoDoExercicio(@PathVariable Long exercicioId,
+                                                           @RequestParam(defaultValue = "MESES_3") Periodo periodo,
+                                                           @AuthenticationPrincipal UsuarioLogado aluno) {
+        return estatisticasService.exercicioDoAluno(aluno.getId(), exercicioId, periodo);
     }
 
     @GetMapping("/estatisticas/pdf")

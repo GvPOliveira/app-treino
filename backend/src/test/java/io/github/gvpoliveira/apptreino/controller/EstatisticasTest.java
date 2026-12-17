@@ -1,5 +1,6 @@
 package io.github.gvpoliveira.apptreino.controller;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.gvpoliveira.apptreino.TesteDeIntegracao;
 import io.github.gvpoliveira.apptreino.model.Cardio;
 import io.github.gvpoliveira.apptreino.model.Rotina;
@@ -13,6 +14,7 @@ import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -115,6 +117,64 @@ class EstatisticasTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.atencao.abaixoDaFaixa[0].mediaReps").value(7.0))
                 .andExpect(jsonPath("$.atencao.abaixoDaFaixa[0].repsMin").value(8))
                 .andExpect(jsonPath("$.atencao.abaixoDaFaixa[0].repsMax").value(10));
+
+        // Os avisos levam ao exercício: o id é o mesmo da lista
+        String json = mvc.perform(get("/api/aluno/estatisticas").with(logadoComo(aluno)))
+                .andReturn().getResponse().getContentAsString();
+        Integer agachamento = idDo(json, "Agachamento");
+        assertThat((Integer) JsonPath.read(json, "$.atencao.estagnados[0].exercicioId")).isEqualTo(agachamento);
+        assertThat((Integer) JsonPath.read(json, "$.atencao.abaixoDaFaixa[0].exercicioId")).isEqualTo(agachamento);
+    }
+
+    @Test
+    void evolucaoDeUmExercicioSo() throws Exception {
+        cenario.treinou(aluno, treinoA, LocalDate.of(2026, 9, 1), 50, 8, 8);           // fora das 4 semanas
+        cenario.treinou(aluno, treinoB, LocalDate.of(2026, 9, 1), 50, 10, 10, 10);     // fora dos 3 meses
+        cenario.treinou(aluno, treinoB, LocalDate.of(2026, 11, 20), 40, 10, 10, 12);
+        cenario.treinou(aluno, treinoB, LocalDate.of(2026, 12, 3), 44, 10, 8, 12);
+        String json = mvc.perform(get("/api/aluno/estatisticas").param("periodo", "TUDO").with(logadoComo(aluno)))
+                .andReturn().getResponse().getContentAsString();
+        Integer supino = idDo(json, "Supino");
+        Integer agachamento = idDo(json, "Agachamento");
+
+        // O mesmo item da lista de estatísticas, com o período
+        mvc.perform(get("/api/aluno/estatisticas/exercicios/{id}", supino).with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aluno.nome").value("Beto"))
+                .andExpect(jsonPath("$.periodo").value("MESES_3"))
+                .andExpect(jsonPath("$.inicio").value("2026-09-11"))
+                .andExpect(jsonPath("$.fim").value("2026-12-10"))
+                .andExpect(jsonPath("$.exercicio.nome").value("Supino"))
+                .andExpect(jsonPath("$.exercicio.treino.letra").value("B"))
+                .andExpect(jsonPath("$.exercicio.pontos.length()").value(2))
+                .andExpect(jsonPath("$.exercicio.recorde.carga").value(50.0))
+                .andExpect(jsonPath("$.exercicio.situacao").value("MANTENDO"));
+
+        // Feito só antes do período: 404 com o motivo; com "Tudo", aparece
+        mvc.perform(get("/api/aluno/estatisticas/exercicios/{id}", agachamento)
+                        .param("periodo", "SEMANAS_4").with(logadoComo(aluno)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensagem").value("Esse exercício não foi feito no período."));
+        mvc.perform(get("/api/aluno/estatisticas/exercicios/{id}", agachamento)
+                        .param("periodo", "TUDO").with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercicio.situacao").value("NOVO"));
+        mvc.perform(get("/api/aluno/estatisticas/exercicios/{id}", 999_999).with(logadoComo(aluno)))
+                .andExpect(status().isNotFound());
+
+        // A professora vê o do aluno dela; outra professora, não
+        Usuario outraProfessora = cenario.professora("Bia", "bia");
+        mvc.perform(get("/api/professor/alunos/{id}/estatisticas/exercicios/{exercicio}", aluno.getId(), supino)
+                        .with(logadoComo(professora)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercicio.nome").value("Supino"));
+        mvc.perform(get("/api/professor/alunos/{id}/estatisticas/exercicios/{exercicio}", aluno.getId(), supino)
+                        .with(logadoComo(outraProfessora)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensagem").value("Aluno não encontrado."));
+        mvc.perform(get("/api/professor/alunos/{id}/estatisticas/exercicios/{exercicio}", aluno.getId(), supino)
+                        .with(logadoComo(aluno)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -218,6 +278,11 @@ class EstatisticasTest extends TesteDeIntegracao {
     void semLoginResponde401() throws Exception {
         mvc.perform(get("/api/aluno/estatisticas")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/aluno/estatisticas/pdf")).andExpect(status().isUnauthorized());
+    }
+
+    private static Integer idDo(String json, String nome) {
+        List<Integer> ids = JsonPath.read(json, "$.exercicios[?(@.nome == '" + nome + "')].id");
+        return ids.getFirst();
     }
 
     private static String textoDoPdf(byte[] pdf) throws Exception {

@@ -132,12 +132,14 @@ export function linha(container, pontos, { unidade = "", rotulo = "" } = {}) {
  * até a carga subir e as repetições voltarem pro começo da faixa.
  *
  * pontos: [{ data: Date, carga, reps, dica, recorde }]
- * semCarga: só o painel das repetições.
+ * semCarga: só o painel das repetições. alturaCarga e alturaReps: a altura de cada painel, em px.
  */
-export function progressao(container, pontos, { semCarga = false, repsMin, repsMax, unidade = "kg", rotulo = "" } = {}) {
+export function progressao(container, pontos, {
+  semCarga = false, repsMin, repsMax, unidade = "kg", rotulo = "", alturaCarga: carga = 110, alturaReps: reps = 72,
+} = {}) {
   const m = { esq: 34, dir: 52, base: 22 };
-  const alturaCarga = semCarga ? 0 : 110;
-  const alturaReps = semCarga ? 110 : 72;
+  const alturaCarga = semCarga ? 0 : carga;
+  const alturaReps = semCarga ? Math.max(reps, 110) : reps;
   // Cada painel tem o nome em cima (16px) e um respiro antes dos dados
   const topoCarga = 22;
   const topoReps = semCarga ? 22 : topoCarga + alturaCarga + 40;
@@ -186,6 +188,18 @@ export function progressao(container, pontos, { semCarga = false, repsMin, repsM
     q.desenho.append(svg("line", { class: "chart__grid", x1: m.esq, x2: q.largura - m.dir, y1: yReps(v), y2: yReps(v) }));
     q.desenho.append(svg("text", { class: "chart__tick", x: m.esq - 6, y: yReps(v) + 4, "text-anchor": "end" }, v));
   }
+  // Faixa prevista: mínimo e máximo tracejados, com o nome na direita. Fica atrás das colunas:
+  // aparece entre elas, e a coluna mostra onde chegou sem a linha riscar o número
+  if (repsMin && repsMax) {
+    const linhas = repsMin === repsMax ? [[repsMax, `meta ${repsMax}`, 0]] : [[repsMax, `máx ${repsMax}`, -1], [repsMin, `mín ${repsMin}`, 1]];
+    // Muito perto uma da outra: afasta os nomes pra não encavalar
+    const afastar = repsMin !== repsMax && yReps(repsMin) - yReps(repsMax) < 12 ? 4 : 0;
+    for (const [v, nome, lado] of linhas) {
+      q.desenho.append(svg("line", { class: "chart__ref", x1: m.esq, x2: q.largura - m.dir, y1: yReps(v), y2: yReps(v) }));
+      q.desenho.append(svg("text", { class: "chart__ref-label", x: q.largura - m.dir + 6, y: yReps(v) + 4 + lado * afastar }, nome));
+    }
+  }
+
   const larguraBarra = Math.max(3, Math.min(18, faixa * 0.6));
   pontos.forEach((p, i) => {
     if (p.reps <= 0) return;
@@ -199,20 +213,16 @@ export function progressao(container, pontos, { semCarga = false, repsMin, repsM
       d: `M${xb},${base} V${yTopo + r} Q${xb},${yTopo} ${xb + r},${yTopo} H${xb + larguraBarra - r} Q${xb + larguraBarra},${yTopo} ${xb + larguraBarra},${yTopo + r} V${base} Z`,
     }));
   });
-  // Só o último treino ganha o número escrito; os outros, na dica
+  // Só o último treino ganha o número escrito; os outros, na dica. Dentro da coluna, se ela tem altura,
+  // pra não encavalar com a faixa tracejada, que costuma passar logo acima.
   const ultimo = pontos.at(-1);
-  q.desenho.append(svg("text", { class: "chart__end", x: x(pontos.length - 1), y: yReps(ultimo.reps) - 6, "text-anchor": "middle" }, ultimo.reps));
-
-  // Faixa prevista: mínimo e máximo tracejados, com o nome na direita
-  if (repsMin && repsMax) {
-    const linhas = repsMin === repsMax ? [[repsMax, `meta ${repsMax}`, 0]] : [[repsMax, `máx ${repsMax}`, -1], [repsMin, `mín ${repsMin}`, 1]];
-    // Muito perto uma da outra: afasta os nomes pra não encavalar
-    const afastar = repsMin !== repsMax && yReps(repsMin) - yReps(repsMax) < 12 ? 4 : 0;
-    for (const [v, nome, lado] of linhas) {
-      q.desenho.append(svg("line", { class: "chart__ref", x1: m.esq, x2: q.largura - m.dir, y1: yReps(v), y2: yReps(v) }));
-      q.desenho.append(svg("text", { class: "chart__ref-label", x: q.largura - m.dir + 6, y: yReps(v) + 4 + lado * afastar }, nome));
-    }
-  }
+  const dentro = yReps(0) - yReps(ultimo.reps) >= 22 && larguraBarra >= 14;
+  q.desenho.append(svg("text", {
+    class: dentro ? "chart__end chart__end--dentro" : "chart__end",
+    x: x(pontos.length - 1),
+    y: dentro ? yReps(ultimo.reps) + 15 : yReps(ultimo.reps) - 6,
+    "text-anchor": "middle",
+  }, ultimo.reps));
 
   // Datas: a do primeiro e a do último treino
   const diaMes = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });

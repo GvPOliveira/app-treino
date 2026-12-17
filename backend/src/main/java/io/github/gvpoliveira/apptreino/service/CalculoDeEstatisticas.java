@@ -249,7 +249,7 @@ final class CalculoDeEstatisticas {
     private static List<Estagnado> estagnados(List<EvolucaoExercicio> exercicios) {
         return exercicios.stream()
                 .filter(e -> e.situacao() == Situacao.SEM_PROGRESSO)
-                .map(e -> new Estagnado(e.nome(), e.cargaPorHalter(), e.semCarga(), e.treinosSemPassar(),
+                .map(e -> new Estagnado(e.id(), e.nome(), e.cargaPorHalter(), e.semCarga(), e.treinosSemPassar(),
                         e.recorde().carga(), e.recorde().reps()))
                 .sorted(Comparator.comparingInt(Estagnado::treinos).reversed().thenComparing(Estagnado::exercicio))
                 .toList();
@@ -271,7 +271,7 @@ final class CalculoDeEstatisticas {
             double media = doPeriodo.stream().flatMap(t -> t.trabalho().stream())
                     .mapToInt(SerieFeita::getReps).average().orElseThrow();
             SerieFeita referencia = doPeriodo.getLast().trabalho().getFirst();
-            lista.add(new AbaixoDaFaixa(exercicio.getNome(), (int) vezes, doPeriodo.size(),
+            lista.add(new AbaixoDaFaixa(exercicio.getId(), exercicio.getNome(), (int) vezes, doPeriodo.size(),
                     Math.round(media * 10) / 10.0, referencia.getPrevistoRepsMin(), referencia.getPrevistoRepsMax()));
         });
         return lista;

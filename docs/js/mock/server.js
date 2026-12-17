@@ -287,7 +287,7 @@ function estatisticas(periodo = "MESES_3") {
       if (abaixo.length >= 2 && abaixo.length * 2 >= periodoEx.length) {
         const ref = periodoEx.at(-1).trabalho[0];
         abaixoDaFaixa.push({
-          exercicio: info.nome, vezes: abaixo.length, treinos: periodoEx.length,
+          exercicioId, exercicio: info.nome, vezes: abaixo.length, treinos: periodoEx.length,
           mediaReps: Math.round(media(periodoEx.flatMap((t) => t.trabalho.map((f) => f.reps))) * 10) / 10,
           repsMin: ref.previstoRepsMin, repsMax: ref.previstoRepsMax,
         });
@@ -299,7 +299,7 @@ function estatisticas(periodo = "MESES_3") {
     : a.ordem[1] - b.ordem[1] || a.ordem[2] - b.ordem[2] || a.nome.localeCompare(b.nome, "pt-BR")));
   for (const e of exercicios) delete e.ordem;
   const estagnados = exercicios.filter((e) => e.situacao === "SEM_PROGRESSO")
-    .map((e) => ({ exercicio: e.nome, cargaPorHalter: e.cargaPorHalter, semCarga: e.semCarga, treinos: e.treinosSemPassar, carga: e.recorde.carga, reps: e.recorde.reps }))
+    .map((e) => ({ exercicioId: e.id, exercicio: e.nome, cargaPorHalter: e.cargaPorHalter, semCarga: e.semCarga, treinos: e.treinosSemPassar, carga: e.recorde.carga, reps: e.recorde.reps }))
     .sort((a, b) => b.treinos - a.treinos || a.exercicio.localeCompare(b.exercicio, "pt-BR"));
 
   const dores = doPeriodo.filter((s) => s.dor?.nivel > 0).reverse().map((s) => ({
@@ -329,6 +329,16 @@ function estatisticas(periodo = "MESES_3") {
     atencao: { estagnados, abaixoDaFaixa, dores },
     cardio: { vezes: porTipo.reduce((n, t) => n + t.vezes, 0), minutos: porTipo.reduce((n, t) => n + t.minutos, 0), porTipo },
   });
+}
+
+// A evolução de um exercício só: o mesmo item da lista (EstatisticasService.doExercicio)
+function evolucaoDoExercicio(exercicioId, periodo) {
+  const resposta = estatisticas(periodo);
+  if (resposta.status !== 200) return resposta;
+  const { aluno, inicio, fim, exercicios } = resposta.body;
+  const exercicio = exercicios.find((e) => e.id === exercicioId);
+  if (!exercicio) return notFound("Esse exercício não foi feito no período.");
+  return ok({ aluno, periodo: resposta.body.periodo, inicio, fim, exercicio });
 }
 
 // ---------- Persistência no navegador ----------
@@ -942,9 +952,12 @@ const routes = [
   }])],
 
   ["GET", /^\/aluno\/estatisticas(?:\?periodo=(\w+))?$/, (m) => estatisticas(m[1])],
+  ["GET", /^\/aluno\/estatisticas\/exercicios\/(\d+)(?:\?periodo=(\w+))?$/, (m) => evolucaoDoExercicio(Number(m[1]), m[2])],
 
   ["GET", /^\/professor\/alunos\/(\d+)\/estatisticas(?:\?periodo=(\w+))?$/, (m) =>
     alunoNaoEncontrado(Number(m[1])) ?? estatisticas(m[2])],
+  ["GET", /^\/professor\/alunos\/(\d+)\/estatisticas\/exercicios\/(\d+)(?:\?periodo=(\w+))?$/, (m) =>
+    alunoNaoEncontrado(Number(m[1])) ?? evolucaoDoExercicio(Number(m[2]), m[3])],
 
   ["GET", /^\/professor\/alunos\/(\d+)$/, (m) => {
     const erro = alunoNaoEncontrado(Number(m[1]));
