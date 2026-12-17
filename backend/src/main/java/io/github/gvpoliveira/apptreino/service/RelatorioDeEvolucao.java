@@ -123,8 +123,8 @@ public class RelatorioDeEvolucao {
             documento.add(new Paragraph("Nenhum treino registrado no período.", TEXTO));
             return;
         }
-        PdfPTable tabela = tabela(new float[]{4.6f, 2.2f, 2.2f, 1.6f, 3, 1.6f},
-                "Exercício", "Primeiro", "Último", "Variação", "Recorde", "Treinos");
+        PdfPTable tabela = tabela(new float[]{4.2f, 2.2f, 2.2f, 1.6f, 3, 2.2f},
+                "Exercício", "Primeiro", "Último", "Variação", "Recorde", "Situação");
         for (EvolucaoExercicio e : exercicios) {
             Ponto primeiro = e.pontos().getFirst();
             Ponto ultimo = e.pontos().getLast();
@@ -134,7 +134,7 @@ public class RelatorioDeEvolucao {
             celula(tabela, variacao(e));
             celula(tabela, serie(e.semCarga(), e.recorde().carga(), e.recorde().reps())
                     + " em " + DIA_CURTO.format(e.recorde().data()));
-            celula(tabela, String.valueOf(e.pontos().size()));
+            celula(tabela, situacao(e));
         }
         documento.add(tabela);
     }
@@ -143,8 +143,8 @@ public class RelatorioDeEvolucao {
         secao(documento, "Pontos de atenção");
         List<String> itens = new ArrayList<>();
         for (Estagnado e : atencao.estagnados()) {
-            itens.add(e.exercicio() + ": " + e.treinos() + " treinos seguidos sem passar de "
-                    + kg(e.carga()) + (e.cargaPorHalter() ? " por halter" : "") + ".");
+            itens.add(e.exercicio() + ": sem progresso há " + e.treinos() + " treinos (sem passar de "
+                    + serie(e.semCarga(), e.carga(), e.reps()) + (e.cargaPorHalter() ? " por halter" : "") + ").");
         }
         for (AbaixoDaFaixa a : atencao.abaixoDaFaixa()) {
             itens.add(a.exercicio() + ": abaixo da faixa de " + a.repsMin() + "–" + a.repsMax()
@@ -277,6 +277,16 @@ public class RelatorioDeEvolucao {
 
     private static String serie(boolean semCarga, double carga, int reps) {
         return semCarga ? reps + " reps" : kg(carga) + " × " + reps;
+    }
+
+    /** A mesma etiqueta da tela; em "sem progresso", há quantos treinos. */
+    private static String situacao(EvolucaoExercicio e) {
+        return switch (e.situacao()) {
+            case NOVO -> "Primeiro treino";
+            case EVOLUINDO -> "Evoluindo";
+            case MANTENDO -> "Mantendo";
+            case SEM_PROGRESSO -> "Sem progresso (" + e.treinosSemPassar() + " treinos)";
+        };
     }
 
     private static String variacao(EvolucaoExercicio e) {

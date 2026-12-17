@@ -1,9 +1,11 @@
-// Gráficos simples em SVG, sem biblioteca: colunas (treinos por semana) e linha (carga ao longo do tempo).
+// Gráficos simples em SVG, sem biblioteca: linha (um valor ao longo do tempo, ex.: o peso) e
+// progressão (carga e repetições de um exercício, treino a treino).
 //
-// Regras de desenho (iguais nos dois):
+// Regras de desenho (iguais em todos):
 //  - a marca usa a cor do tema (var(--primary)); textos usam as cores de texto, nunca a da marca;
 //  - grade e eixos discretos (1px, cor de linha); linha de referência tracejada, com nome e número;
-//  - tocar ou passar o mouse mostra o valor exato numa dica; o desenho em si não põe número em tudo.
+//  - tocar ou passar o mouse mostra o valor exato numa dica; o desenho em si não põe número em tudo;
+//  - nunca dois eixos no mesmo gráfico: medidas de escalas diferentes vão em painéis separados.
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -49,67 +51,6 @@ function mostrarDica(q, x, y, texto) {
 
 function esconderDica(q) {
   q.dica.hidden = true;
-}
-
-/**
- * Colunas, uma por item: [{ rotulo, valor, dica }].
- * referencia (opcional): { valor, nome } -> linha tracejada, ex.: a meta de treinos por semana.
- */
-export function colunas(container, itens, { referencia, rotulo = "" } = {}) {
-  const altura = 170;
-  const q = quadro(container, altura, rotulo);
-  const m = { topo: 16, dir: 44, base: 24, esq: 26 };
-  const larguraUtil = q.largura - m.esq - m.dir;
-  const alturaUtil = altura - m.topo - m.base;
-
-  const maximo = Math.max(1, ...itens.map((i) => i.valor), referencia?.valor ?? 0);
-  const passo = Math.max(1, Math.ceil(maximo / 4));
-  const topo = passo * Math.ceil(maximo / passo);
-  const y = (v) => m.topo + alturaUtil - (v / topo) * alturaUtil;
-
-  // Grade e números do eixo
-  for (let v = 0; v <= topo; v += passo) {
-    q.desenho.append(svg("line", { class: "chart__grid", x1: m.esq, x2: q.largura - m.dir, y1: y(v), y2: y(v) }));
-    q.desenho.append(svg("text", { class: "chart__tick", x: m.esq - 6, y: y(v) + 4, "text-anchor": "end" }, v));
-  }
-
-  const faixa = larguraUtil / itens.length;
-  const larguraBarra = Math.min(24, faixa * 0.6);
-  // Rótulos de baixo: só alguns, pra não encavalar
-  const cada = Math.ceil(itens.length / Math.max(1, Math.floor(larguraUtil / 44)));
-
-  itens.forEach((item, i) => {
-    const centro = m.esq + faixa * i + faixa / 2;
-    if (item.valor > 0) {
-      const x = centro - larguraBarra / 2;
-      const yTopo = y(item.valor);
-      const base = y(0);
-      const r = Math.min(4, (base - yTopo) / 2);
-      // Topo arredondado (4px), base reta no eixo
-      q.desenho.append(svg("path", {
-        class: "chart__bar",
-        d: `M${x},${base} V${yTopo + r} Q${x},${yTopo} ${x + r},${yTopo} H${x + larguraBarra - r} Q${x + larguraBarra},${yTopo} ${x + larguraBarra},${yTopo + r} V${base} Z`,
-      }));
-    }
-    if ((itens.length - 1 - i) % cada === 0) {
-      q.desenho.append(svg("text", { class: "chart__tick", x: centro, y: altura - 6, "text-anchor": "middle" }, item.rotulo));
-    }
-    // Área de toque: a faixa inteira, maior que a coluna
-    const alvo = svg("rect", { class: "chart__hit", x: m.esq + faixa * i, y: m.topo, width: faixa, height: alturaUtil, tabindex: 0, "aria-label": item.dica });
-    const mostrar = () => mostrarDica(q, centro, y(item.valor) - 8, item.dica);
-    alvo.addEventListener("pointerenter", mostrar);
-    alvo.addEventListener("pointerdown", mostrar);
-    alvo.addEventListener("focus", mostrar);
-    alvo.addEventListener("blur", () => esconderDica(q));
-    q.desenho.append(alvo);
-  });
-
-  if (referencia) {
-    const yr = y(referencia.valor);
-    q.desenho.append(svg("line", { class: "chart__ref", x1: m.esq, x2: q.largura - m.dir, y1: yr, y2: yr }));
-    q.desenho.append(svg("text", { class: "chart__ref-label", x: q.largura - m.dir + 4, y: yr + 4 }, `${referencia.nome} ${referencia.valor}`));
-  }
-  q.raiz.addEventListener("pointerleave", () => esconderDica(q));
 }
 
 /**
@@ -176,6 +117,138 @@ export function linha(container, pontos, { unidade = "", rotulo = "" } = {}) {
   alvo.addEventListener("pointermove", (e) => mostrar(perto(e)));
   alvo.addEventListener("pointerdown", (e) => mostrar(perto(e)));
   alvo.addEventListener("focus", () => mostrar(ultimo));
+  const sair = () => { cruz.setAttribute("visibility", "hidden"); esconderDica(q); };
+  alvo.addEventListener("pointerleave", sair);
+  alvo.addEventListener("blur", sair);
+  q.desenho.append(alvo);
+}
+
+/**
+ * Progressão de um exercício, um treino por posição (do mais antigo pro mais novo):
+ *  - em cima, a carga da melhor série (linha com pontos), com o recorde num anel;
+ *  - embaixo, as repetições dessa série (colunas), com a faixa prevista tracejada.
+ * Carga e repetições têm escalas diferentes: cada uma tem o seu painel e o seu eixo, alinhados
+ * pelo treino. Assim dá pra ver a dupla progressão: as repetições sobem com a carga parada,
+ * até a carga subir e as repetições voltarem pro começo da faixa.
+ *
+ * pontos: [{ data: Date, carga, reps, dica, recorde }]
+ * semCarga: só o painel das repetições.
+ */
+export function progressao(container, pontos, { semCarga = false, repsMin, repsMax, unidade = "kg", rotulo = "" } = {}) {
+  const m = { esq: 34, dir: 52, base: 22 };
+  const alturaCarga = semCarga ? 0 : 110;
+  const alturaReps = semCarga ? 110 : 72;
+  // Cada painel tem o nome em cima (16px) e um respiro antes dos dados
+  const topoCarga = 22;
+  const topoReps = semCarga ? 22 : topoCarga + alturaCarga + 40;
+  const altura = topoReps + alturaReps + m.base;
+  const q = quadro(container, altura, rotulo);
+  const larguraUtil = q.largura - m.esq - m.dir;
+
+  const faixa = larguraUtil / pontos.length;
+  const x = (i) => m.esq + faixa * i + faixa / 2;
+
+  // --- Carga ---
+  let yCarga = null;
+  if (!semCarga) {
+    q.desenho.append(svg("text", { class: "chart__panel", x: 0, y: topoCarga - 10 }, `Carga (${unidade})`));
+    let min = Math.min(...pontos.map((p) => p.carga));
+    let max = Math.max(...pontos.map((p) => p.carga));
+    if (min === max) { min -= 1; max += 1; }
+    const passo = passoRedondo((max - min) / 3);
+    const yMin = Math.max(0, Math.floor(min / passo) * passo);
+    const yMax = Math.ceil(max / passo) * passo;
+    yCarga = (v) => topoCarga + alturaCarga - ((v - yMin) / (yMax - yMin)) * alturaCarga;
+    for (let v = yMin; v <= yMax + 1e-9; v += passo) {
+      q.desenho.append(svg("line", { class: "chart__grid", x1: m.esq, x2: q.largura - m.dir, y1: yCarga(v), y2: yCarga(v) }));
+      q.desenho.append(svg("text", { class: "chart__tick", x: m.esq - 6, y: yCarga(v) + 4, "text-anchor": "end" }, fmt.format(v)));
+    }
+    if (pontos.length > 1) {
+      const d = pontos.map((p, i) => `${i ? "L" : "M"}${x(i)},${yCarga(p.carga)}`).join(" ");
+      q.desenho.append(svg("path", { class: "chart__line", d }));
+    }
+    pontos.forEach((p, i) => {
+      if (p.recorde) q.desenho.append(svg("circle", { class: "chart__recorde", cx: x(i), cy: yCarga(p.carga), r: 8 }));
+      q.desenho.append(svg("circle", { class: "chart__dot", cx: x(i), cy: yCarga(p.carga), r: 4 }));
+    });
+    const ultimo = pontos.at(-1);
+    q.desenho.append(svg("text", { class: "chart__end", x: x(pontos.length - 1) + 12, y: yCarga(ultimo.carga) + 4 },
+      `${fmt.format(ultimo.carga)} ${unidade}`));
+  }
+
+  // --- Repetições ---
+  q.desenho.append(svg("text", { class: "chart__panel", x: 0, y: topoReps - 10 }, "Repetições"));
+  const maxReps = Math.max(1, ...pontos.map((p) => p.reps), repsMax ?? 0);
+  const passoReps = passoRedondo(maxReps / 2);
+  const topo = Math.ceil(maxReps / passoReps) * passoReps;
+  const yReps = (v) => topoReps + alturaReps - (v / topo) * alturaReps;
+  for (let v = 0; v <= topo; v += passoReps) {
+    q.desenho.append(svg("line", { class: "chart__grid", x1: m.esq, x2: q.largura - m.dir, y1: yReps(v), y2: yReps(v) }));
+    q.desenho.append(svg("text", { class: "chart__tick", x: m.esq - 6, y: yReps(v) + 4, "text-anchor": "end" }, v));
+  }
+  const larguraBarra = Math.max(3, Math.min(18, faixa * 0.6));
+  pontos.forEach((p, i) => {
+    if (p.reps <= 0) return;
+    const xb = x(i) - larguraBarra / 2;
+    const yTopo = yReps(p.reps);
+    const base = yReps(0);
+    const r = Math.min(4, larguraBarra / 2, (base - yTopo) / 2);
+    // Topo arredondado, base reta no eixo
+    q.desenho.append(svg("path", {
+      class: "chart__bar",
+      d: `M${xb},${base} V${yTopo + r} Q${xb},${yTopo} ${xb + r},${yTopo} H${xb + larguraBarra - r} Q${xb + larguraBarra},${yTopo} ${xb + larguraBarra},${yTopo + r} V${base} Z`,
+    }));
+  });
+  // Só o último treino ganha o número escrito; os outros, na dica
+  const ultimo = pontos.at(-1);
+  q.desenho.append(svg("text", { class: "chart__end", x: x(pontos.length - 1), y: yReps(ultimo.reps) - 6, "text-anchor": "middle" }, ultimo.reps));
+
+  // Faixa prevista: mínimo e máximo tracejados, com o nome na direita
+  if (repsMin && repsMax) {
+    const linhas = repsMin === repsMax ? [[repsMax, `meta ${repsMax}`, 0]] : [[repsMax, `máx ${repsMax}`, -1], [repsMin, `mín ${repsMin}`, 1]];
+    // Muito perto uma da outra: afasta os nomes pra não encavalar
+    const afastar = repsMin !== repsMax && yReps(repsMin) - yReps(repsMax) < 12 ? 4 : 0;
+    for (const [v, nome, lado] of linhas) {
+      q.desenho.append(svg("line", { class: "chart__ref", x1: m.esq, x2: q.largura - m.dir, y1: yReps(v), y2: yReps(v) }));
+      q.desenho.append(svg("text", { class: "chart__ref-label", x: q.largura - m.dir + 6, y: yReps(v) + 4 + lado * afastar }, nome));
+    }
+  }
+
+  // Datas: a do primeiro e a do último treino
+  const diaMes = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  q.desenho.append(svg("text", { class: "chart__tick", x: x(0), y: altura - 6, "text-anchor": pontos.length > 1 ? "start" : "middle" }, diaMes(pontos[0].data)));
+  if (pontos.length > 1) {
+    q.desenho.append(svg("text", { class: "chart__tick", x: x(pontos.length - 1), y: altura - 6, "text-anchor": "end" }, diaMes(ultimo.data)));
+  }
+
+  // Uma régua só, atravessando os dois painéis: o mesmo treino em cima e embaixo
+  const cruz = svg("line", { class: "chart__cross", y1: semCarga ? topoReps : topoCarga, y2: topoReps + alturaReps, visibility: "hidden" });
+  q.desenho.insertBefore(cruz, q.desenho.firstChild);
+  let atual = pontos.length - 1;
+  const mostrar = (i) => {
+    atual = i;
+    cruz.setAttribute("x1", x(i));
+    cruz.setAttribute("x2", x(i));
+    cruz.setAttribute("visibility", "visible");
+    const yDica = semCarga ? yReps(pontos[i].reps) - 10 : yCarga(pontos[i].carga) - 12;
+    mostrarDica(q, x(i), yDica, pontos[i].dica);
+  };
+  const alvo = svg("rect", { class: "chart__hit", x: 0, y: 0, width: q.largura, height: altura, tabindex: 0, "aria-label": rotulo });
+  const perto = (evento) => {
+    const caixa = q.desenho.getBoundingClientRect();
+    const px = ((evento.clientX - caixa.left) / caixa.width) * q.largura;
+    return Math.min(pontos.length - 1, Math.max(0, Math.floor((px - m.esq) / faixa)));
+  };
+  alvo.addEventListener("pointermove", (e) => mostrar(perto(e)));
+  alvo.addEventListener("pointerdown", (e) => mostrar(perto(e)));
+  alvo.addEventListener("focus", () => mostrar(atual));
+  // Pelo teclado: setas andam de treino em treino
+  alvo.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" && atual > 0) mostrar(atual - 1);
+    else if (e.key === "ArrowRight" && atual < pontos.length - 1) mostrar(atual + 1);
+    else return;
+    e.preventDefault();
+  });
   const sair = () => { cruz.setAttribute("visibility", "hidden"); esconderDica(q); };
   alvo.addEventListener("pointerleave", sair);
   alvo.addEventListener("blur", sair);
