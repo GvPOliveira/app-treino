@@ -62,6 +62,7 @@ public record EstatisticasResponse(
     /**
      * Um exercício feito no período, com a melhor série de trabalho de cada treino.
      *
+     * @param porTempo         exercício medido em tempo (prancha): as "repetições" daqui são segundos
      * @param semCarga         exercício sem peso (ex.: prancha, abdominal): aí a evolução é em repetições
      * @param treino           o treino da rotina em que foi feito por último (a tela agrupa por ele)
      * @param repsMin          a faixa de repetições prevista na última vez (a tela desenha o mínimo e o máximo)
@@ -73,7 +74,8 @@ public record EstatisticasResponse(
      * @param variacao         carga do último treino menos a do primeiro, no período (repetições, se sem carga);
      *                         null com um treino só
      */
-    public record EvolucaoExercicio(Long id, String nome, boolean cargaPorHalter, boolean semCarga, TreinoRef treino,
+    public record EvolucaoExercicio(Long id, String nome, boolean cargaPorHalter, boolean porTempo, boolean semCarga,
+                                    TreinoRef treino,
                                     int repsMin, int repsMax, Situacao situacao, int treinosSemPassar,
                                     List<Ponto> pontos, Recorde recorde, Double variacao) {
     }
@@ -96,8 +98,8 @@ public record EstatisticasResponse(
      * Exercício que está há {@code treinos} treinos seguidos sem passar da melhor série,
      * {@code carga} × {@code reps} (só as repetições, se sem carga). {@code exercicioId} leva à evolução dele.
      */
-    public record Estagnado(Long exercicioId, String exercicio, boolean cargaPorHalter, boolean semCarga, int treinos,
-                            double carga, int reps) {
+    public record Estagnado(Long exercicioId, String exercicio, boolean cargaPorHalter, boolean porTempo,
+                            boolean semCarga, int treinos, double carga, int reps) {
     }
 
     /**
@@ -108,8 +110,8 @@ public record EstatisticasResponse(
      * @param treinos   treinos do período com esse exercício
      * @param mediaReps média de repetições das séries de trabalho no período
      */
-    public record AbaixoDaFaixa(Long exercicioId, String exercicio, int vezes, int treinos, double mediaReps,
-                                int repsMin, int repsMax) {
+    public record AbaixoDaFaixa(Long exercicioId, String exercicio, boolean porTempo, int vezes, int treinos,
+                                double mediaReps, int repsMin, int repsMax) {
     }
 
     public record DorRelatada(LocalDate data, String treinoLetra, String treinoNome, int nivel,

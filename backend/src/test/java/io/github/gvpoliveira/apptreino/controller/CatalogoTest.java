@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,6 +60,52 @@ class CatalogoTest extends TesteDeIntegracao {
                         .content("{\"nome\": \"SUPINO RETO\", \"grupoMuscular\": \"Peito\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensagem").value("Já existe um exercício com esse nome no catálogo."));
+    }
+
+    @Test
+    void criaExercicioPorTempo() throws Exception {
+        mvc.perform(post("/api/professor/exercicios").with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\": \"Prancha lateral\", \"grupoMuscular\": \"Abdômen\", \"porTempo\": true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.porTempo").value(true))
+                .andExpect(jsonPath("$.cargaPorHalter").value(false));
+    }
+
+    @Test
+    void editaOExercicioDoCatalogo() throws Exception {
+        Long id = exercicioRepository.findByNome("Rosca martelo").orElseThrow().getId();
+
+        // Trocar só as maiúsculas do próprio nome não conta como repetido
+        mvc.perform(put("/api/professor/exercicios/{id}", id).with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\": \" Rosca Martelo \", \"grupoMuscular\": \"Bíceps\", \"cargaPorHalter\": false, \"porTempo\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Rosca Martelo"))
+                .andExpect(jsonPath("$.cargaPorHalter").value(false))
+                .andExpect(jsonPath("$.porTempo").value(true));
+
+        mvc.perform(get("/api/professor/exercicios").with(logadoComo(professora)))
+                .andExpect(jsonPath("$[0].nome").value("Rosca Martelo"))
+                .andExpect(jsonPath("$[0].porTempo").value(true));
+    }
+
+    @Test
+    void editarComONomeDeOutroOuSemSerProfessoraEhRecusado() throws Exception {
+        Long id = exercicioRepository.findByNome("Crucifixo").orElseThrow().getId();
+        String corpo = "{\"nome\": \"supino reto\", \"grupoMuscular\": \"Peito\"}";
+
+        mvc.perform(put("/api/professor/exercicios/{id}", id).with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Já existe um exercício com esse nome no catálogo."));
+        mvc.perform(put("/api/professor/exercicios/{id}", 99999999).with(logadoComo(professora)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nome\": \"X\", \"grupoMuscular\": \"Peito\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/professor/exercicios/{id}", id)
+                        .with(logadoComo(cenario.aluno("Gabriel", "gabriel", professora))).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nome\": \"X\", \"grupoMuscular\": \"Peito\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

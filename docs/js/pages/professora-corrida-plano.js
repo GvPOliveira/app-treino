@@ -5,12 +5,13 @@
 // O plano é uma lista de semanas, e cada semana uma lista de corridas. A tela guarda tudo num
 // modelo em memória (os campos como texto, do jeito que foram digitados) e só converte na hora
 // de salvar. Corrida que já existia leva o id: assim o backend mantém o "feita" do aluno.
+// O dia de cada corrida é opcional; ao salvar, o backend põe as corridas da semana na ordem dos dias.
 
 import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
 import { $, fromTemplate, fill, num, parseNum, parseDate, isoLocal, paramNumero, showError } from "../ui.js";
-import { TIPOS_CORRIDA, MODELO_VOLTA_10KM, lerPace, pace, textoDaPrevista } from "../corrida.js";
+import { TIPOS_CORRIDA, DIAS_DA_SEMANA, MODELO_VOLTA_10KM, lerPace, pace, textoDaPrevista } from "../corrida.js";
 
 const conteudo = $("#conteudo");
 const alunoId = paramNumero("aluno");
@@ -40,6 +41,7 @@ function inicioPadrao() {
 // Da API (ou do modelo de mercado) pro formato da tela: números viram texto pros campos
 const paraTela = (c) => ({
   id: c.id ?? null,
+  dia: c.diaSemana ?? "",
   tipo: c.tipo,
   duracao: c.duracaoMin == null ? "" : String(c.duracaoMin),
   distancia: c.distanciaKm == null ? "" : num(c.distanciaKm),
@@ -49,7 +51,7 @@ const paraTela = (c) => ({
   aberta: false,
 });
 
-const corridaNova = () => ({ id: null, tipo: "LEVE", duracao: "", distancia: "", paceDe: "", paceAte: "", descricao: "", aberta: true });
+const corridaNova = () => ({ id: null, dia: "", tipo: "LEVE", duracao: "", distancia: "", paceDe: "", paceAte: "", descricao: "", aberta: true });
 
 // O texto do resumo usa os campos como estão agora (o que não der pra ler fica de fora)
 function resumoDe(c) {
@@ -59,7 +61,7 @@ function resumoDe(c) {
     paceDeSeg: lerPace(c.paceDe),
     paceAteSeg: lerPace(c.paceAte),
   });
-  return `${TIPOS_CORRIDA[c.tipo].nome}${alvo ? ` · ${alvo}` : ""}`;
+  return [DIAS_DA_SEMANA[c.dia], TIPOS_CORRIDA[c.tipo].nome, alvo].filter(Boolean).join(" · ");
 }
 
 // ---------- Semanas ----------
@@ -111,6 +113,8 @@ function renderCorrida(c, semana, posicao) {
 
   const select = li.querySelector('[data-campo="tipo"]');
   select.append(...Object.entries(TIPOS_CORRIDA).map(([k, t]) => new Option(t.nome, k, false, k === c.tipo)));
+  li.querySelector('[data-campo="dia"]').append(new Option("Sem dia", ""),
+    ...Object.entries(DIAS_DA_SEMANA).map(([k, nome]) => new Option(nome, k)));
   // ids únicos pros labels (a mesma corrida aparece uma vez só, mas o template se repete)
   for (const campo of li.querySelectorAll("[data-campo]")) {
     campo.id = `c${semana}-${posicao}-${campo.dataset.campo}`;
@@ -242,7 +246,7 @@ function corpo() {
       if (duracaoMin == null && distanciaKm == null && !c.descricao.trim()) {
         return falha("informe o tempo, a distância ou uma descrição.");
       }
-      convertidas.push({ id: c.id, tipo: c.tipo, duracaoMin, distanciaKm, paceDeSeg, paceAteSeg, descricao: c.descricao });
+      convertidas.push({ id: c.id, diaSemana: c.dia || null, tipo: c.tipo, duracaoMin, distanciaKm, paceDeSeg, paceAteSeg, descricao: c.descricao });
     }
     semanas.push({ corridas: convertidas });
   }

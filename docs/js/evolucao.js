@@ -1,7 +1,7 @@
 // Peças comuns das telas de evolução: a visão geral (pages/estatisticas.js)
 // e a tela de um exercício (pages/evolucao-exercicio.js).
 
-import { num, parseDate, paramNumero, icon } from "./ui.js";
+import { num, parseDate, paramNumero, icon, duracao } from "./ui.js";
 
 export const PERFIL = document.body.dataset.perfil; // "ALUNO" ou "PROFESSOR"
 export const alunoId = PERFIL === "PROFESSOR" ? paramNumero("aluno") : null;
@@ -23,8 +23,13 @@ export function card(titulo, ...filhos) {
 export const diaMes = (iso) => parseDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 // Espaço que não quebra: "20 kg" nunca fica "20" numa linha e "kg" na outra
 export const kg = (n) => `${num(n)}\u00a0kg`;
-// "44 kg × 10" ou, sem carga, "40 reps"
-export const serie = (semCarga, carga, reps) => (semCarga ? `${reps} reps` : `${kg(carga)} × ${reps}`);
+// Repetições ou, num exercício por tempo, o tempo: "10" ou "1 min 30 s"
+export const quantidade = (porTempo, reps) => (porTempo ? duracao(reps).replaceAll(" ", "\u00a0") : String(reps));
+// "44 kg × 10" ou, sem carga, "40 reps". Por tempo: "50 s" ou "10 kg × 50 s"
+export const serie = (semCarga, carga, reps, porTempo = false) => {
+  if (semCarga) return porTempo ? quantidade(true, reps) : `${reps} reps`;
+  return `${kg(carga)} × ${quantidade(porTempo, reps)}`;
+};
 export const comSinal = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${num(Math.abs(n))}`;
 
 // ---------- Período ----------
@@ -89,15 +94,15 @@ export function selo(situacao) {
 
 // O que mudou no período: "40 kg × 8 → 42,5 kg × 9"
 export function mudanca(e) {
-  const antes = serie(e.semCarga, e.pontos[0].carga, e.pontos[0].reps);
-  const agora = serie(e.semCarga, e.pontos.at(-1).carga, e.pontos.at(-1).reps);
+  const antes = serie(e.semCarga, e.pontos[0].carga, e.pontos[0].reps, e.porTempo);
+  const agora = serie(e.semCarga, e.pontos.at(-1).carga, e.pontos.at(-1).reps, e.porTempo);
   return antes === agora ? agora : `${antes} → ${agora}`;
 }
 
 // A linha embaixo do nome: o que mudou ou, parado, há quanto tempo
 export function resumoDoExercicio(e) {
   if (e.situacao === "SEM_PROGRESSO") {
-    return `${serie(e.semCarga, e.recorde.carga, e.recorde.reps)} há ${e.treinosSemPassar} treinos`;
+    return `${serie(e.semCarga, e.recorde.carga, e.recorde.reps, e.porTempo)} há ${e.treinosSemPassar} treinos`;
   }
   return mudanca(e);
 }

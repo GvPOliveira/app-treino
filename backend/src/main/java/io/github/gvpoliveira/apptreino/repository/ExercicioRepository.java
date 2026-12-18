@@ -15,4 +15,7 @@ public interface ExercicioRepository extends JpaRepository<Exercicio, Long> {
 
     /** "Supino" e "supino" contam como o mesmo nome. */
     boolean existsByNomeIgnoreCase(String nome);
+
+    /** Na edição: outro exercício (não este) com o mesmo nome. */
+    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
 }

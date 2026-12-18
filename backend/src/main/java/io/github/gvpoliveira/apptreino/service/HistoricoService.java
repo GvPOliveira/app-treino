@@ -82,6 +82,7 @@ public class HistoricoService {
 
         List<SessaoDetalheResponse.Exercicio> resposta = exercicios.values().stream()
                 .map(exercicio -> new SessaoDetalheResponse.Exercicio(exercicio.getNome(), exercicio.isCargaPorHalter(),
+                        exercicio.isPorTempo(),
                         feitas.getOrDefault(exercicio.getId(), List.of()).stream()
                                 .sorted(Comparator.comparingInt(SerieFeita::getPrevistoOrdem))
                                 .map(HistoricoService::serie)

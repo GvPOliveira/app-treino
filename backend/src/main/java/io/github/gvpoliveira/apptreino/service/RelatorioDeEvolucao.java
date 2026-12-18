@@ -129,10 +129,10 @@ public class RelatorioDeEvolucao {
             Ponto primeiro = e.pontos().getFirst();
             Ponto ultimo = e.pontos().getLast();
             celula(tabela, e.nome() + (e.cargaPorHalter() ? " (por halter)" : ""));
-            celula(tabela, serie(e.semCarga(), primeiro.carga(), primeiro.reps()));
-            celula(tabela, serie(e.semCarga(), ultimo.carga(), ultimo.reps()));
+            celula(tabela, serie(e.semCarga(), e.porTempo(), primeiro.carga(), primeiro.reps()));
+            celula(tabela, serie(e.semCarga(), e.porTempo(), ultimo.carga(), ultimo.reps()));
             celula(tabela, variacao(e));
-            celula(tabela, serie(e.semCarga(), e.recorde().carga(), e.recorde().reps())
+            celula(tabela, serie(e.semCarga(), e.porTempo(), e.recorde().carga(), e.recorde().reps())
                     + " em " + DIA_CURTO.format(e.recorde().data()));
             celula(tabela, situacao(e));
         }
@@ -144,12 +144,14 @@ public class RelatorioDeEvolucao {
         List<String> itens = new ArrayList<>();
         for (Estagnado e : atencao.estagnados()) {
             itens.add(e.exercicio() + ": sem progresso há " + e.treinos() + " treinos (sem passar de "
-                    + serie(e.semCarga(), e.carga(), e.reps()) + (e.cargaPorHalter() ? " por halter" : "") + ").");
+                    + serie(e.semCarga(), e.porTempo(), e.carga(), e.reps())
+                    + (e.cargaPorHalter() ? " por halter" : "") + ").");
         }
         for (AbaixoDaFaixa a : atencao.abaixoDaFaixa()) {
-            itens.add(a.exercicio() + ": abaixo da faixa de " + a.repsMin() + "–" + a.repsMax()
-                    + " repetições em " + a.vezes() + " de " + a.treinos() + " treinos (média de "
-                    + numero(a.mediaReps()) + ").");
+            String faixa = a.repsMin() + "–" + a.repsMax() + (a.porTempo() ? " s" : " repetições");
+            String media = numero(a.mediaReps()) + (a.porTempo() ? " s" : "");
+            itens.add(a.exercicio() + ": abaixo da faixa de " + faixa + " em " + a.vezes() + " de " + a.treinos()
+                    + " treinos (média de " + media + ").");
         }
         if (itens.isEmpty()) {
             documento.add(new Paragraph("Nenhum exercício parado ou abaixo da faixa no período.", TEXTO));
@@ -192,7 +194,8 @@ public class RelatorioDeEvolucao {
             return;
         }
         secao(documento, "Histórico por exercício");
-        documento.add(new Paragraph("Cada linha é um treino: as séries de trabalho, em carga × repetições.", PEQUENO));
+        documento.add(new Paragraph(
+                "Cada linha é um treino: as séries de trabalho, em carga × repetições (ou × tempo).", PEQUENO));
         for (EvolucaoExercicio e : exercicios) {
             // Uma tabela de uma coluna, sem bordas, por exercício: a OpenPDF mantém ela inteira na mesma
             // página (setKeepTogether), então o nome do exercício não fica sozinho no fim da folha
@@ -203,7 +206,8 @@ public class RelatorioDeEvolucao {
             bloco.addCell(linhaSemBorda(new Phrase(e.nome() + (e.cargaPorHalter() ? " (carga por halter)" : ""), NEGRITO)));
             for (Ponto ponto : e.pontos()) {
                 String series = ponto.series().stream()
-                        .map(s -> e.semCarga() ? s.reps() + " reps" : numero(s.carga()) + " × " + s.reps())
+                        .map(s -> e.semCarga() ? quantidade(e.porTempo(), s.reps())
+                                : numero(s.carga()) + " × " + quantidade(e.porTempo(), s.reps()))
                         .collect(Collectors.joining(", "));
                 Phrase linha = new Phrase();
                 linha.add(new Chunk(DIA_CURTO.format(ponto.data()) + ": ", NEGRITO));
@@ -275,8 +279,26 @@ public class RelatorioDeEvolucao {
         celula.setBorderColor(LINHA);
     }
 
-    private static String serie(boolean semCarga, double carga, int reps) {
-        return semCarga ? reps + " reps" : kg(carga) + " × " + reps;
+    /** "44 kg × 10"; sem carga, "40 reps"; por tempo, "50 s" ou "10 kg × 1 min 30 s". */
+    private static String serie(boolean semCarga, boolean porTempo, double carga, int reps) {
+        if (semCarga) {
+            return porTempo ? tempo(reps) : reps + " reps";
+        }
+        return kg(carga) + " × " + (porTempo ? tempo(reps) : String.valueOf(reps));
+    }
+
+    /** Repetições (só o número) ou o tempo, num exercício por tempo. */
+    private static String quantidade(boolean porTempo, int reps) {
+        return porTempo ? tempo(reps) : String.valueOf(reps);
+    }
+
+    /** 50 → "50 s"; 90 → "1 min 30 s"; 120 → "2 min". */
+    static String tempo(int segundos) {
+        if (segundos < 60) {
+            return segundos + " s";
+        }
+        int resto = segundos % 60;
+        return segundos / 60 + " min" + (resto > 0 ? " " + resto + " s" : "");
     }
 
     /** A mesma etiqueta da tela; em "sem progresso", há quantos treinos. */
@@ -294,7 +316,7 @@ public class RelatorioDeEvolucao {
             return "–";
         }
         String sinal = e.variacao() > 0 ? "+" : "";
-        return sinal + numero(e.variacao()) + (e.semCarga() ? " reps" : " kg");
+        return sinal + numero(e.variacao()) + (!e.semCarga() ? " kg" : e.porTempo() ? " s" : " reps");
     }
 
     private static String ondeDoeu(DorRelatada dor) {

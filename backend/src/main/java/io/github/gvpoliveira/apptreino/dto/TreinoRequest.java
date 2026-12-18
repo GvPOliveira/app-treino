@@ -39,6 +39,10 @@ public record TreinoRequest(
         @Size(max = 10, message = "Um treino pode ter no máximo 10 cardios.")
         List<@NotNull @Valid Cardio> cardios) {
 
+    /** Repetições de uma série: até 100. Num exercício por tempo, a série é em segundos: até 600 (10 min). */
+    public static final int MAX_REPS = 100;
+    public static final int MAX_SEGUNDOS = 600;
+
     public TreinoRequest {
         cardios = cardios == null ? List.of() : cardios;
     }
@@ -69,14 +73,18 @@ public record TreinoRequest(
             @NotNull(message = "Informe o tipo de cada série.")
             TipoSerie tipo,
 
+            /*
+             * Repetições ou, num exercício por tempo, segundos. O limite aqui é o maior dos dois; o de
+             * repetições (100) depende do exercício e fica no TreinoService.
+             */
             @NotNull(message = "Informe as repetições de todas as séries.")
             @Min(value = 1, message = "As repetições vão de 1 a 100.")
-            @Max(value = 100, message = "As repetições vão de 1 a 100.")
+            @Max(value = TreinoRequest.MAX_SEGUNDOS, message = "O tempo vai de 1 a 600 segundos.")
             Integer repsMin,
 
             @NotNull(message = "Informe as repetições de todas as séries.")
             @Min(value = 1, message = "As repetições vão de 1 a 100.")
-            @Max(value = 100, message = "As repetições vão de 1 a 100.")
+            @Max(value = TreinoRequest.MAX_SEGUNDOS, message = "O tempo vai de 1 a 600 segundos.")
             Integer repsMax,
 
             @PositiveOrZero(message = "A carga não pode ser negativa.")

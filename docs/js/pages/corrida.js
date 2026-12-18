@@ -12,7 +12,7 @@ import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import { linha } from "../graficos.js";
 import { $, fromTemplate, fill, parseDate, dataCurta, contar, paramNumero, showError, toast, LOCAIS_DOR } from "../ui.js";
-import { TIPOS_CORRIDA, LOCAIS_CORRIDA, km, pace, textoDaPrevista, textoDaFeita } from "../corrida.js";
+import { TIPOS_CORRIDA, LOCAIS_CORRIDA, DIAS_DA_SEMANA, km, pace, textoDaPrevista, textoDaFeita } from "../corrida.js";
 
 const PERFIL = document.body.dataset.perfil; // "ALUNO" ou "PROFESSOR"
 const alunoId = PERFIL === "PROFESSOR" ? paramNumero("aluno") : null;
@@ -105,10 +105,20 @@ function mostrarSemana(card, numero) {
   });
 }
 
+// O dia que a professora marcou: "Quinta, 17/12", ou "Hoje · quinta, 17/12" se é hoje e ainda não foi feita
+function textoDoDia(p) {
+  if (!p.data) return "";
+  const dia = `${DIAS_DA_SEMANA[p.diaSemana]}, ${diaMes(p.data)}`;
+  return p.data === painel.hoje && !p.feita ? `Hoje · ${dia.toLowerCase()}` : dia;
+}
+
 function renderPrevista(p) {
   const li = fromTemplate("tpl-prevista");
   const alvo = textoDaPrevista(p);
-  fill(li, { tipo: TIPOS_CORRIDA[p.tipo].nome, alvo: alvo ? ` · ${alvo}` : "", descricao: p.descricao ?? "" });
+  const dia = textoDoDia(p);
+  fill(li, { dia, tipo: TIPOS_CORRIDA[p.tipo].nome, alvo: alvo ? ` · ${alvo}` : "", descricao: p.descricao ?? "" });
+  li.querySelector('[data-field="dia"]').classList.toggle("is-hidden", !dia);
+  li.classList.toggle("prevista--hoje", dia.startsWith("Hoje"));
   li.querySelector('[data-field="descricao"]').classList.toggle("is-hidden", !p.descricao);
   const feita = li.querySelector('[data-field="feita"]');
   if (p.feita) {
@@ -121,7 +131,7 @@ function renderPrevista(p) {
       const registrar = li.querySelector('[data-link="registrar"]');
       registrar.href = `corrida-registrar.html?prevista=${p.id}`;
       registrar.classList.remove("is-hidden");
-      registrar.setAttribute("aria-label", `Registrar: ${TIPOS_CORRIDA[p.tipo].nome}${alvo ? `, ${alvo}` : ""}`);
+      registrar.setAttribute("aria-label", `Registrar: ${TIPOS_CORRIDA[p.tipo].nome}${alvo ? `, ${alvo}` : ""}${dia ? ` (${dia.replace(" · ", ", ")})` : ""}`);
     }
   }
   return li;

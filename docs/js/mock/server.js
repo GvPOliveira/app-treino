@@ -73,12 +73,15 @@ const CATALOGO = [
   ["Cadeira extensora", "Pernas", false], ["Mesa flexora", "Pernas", false],
   ["Stiff com barra", "Pernas", false], ["Panturrilha em pé", "Pernas", false],
   ["Elevação pélvica", "Glúteos", false], ["Glúteo na polia", "Glúteos", false],
-  ["Abdominal supra", "Abdômen", false], ["Prancha", "Abdômen", false],
+  ["Abdominal supra", "Abdômen", false], ["Prancha", "Abdômen", false, true],
 ];
 
 function seed() {
   nextId = 1000;
-  const catalogo = CATALOGO.map(([nome, grupoMuscular, cargaPorHalter]) => ({ id: id(), nome, grupoMuscular, cargaPorHalter }));
+  // O 4º item é "por tempo" (as séries são em segundos)
+  const catalogo = CATALOGO.map(([nome, grupoMuscular, cargaPorHalter, porTempo = false]) => ({
+    id: id(), nome, grupoMuscular, cargaPorHalter, porTempo,
+  }));
   const doCatalogo = (nome) => catalogo.find((c) => c.nome === nome);
 
   const ex = (nome, descansoSegundos, observacao, series) => ({
@@ -112,6 +115,8 @@ function seed() {
         [[AQ, 12, 15, 20, null], [AQ, 8, 10, 30, null], [TR, 8, 10, 40, 2], [TR, 8, 10, 40, 2]]),
       ex("Crucifixo com halteres", 60, "Desce em 3 segundos", [[TR, 10, 12, 12, 2], [TR, 10, 12, 12, 2], [TR, 10, 12, 12, 2]]),
       ex("Tríceps na polia com corda", 60, "", [[AQ, 12, 15, 10, null], [TR, 10, 12, 20, 1], [TR, 10, 12, 20, 1]]),
+      // Por tempo: a faixa é em segundos, sem carga
+      ex("Prancha", 45, "Quadril alinhado, sem deixar a lombar cair", [[TR, 30, 45, null, null], [TR, 30, 45, null, null]]),
     ],
   };
   const treinoC = {
@@ -152,6 +157,7 @@ function seed() {
     "Supino reto com barra": [[36, 9], [36, 10], [38, 8], [38, 9], [38, 10]],
     "Crucifixo com halteres": [[12, 10], [12, 11], [12, 12], [12, 12], [12, 12]],
     "Tríceps na polia com corda": [[20, 12], [20, 12], [20, 12], [20, 12], [20, 12]],
+    "Prancha": [[0, 30], [0, 35], [0, 40], [0, 40], [0, 45]], // segundos
     "Puxada frontal": [[45, 8], [45, 9], [45, 10], [47.5, 8], [47.5, 9]],
     "Remada baixa": [[40, 10], [40, 12], [42.5, 10], [42.5, 11], [42.5, 12]],
     "Rosca direta com barra": [[20, 8], [20, 9], [20, 9], [20, 10], [22, 8]],
@@ -195,6 +201,9 @@ function seed() {
     nextId,
   };
 }
+
+// Exercício medido em tempo (as "repetições" dele são segundos). Pelo catálogo, que é o de agora.
+const porTempo = (exercicioId) => !!db.catalogo.find((c) => c.id === exercicioId)?.porTempo;
 
 // ---------- Estatísticas (no backend: CalculoDeEstatisticas) ----------
 
@@ -274,7 +283,7 @@ function estatisticas(periodo = "MESES_3") {
       const maisNovo = periodoEx.at(-1);
       const { rotina: daRotina, treino } = acharTreino(maisNovo.treinoId);
       exercicios.push({
-        id: exercicioId, nome: info.nome, cargaPorHalter: info.cargaPorHalter, semCarga,
+        id: exercicioId, nome: info.nome, cargaPorHalter: info.cargaPorHalter, porTempo: porTempo(exercicioId), semCarga,
         treino: refDoTreino(maisNovo.treinoId),
         repsMin: maisNovo.melhor.previstoRepsMin, repsMax: maisNovo.melhor.previstoRepsMax,
         situacao, treinosSemPassar: semPassar, pontos,
@@ -291,7 +300,7 @@ function estatisticas(periodo = "MESES_3") {
       if (abaixo.length >= 2 && abaixo.length * 2 >= periodoEx.length) {
         const ref = periodoEx.at(-1).trabalho[0];
         abaixoDaFaixa.push({
-          exercicioId, exercicio: info.nome, vezes: abaixo.length, treinos: periodoEx.length,
+          exercicioId, exercicio: info.nome, porTempo: porTempo(exercicioId), vezes: abaixo.length, treinos: periodoEx.length,
           mediaReps: Math.round(media(periodoEx.flatMap((t) => t.trabalho.map((f) => f.reps))) * 10) / 10,
           repsMin: ref.previstoRepsMin, repsMax: ref.previstoRepsMax,
         });
@@ -303,7 +312,7 @@ function estatisticas(periodo = "MESES_3") {
     : a.ordem[1] - b.ordem[1] || a.ordem[2] - b.ordem[2] || a.nome.localeCompare(b.nome, "pt-BR")));
   for (const e of exercicios) delete e.ordem;
   const estagnados = exercicios.filter((e) => e.situacao === "SEM_PROGRESSO")
-    .map((e) => ({ exercicioId: e.id, exercicio: e.nome, cargaPorHalter: e.cargaPorHalter, semCarga: e.semCarga, treinos: e.treinosSemPassar, carga: e.recorde.carga, reps: e.recorde.reps }))
+    .map((e) => ({ exercicioId: e.id, exercicio: e.nome, cargaPorHalter: e.cargaPorHalter, porTempo: e.porTempo, semCarga: e.semCarga, treinos: e.treinosSemPassar, carga: e.recorde.carga, reps: e.recorde.reps }))
     .sort((a, b) => b.treinos - a.treinos || a.exercicio.localeCompare(b.exercicio, "pt-BR"));
 
   const dores = doPeriodo.filter((s) => s.dor?.nivel > 0).reverse().map((s) => ({
@@ -358,6 +367,8 @@ function load() {
     if (saved) {
       nextId = saved.nextId;
       saved.medidas ??= [];
+      // Dados guardados antes de existir o "por tempo": a prancha passa a ser por tempo
+      for (const c of saved.catalogo) c.porTempo ??= c.nome === "Prancha";
       if (!saved.corridas) seedCorrida(saved); // dados guardados antes de existir a corrida
       return saved;
     }
@@ -583,7 +594,9 @@ function detalheDoHistorico(sessao) {
   // Os exercícios na ordem em que foram feitos; depois, os que ficaram sem nenhuma série marcada
   const porExercicio = new Map();
   const grupo = (exercicioId, nome, cargaPorHalter) => {
-    if (!porExercicio.has(exercicioId)) porExercicio.set(exercicioId, { nome, cargaPorHalter, series: [], naoFeitas: [] });
+    if (!porExercicio.has(exercicioId)) {
+      porExercicio.set(exercicioId, { nome, cargaPorHalter, porTempo: porTempo(exercicioId), series: [], naoFeitas: [] });
+    }
     return porExercicio.get(exercicioId);
   };
   for (const s of sessao.series) grupo(s.exercicioId, s.nome, s.cargaPorHalter).series.push(s);
@@ -595,7 +608,7 @@ function detalheDoHistorico(sessao) {
     observacao: sessao.observacao, dor: sessao.dor, cardios: sessao.cardios,
     cardiosPrevistos: acharTreino(sessao.treinoId)?.treino.cardios ?? [],
     exercicios: [...porExercicio.values()].map((e) => ({
-      nome: e.nome, cargaPorHalter: e.cargaPorHalter,
+      nome: e.nome, cargaPorHalter: e.cargaPorHalter, porTempo: e.porTempo,
       series: [...e.series].sort((a, b) => a.previstoOrdem - b.previstoOrdem).map((s) => ({
         id: s.id, ordem: s.previstoOrdem, tipo: s.tipo, previstoRepsMin: s.previstoRepsMin, previstoRepsMax: s.previstoRepsMax,
         previstoCarga: s.previstoCarga, previstoSobraAlvo: s.previstoSobraAlvo, carga: s.carga, reps: s.reps, sobra: s.sobra,
@@ -699,7 +712,7 @@ function excluirMedida(data) {
 // mostra o alerta e o pedido de "como ficou no dia seguinte".
 function seedCorrida(alvo) {
   const inicio = startOfWeek(new Date());
-  inicio.setDate(inicio.getDate() - 14);
+  inicio.setDate(inicio.getDate() - 21);
   const dia = (n) => { const d = new Date(inicio); d.setDate(d.getDate() + n); return isoLocal(d); };
   const plano = {
     id: id(), nome: MODELO_VOLTA_10KM.nome, objetivo: MODELO_VOLTA_10KM.objetivo, dataInicio: isoLocal(inicio),
@@ -710,22 +723,25 @@ function seedCorrida(alvo) {
   const prevista = (semana, ordem) => plano.corridas.find((c) => c.semana === semana && c.ordem === ordem).id;
   const hoje = isoLocal(new Date());
   // [dia a partir da segunda da semana 1, prevista, tipo, local, km, tempo (s), esforço, dor, locais, dor no dia seguinte]
+  // Nos dias do modelo: quinta, sexta e domingo. Antes do plano, duas corridas soltas.
   const feitas = [
     [-6, null, "LEVE", "ESTEIRA", 3, 1170, 4, 1, ["TORNOZELO"], 1],
     [-3, null, "LEVE", "RUA", 3.4, 1290, 5, 2, ["TORNOZELO"], 1],
-    [1, prevista(1, 1), "LEVE", "RUA", 3.2, 1235, 4, 2, ["TORNOZELO"], 1],
-    [3, prevista(1, 2), "LEVE", "RUA", 3.9, 1510, 4, 1, ["TORNOZELO"], 0],
-    [8, prevista(2, 1), "LEVE", "RUA", 4, 1540, 4, 1, ["TORNOZELO"], 0],
-    [10, prevista(2, 2), "LEVE", "RUA", 4.7, 1805, 5, 2, ["TORNOZELO"], 2],
-    [12, null, "LEVE", "ESTEIRA", 2.5, 900, 3, 0, [], null],
-    [15, prevista(3, 1), "LEVE", "RUA", 4.9, 1830, 5, 4, ["TORNOZELO"], null],
+    [3, prevista(1, 1), "LEVE", "RUA", 3.2, 1235, 4, 2, ["TORNOZELO"], 1],
+    [6, prevista(1, 2), "LEVE", "RUA", 3.9, 1510, 4, 1, ["TORNOZELO"], 0],
+    [10, prevista(2, 1), "LEVE", "RUA", 4, 1540, 4, 1, ["TORNOZELO"], 0],
+    [11, prevista(2, 2), "LEVE", "ESTEIRA", 3.2, 1200, 3, 0, [], 0],
+    [13, prevista(2, 3), "LEVE", "RUA", 4.7, 1805, 5, 2, ["TORNOZELO"], 2],
+    [17, prevista(3, 1), "LEVE", "RUA", 4.9, 1830, 4, 1, ["TORNOZELO"], 1],
+    [18, prevista(3, 2), "LEVE", "RUA", 4.8, 1800, 5, 1, ["TORNOZELO"], 1],
+    [20, prevista(3, 3), "LONGO", "RUA", 5.5, 2145, 6, 4, ["TORNOZELO"], null],
   ];
   alvo.planosCorrida = [plano];
   alvo.corridas = feitas.filter(([n]) => dia(n) <= hoje).map(([n, previstaId, tipo, local, distanciaKm, duracaoSeg,
     esforco, dorNivel, dorLocais, dorDiaSeguinte]) => ({
     id: id(), previstaId, data: dia(n), tipo, local, distanciaKm, duracaoSeg, esforco, dorNivel, dorLocais,
-    dorOutroLocal: null, dorDiaSeguinte: n < 15 ? dorDiaSeguinte : null,
-    observacao: n === 15 ? "Senti o tornozelo na descida da ponte." : null,
+    dorOutroLocal: null, dorDiaSeguinte: n < 20 ? dorDiaSeguinte : null,
+    observacao: n === 20 ? "Senti o tornozelo na descida da ponte." : null,
   }));
 }
 
@@ -755,7 +771,9 @@ function planoParaResposta(plano, hoje) {
       corridas: plano.corridas.filter((c) => c.semana === numero).sort((a, b) => a.ordem - b.ordem).map((p) => {
         const feita = db.corridas.find((c) => c.previstaId === p.id);
         const { semana, ordem, ...prevista } = p;
-        return { ...prevista, feita: feita ? { id: feita.id, data: feita.data, distanciaKm: feita.distanciaKm,
+        prevista.diaSemana ??= null; // planos salvos antes do campo existir
+        const data = prevista.diaSemana ? maisDias(inicio, (DIAS_JAVA.indexOf(prevista.diaSemana) + 6) % 7) : null;
+        return { ...prevista, data, feita: feita ? { id: feita.id, data: feita.data, distanciaKm: feita.distanciaKm,
           duracaoSeg: feita.duracaoSeg, paceSeg: paceDe(feita) } : null };
       }),
     });
@@ -877,6 +895,7 @@ function erroDoPlano(body) {
   if (!body.semanas.some((s) => s.corridas?.length)) return "Coloque pelo menos uma corrida no plano.";
   for (const c of body.semanas.flatMap((s) => s.corridas ?? [])) {
     if (!c.tipo) return "Escolha o tipo de cada corrida.";
+    if (c.diaSemana && !DIAS_JAVA.includes(c.diaSemana)) return "Requisição inválida. Confira os dados enviados.";
     if (c.duracaoMin == null && c.distanciaKm == null && !c.descricao?.trim()) return "Em cada corrida, informe o tempo, a distância ou uma descrição.";
     if (c.paceDeSeg != null && c.paceAteSeg != null && c.paceDeSeg > c.paceAteSeg) return "No pace, o primeiro valor é o mais rápido (o menor), ex.: de 6:00 a 6:30.";
   }
@@ -893,11 +912,17 @@ function salvarPlanoDeCorrida(body) {
   plano.objetivo = body.objetivo?.trim() || null;
   plano.dataInicio = segundaDaSemana(body.dataInicio);
   plano.semanas = body.semanas.length;
-  plano.corridas = body.semanas.flatMap((s, i) => (s.corridas ?? []).map((c, j) => ({
-    id: c.id != null && antigas.has(c.id) ? c.id : id(), semana: i + 1, ordem: j + 1, tipo: c.tipo,
-    duracaoMin: c.duracaoMin ?? null, distanciaKm: c.distanciaKm ?? null, paceDeSeg: c.paceDeSeg ?? null,
-    paceAteSeg: c.paceAteSeg ?? null, descricao: c.descricao?.trim() || null,
-  })));
+  // Na semana, as corridas ficam na ordem dos dias (segunda primeiro) e as sem dia no fim, como o
+  // PlanoCorrida.ORDEM_NA_SEMANA. O sort do JavaScript é estável: empate fica na ordem em que veio.
+  const posicaoDoDia = (dia) => (dia ? (DIAS_JAVA.indexOf(dia) + 6) % 7 : 7);
+  plano.corridas = body.semanas.flatMap((s, i) => [...(s.corridas ?? [])]
+    .sort((a, b) => posicaoDoDia(a.diaSemana) - posicaoDoDia(b.diaSemana))
+    .map((c, j) => ({
+      id: c.id != null && antigas.has(c.id) ? c.id : id(), semana: i + 1, ordem: j + 1,
+      diaSemana: c.diaSemana || null, tipo: c.tipo,
+      duracaoMin: c.duracaoMin ?? null, distanciaKm: c.distanciaKm ?? null, paceDeSeg: c.paceDeSeg ?? null,
+      paceAteSeg: c.paceAteSeg ?? null, descricao: c.descricao?.trim() || null,
+    })));
   // Corrida feita que apontava pra uma prevista que saiu do plano perde a ligação (on delete set null)
   const ficaram = new Set(plano.corridas.map((c) => c.id));
   for (const c of db.corridas) if (antigas.has(c.previstaId) && !ficaram.has(c.previstaId)) c.previstaId = null;
@@ -1101,6 +1126,7 @@ const routes = [
         nome: e.exercicio.nome,
         grupoMuscular: e.exercicio.grupoMuscular,
         cargaPorHalter: e.exercicio.cargaPorHalter,
+        porTempo: porTempo(e.exercicio.id),
         descansoSegundos: e.descansoSegundos,
         observacao: e.observacao,
         ultimaExecucao: ultimaExecucao(e.exercicio.id),
@@ -1362,10 +1388,33 @@ const routes = [
     if (db.catalogo.some((c) => c.nome.toLowerCase() === nome.toLowerCase())) {
       return badRequest("Já existe um exercício com esse nome no catálogo.");
     }
-    const exercicio = { id: id(), nome, grupoMuscular, cargaPorHalter: !!body.cargaPorHalter };
+    const exercicio = { id: id(), nome, grupoMuscular, cargaPorHalter: !!body.cargaPorHalter, porTempo: !!body.porTempo };
     db.catalogo.push(exercicio);
     save();
     return created(exercicio);
+  }],
+
+  // Corrige um exercício do catálogo. Os treinos guardam uma cópia do exercício: atualiza todas
+  ["PUT", /^\/professor\/exercicios\/(\d+)$/, (m, body) => {
+    const exercicio = db.catalogo.find((c) => c.id === Number(m[1]));
+    if (!exercicio) return notFound("Exercício não encontrado.");
+    const nome = body?.nome?.trim();
+    const grupoMuscular = body?.grupoMuscular?.trim();
+    if (!nome) return badRequest("Dê um nome pro exercício.");
+    if (!grupoMuscular) return badRequest("Informe o grupo muscular.");
+    if (db.catalogo.some((c) => c !== exercicio && c.nome.toLowerCase() === nome.toLowerCase())) {
+      return badRequest("Já existe um exercício com esse nome no catálogo.");
+    }
+    Object.assign(exercicio, { nome, grupoMuscular, cargaPorHalter: !!body.cargaPorHalter, porTempo: !!body.porTempo });
+    for (const e of db.rotinas.flatMap((r) => r.treinos).flatMap((t) => t.exercicios)) {
+      if (e.exercicio.id === exercicio.id) e.exercicio = { ...exercicio };
+    }
+    // O histórico mostra o nome de agora, como no backend
+    for (const s of db.sessoes.flatMap((x) => x.series)) {
+      if (s.exercicioId === exercicio.id) Object.assign(s, { nome, cargaPorHalter: exercicio.cargaPorHalter });
+    }
+    save();
+    return ok(exercicio);
   }],
 ];
 

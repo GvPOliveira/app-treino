@@ -10,8 +10,9 @@ public record ExecucaoTreinoResponse(Long id, String letra, String nome, List<Ex
                                      List<CardioDoTreino> cardios) {
 
     /** O id é o do exercício dentro do treino (ExercicioTreino), não o do catálogo. */
+    /** {@code porTempo}: as séries são em segundos (repsMin, repsMax e as reps da última vez). */
     public record ExercicioDoTreino(Long id, int ordem, String nome, String grupoMuscular, boolean cargaPorHalter,
-                                    Integer descansoSegundos, String observacao, UltimaExecucao ultimaExecucao,
+                                    boolean porTempo, Integer descansoSegundos, String observacao, UltimaExecucao ultimaExecucao,
                                     List<SerieDoTreino> series) {
     }
 

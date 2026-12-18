@@ -184,7 +184,7 @@ final class CalculoDeEstatisticas {
             }
             TreinoDoExercicio maisNovo = doPeriodo.getLast();
             EvolucaoExercicio evolucao = new EvolucaoExercicio(exercicio.getId(), exercicio.getNome(),
-                    exercicio.isCargaPorHalter(), semCarga, ref(maisNovo.treino()),
+                    exercicio.isCargaPorHalter(), exercicio.isPorTempo(), semCarga, ref(maisNovo.treino()),
                     maisNovo.melhor().getPrevistoRepsMin(), maisNovo.melhor().getPrevistoRepsMax(),
                     situacao(treinos, ultimaMelhora, inicio, fim), treinos.size() - ultimaMelhora,
                     pontos, new Recorde(doRecorde.data(), recorde.getCarga(), recorde.getReps()), variacao);
@@ -249,8 +249,8 @@ final class CalculoDeEstatisticas {
     private static List<Estagnado> estagnados(List<EvolucaoExercicio> exercicios) {
         return exercicios.stream()
                 .filter(e -> e.situacao() == Situacao.SEM_PROGRESSO)
-                .map(e -> new Estagnado(e.id(), e.nome(), e.cargaPorHalter(), e.semCarga(), e.treinosSemPassar(),
-                        e.recorde().carga(), e.recorde().reps()))
+                .map(e -> new Estagnado(e.id(), e.nome(), e.cargaPorHalter(), e.porTempo(), e.semCarga(),
+                        e.treinosSemPassar(), e.recorde().carga(), e.recorde().reps()))
                 .sorted(Comparator.comparingInt(Estagnado::treinos).reversed().thenComparing(Estagnado::exercicio))
                 .toList();
     }
@@ -271,7 +271,8 @@ final class CalculoDeEstatisticas {
             double media = doPeriodo.stream().flatMap(t -> t.trabalho().stream())
                     .mapToInt(SerieFeita::getReps).average().orElseThrow();
             SerieFeita referencia = doPeriodo.getLast().trabalho().getFirst();
-            lista.add(new AbaixoDaFaixa(exercicio.getId(), exercicio.getNome(), (int) vezes, doPeriodo.size(),
+            lista.add(new AbaixoDaFaixa(exercicio.getId(), exercicio.getNome(), exercicio.isPorTempo(), (int) vezes,
+                    doPeriodo.size(),
                     Math.round(media * 10) / 10.0, referencia.getPrevistoRepsMin(), referencia.getPrevistoRepsMax()));
         });
         return lista;

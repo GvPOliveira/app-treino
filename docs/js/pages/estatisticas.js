@@ -87,12 +87,14 @@ function renderAtencao() {
   }
   for (const e of a.estagnados) {
     itens.push(item(e.exercicio,
-      `Sem progresso há ${e.treinos} treinos: não passou de ${serie(e.semCarga, e.carga, e.reps)}${e.cargaPorHalter ? " por halter" : ""}`,
+      `Sem progresso há ${e.treinos} treinos: não passou de ${serie(e.semCarga, e.carga, e.reps, e.porTempo)}${e.cargaPorHalter ? " por halter" : ""}`,
       enderecoDoExercicio(e.exercicioId, periodo)));
   }
   for (const f of a.abaixoDaFaixa) {
     itens.push(item(f.exercicio,
-      `Abaixo da faixa em ${f.vezes} de ${f.treinos} treinos: média de ${num(f.mediaReps)} repetições, a faixa é de ${f.repsMin} a ${f.repsMax}`,
+      f.porTempo
+        ? `Abaixo da faixa em ${f.vezes} de ${f.treinos} treinos: média de ${num(f.mediaReps)} s, a faixa é de ${f.repsMin} a ${f.repsMax} s`
+        : `Abaixo da faixa em ${f.vezes} de ${f.treinos} treinos: média de ${num(f.mediaReps)} repetições, a faixa é de ${f.repsMin} a ${f.repsMax}`,
       enderecoDoExercicio(f.exercicioId, periodo)));
   }
 

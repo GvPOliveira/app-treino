@@ -156,12 +156,26 @@ public class TreinoService {
         }
 
         return exercicios.stream()
-                .map(dados -> new Treino.DadosExercicio(dados.id(), catalogo.get(dados.exercicioId()),
-                        dados.descansoSegundos(), Textos.ouNulo(dados.observacao()),
-                        dados.series().stream()
-                                .map(serie -> new ExercicioTreino.DadosSerie(serie.id(), serie.tipo(), serie.repsMin(),
-                                        serie.repsMax(), serie.carga(), serie.sobraAlvo()))
-                                .toList()))
+                .map(dados -> {
+                    Exercicio exercicio = catalogo.get(dados.exercicioId());
+                    return new Treino.DadosExercicio(dados.id(), exercicio,
+                            dados.descansoSegundos(), Textos.ouNulo(dados.observacao()),
+                            dados.series().stream().map(serie -> serie(exercicio, serie)).toList());
+                })
                 .toList();
+    }
+
+    /**
+     * Num exercício por tempo, a faixa é em segundos (até 600) e não tem "sobra" (ela é contada em
+     * repetições). Nos outros, as repetições vão até 100.
+     */
+    private static ExercicioTreino.DadosSerie serie(Exercicio exercicio, TreinoRequest.Serie serie) {
+        if (!exercicio.isPorTempo() && serie.repsMax() > TreinoRequest.MAX_REPS) {
+            throw new RegraDeNegocioException("As repetições vão de 1 a " + TreinoRequest.MAX_REPS + " ("
+                    + exercicio.getNome() + "). Se ele é feito por tempo, marque isso no exercício do catálogo.");
+        }
+        Integer sobraAlvo = exercicio.isPorTempo() ? null : serie.sobraAlvo();
+        return new ExercicioTreino.DadosSerie(serie.id(), serie.tipo(), serie.repsMin(), serie.repsMax(),
+                serie.carga(), sobraAlvo);
     }
 }
