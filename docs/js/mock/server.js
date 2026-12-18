@@ -712,7 +712,7 @@ function excluirMedida(data) {
 // mostra o alerta e o pedido de "como ficou no dia seguinte".
 function seedCorrida(alvo) {
   const inicio = startOfWeek(new Date());
-  inicio.setDate(inicio.getDate() - 14);
+  inicio.setDate(inicio.getDate() - 21);
   const dia = (n) => { const d = new Date(inicio); d.setDate(d.getDate() + n); return isoLocal(d); };
   const plano = {
     id: id(), nome: MODELO_VOLTA_10KM.nome, objetivo: MODELO_VOLTA_10KM.objetivo, dataInicio: isoLocal(inicio),
@@ -723,22 +723,25 @@ function seedCorrida(alvo) {
   const prevista = (semana, ordem) => plano.corridas.find((c) => c.semana === semana && c.ordem === ordem).id;
   const hoje = isoLocal(new Date());
   // [dia a partir da segunda da semana 1, prevista, tipo, local, km, tempo (s), esforço, dor, locais, dor no dia seguinte]
+  // Nos dias do modelo: quinta, sexta e domingo. Antes do plano, duas corridas soltas.
   const feitas = [
     [-6, null, "LEVE", "ESTEIRA", 3, 1170, 4, 1, ["TORNOZELO"], 1],
     [-3, null, "LEVE", "RUA", 3.4, 1290, 5, 2, ["TORNOZELO"], 1],
-    [1, prevista(1, 1), "LEVE", "RUA", 3.2, 1235, 4, 2, ["TORNOZELO"], 1],
-    [3, prevista(1, 2), "LEVE", "RUA", 3.9, 1510, 4, 1, ["TORNOZELO"], 0],
-    [8, prevista(2, 1), "LEVE", "RUA", 4, 1540, 4, 1, ["TORNOZELO"], 0],
-    [10, prevista(2, 2), "LEVE", "RUA", 4.7, 1805, 5, 2, ["TORNOZELO"], 2],
-    [12, null, "LEVE", "ESTEIRA", 2.5, 900, 3, 0, [], null],
-    [15, prevista(3, 1), "LEVE", "RUA", 4.9, 1830, 5, 4, ["TORNOZELO"], null],
+    [3, prevista(1, 1), "LEVE", "RUA", 3.2, 1235, 4, 2, ["TORNOZELO"], 1],
+    [6, prevista(1, 2), "LEVE", "RUA", 3.9, 1510, 4, 1, ["TORNOZELO"], 0],
+    [10, prevista(2, 1), "LEVE", "RUA", 4, 1540, 4, 1, ["TORNOZELO"], 0],
+    [11, prevista(2, 2), "LEVE", "ESTEIRA", 3.2, 1200, 3, 0, [], 0],
+    [13, prevista(2, 3), "LEVE", "RUA", 4.7, 1805, 5, 2, ["TORNOZELO"], 2],
+    [17, prevista(3, 1), "LEVE", "RUA", 4.9, 1830, 4, 1, ["TORNOZELO"], 1],
+    [18, prevista(3, 2), "LEVE", "RUA", 4.8, 1800, 5, 1, ["TORNOZELO"], 1],
+    [20, prevista(3, 3), "LONGO", "RUA", 5.5, 2145, 6, 4, ["TORNOZELO"], null],
   ];
   alvo.planosCorrida = [plano];
   alvo.corridas = feitas.filter(([n]) => dia(n) <= hoje).map(([n, previstaId, tipo, local, distanciaKm, duracaoSeg,
     esforco, dorNivel, dorLocais, dorDiaSeguinte]) => ({
     id: id(), previstaId, data: dia(n), tipo, local, distanciaKm, duracaoSeg, esforco, dorNivel, dorLocais,
-    dorOutroLocal: null, dorDiaSeguinte: n < 15 ? dorDiaSeguinte : null,
-    observacao: n === 15 ? "Senti o tornozelo na descida da ponte." : null,
+    dorOutroLocal: null, dorDiaSeguinte: n < 20 ? dorDiaSeguinte : null,
+    observacao: n === 20 ? "Senti o tornozelo na descida da ponte." : null,
   }));
 }
 
