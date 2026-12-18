@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg">
-  <!-- Ícones do app. Uso: <svg class="icon"><use href="img/icons.svg#i-nome"/>  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15.5" cy="4.5" r="2"/><path d="M13.5 8.5L11 13.5l3 2.5-1 4.5M11 13.5L9 17.5H5M8.5 10.5l5-2 2.5 2.5h2.5"/></symbol>
-</svg> -->
+  <!-- Ícones do app. Uso: <svg class="icon"><use href="img/icons.svg#i-nome"/></svg> -->
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>

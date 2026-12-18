@@ -297,6 +297,36 @@ class TreinoProfessoraTest extends TesteDeIntegracao {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void exercicioPorTempoTemAFaixaEmSegundosESemSobra() throws Exception {
+        Long prancha = exercicioRepository.save(new Exercicio("Prancha", "Abdômen", false, true)).getId();
+        Rotina rotina = rotinaVazia(TipoDivisao.SEQUENCIA);
+        String comPrancha = """
+                {"nome": "Core", "exercicios": [
+                  {"exercicioId": %d, "series": [{"tipo": "TRABALHO", "repsMin": 60, "repsMax": 120, "sobraAlvo": 2}]}
+                ]}
+                """.formatted(prancha);
+
+        Long id = criarTreino(rotina.getId(), comPrancha).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString().replaceAll("\\D", "").transform(Long::valueOf);
+        // A sobra é contada em repetições: num exercício por tempo ela não se aplica
+        assertThat(jdbc.queryForObject("select sobra_alvo from serie_prevista where reps_max = 120", Integer.class))
+                .isNull();
+
+        mvc.perform(get("/api/aluno/treinos/{id}/execucao", id).with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.exercicios[0].porTempo").value(true))
+                .andExpect(jsonPath("$.exercicios[0].series[0].repsMax").value(120));
+
+        // 120 "repetições" num exercício que não é por tempo é engano de digitação
+        criarTreino(rotina.getId(), comPrancha.replace("\"exercicioId\": " + prancha, "\"exercicioId\": " + legPress))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("As repetições vão de 1 a 100 (Leg press). "
+                        + "Se ele é feito por tempo, marque isso no exercício do catálogo."));
+        criarTreino(rotina.getId(), comPrancha.replace("\"repsMax\": 120", "\"repsMax\": 601"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("O tempo vai de 1 a 600 segundos."));
+    }
+
     private Rotina rotinaVazia(TipoDivisao divisao) {
         return rotinaRepository.save(new Rotina(aluno, professora, "Rotina nova", Objetivo.HIPERTROFIA,
                 Dificuldade.INICIANTE, divisao, 3, null, HOJE));

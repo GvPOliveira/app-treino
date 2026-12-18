@@ -14,9 +14,13 @@ public record NovoExercicioRequest(
 
         // Boolean (e não boolean): no Jackson 3, um primitivo que falta no JSON é recusado.
         // Assim o campo é opcional, e ausente vira false no construtor abaixo.
-        Boolean cargaPorHalter) {
+        Boolean cargaPorHalter,
+
+        /* Medido em tempo (prancha, equilíbrio): as séries são em segundos. Opcional, como o de cima. */
+        Boolean porTempo) {
 
     public NovoExercicioRequest {
         cargaPorHalter = Boolean.TRUE.equals(cargaPorHalter);
+        porTempo = Boolean.TRUE.equals(porTempo);
     }
 }

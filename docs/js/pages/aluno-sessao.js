@@ -43,26 +43,40 @@ function renderSerie(ex, s, nova = false) {
   li.classList.add(s.tipo === "AQUECIMENTO" ? "set-row--warmup" : "set-row--work");
   if (nova) li.dataset.seriePrevistaId = s.seriePrevistaId;
   else li.dataset.serieId = s.id;
-  const previsto = s.previstoCarga != null
-    ? `${faixa(s.previstoRepsMin, s.previstoRepsMax)} × ${num(s.previstoCarga)}`
-    : faixa(s.previstoRepsMin, s.previstoRepsMax);
+  const unidadeDaCarga = ex.cargaPorHalter ? "kg/halter" : "kg";
+  const faixaPrevista = faixa(s.previstoRepsMin, s.previstoRepsMax);
+  let previsto;
+  let unidade;
+  if (ex.porTempo) {
+    // "30–45 s" e, com carga, "× 10 kg"
+    previsto = `${faixaPrevista} s`;
+    unidade = s.previstoCarga != null ? `× ${num(s.previstoCarga)} ${unidadeDaCarga}` : "";
+  } else {
+    previsto = s.previstoCarga != null ? `${faixaPrevista} × ${num(s.previstoCarga)}` : faixaPrevista;
+    unidade = s.previstoCarga != null ? unidadeDaCarga : "reps";
+  }
   fill(li, {
     ordem: s.ordem,
     tipo: s.tipo === "AQUECIMENTO" ? "Aquec." : "Trab.",
     previsto,
-    unidade: s.previstoCarga != null ? (ex.cargaPorHalter ? "kg/halter" : "kg") : "reps",
+    unidade,
     cargaLabel: ex.cargaPorHalter ? "Kg por halter" : "Kg",
   });
   ligarLabels(li, "serie");
   const carga = li.querySelector('[data-input="carga"]');
   const reps = li.querySelector('[data-input="reps"]');
+  if (ex.porTempo) {
+    li.querySelector('[data-for="reps"]').textContent = "Seg";
+    reps.max = "600";
+  }
   if (nova) {
-    reps.placeholder = faixa(s.previstoRepsMin, s.previstoRepsMax);
+    reps.placeholder = faixaPrevista;
   } else {
     carga.value = num(s.carga);
     reps.value = s.reps;
   }
-  if (s.previstoSobraAlvo == null && s.sobra == null) {
+  // A sobra é contada em repetições: num exercício por tempo, não tem
+  if (ex.porTempo || (s.previstoSobraAlvo == null && s.sobra == null)) {
     li.querySelector('[data-role="sobra"]').remove();
     li.querySelector(".set-row__inputs").classList.add("set-row__inputs--two");
   } else if (s.sobra != null) {
@@ -208,11 +222,13 @@ function ligarEventos(form) {
   form.addEventListener("submit", salvar);
 }
 
-// Série acrescentada: a carga já vem com a prevista (a mais comum), e o cursor vai pras repetições
+// Série acrescentada: a carga já vem com a prevista (a mais comum), e o cursor vai pras repetições.
+// Num exercício por tempo sem carga prevista (prancha), a carga é 0.
 function preencherComOPrevisto(li) {
-  const s = naoFeitas().get(Number(li.dataset.seriePrevistaId))?.s;
+  const { ex, s } = naoFeitas().get(Number(li.dataset.seriePrevistaId)) ?? {};
   const carga = li.querySelector('[data-input="carga"]');
-  if (s?.previstoCarga != null && carga.value === "") carga.value = num(s.previstoCarga);
+  const sugerida = s?.previstoCarga ?? (ex?.porTempo ? 0 : null);
+  if (sugerida != null && carga.value === "") carga.value = num(sugerida);
   li.querySelector('[data-input="reps"]').focus();
 }
 

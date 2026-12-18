@@ -2,6 +2,7 @@ package io.github.gvpoliveira.apptreino.service;
 
 import io.github.gvpoliveira.apptreino.dto.ExercicioCatalogoResponse;
 import io.github.gvpoliveira.apptreino.dto.NovoExercicioRequest;
+import io.github.gvpoliveira.apptreino.exception.RecursoNaoEncontradoException;
 import io.github.gvpoliveira.apptreino.exception.RegraDeNegocioException;
 import io.github.gvpoliveira.apptreino.model.Exercicio;
 import io.github.gvpoliveira.apptreino.repository.ExercicioRepository;
@@ -33,7 +34,24 @@ public class CatalogoService {
         if (exercicioRepository.existsByNomeIgnoreCase(nome)) {
             throw new RegraDeNegocioException("Já existe um exercício com esse nome no catálogo.");
         }
-        Exercicio exercicio = new Exercicio(nome, dados.grupoMuscular().strip(), dados.cargaPorHalter());
+        Exercicio exercicio = new Exercicio(nome, dados.grupoMuscular().strip(), dados.cargaPorHalter(),
+                dados.porTempo());
         return ExercicioCatalogoResponse.de(exercicioRepository.save(exercicio));
+    }
+
+    /**
+     * Corrige um exercício do catálogo (nome, grupo, "por halter", "por tempo"). O catálogo é um só
+     * pra todas as professoras, e a mudança vale também pros treinos já registrados com ele.
+     */
+    @Transactional
+    public ExercicioCatalogoResponse editar(Long id, NovoExercicioRequest dados) {
+        Exercicio exercicio = exercicioRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Exercício não encontrado."));
+        String nome = dados.nome().strip();
+        if (exercicioRepository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
+            throw new RegraDeNegocioException("Já existe um exercício com esse nome no catálogo.");
+        }
+        exercicio.editar(nome, dados.grupoMuscular().strip(), dados.cargaPorHalter(), dados.porTempo());
+        return ExercicioCatalogoResponse.de(exercicio);
     }
 }

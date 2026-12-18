@@ -59,6 +59,7 @@ function descreverSeries(ex) {
     ? `${e(aq, "de aquecimento", "de aquecimento")} e ${tr} de trabalho`
     : `${e(tr, "série", "séries")} de trabalho`;
   if (ex.cargaPorHalter) texto += ", carga por halter";
+  if (ex.porTempo) texto += ", por tempo";
   return texto;
 }
 
@@ -71,11 +72,21 @@ function textoUltimaVez(ex) {
   const u = ex.ultimaExecucao;
   if (!u) return "";
   const kg = `${num(u.carga)} kg${ex.cargaPorHalter ? " por halter" : ""}`;
+  if (ex.porTempo) {
+    // Ex.: "Na última vez (ontem), você aguentou 45 s, 50 s e 1 min."
+    const tempos = juntar(u.reps.map(duracao));
+    return u.carga > 0
+      ? `Na última vez (${quando(u.data)}), você fez ${kg}: ${tempos}.`
+      : `Na última vez (${quando(u.data)}), você aguentou ${tempos}.`;
+  }
   // Ex.: "Na última vez (ontem), você fez 22 kg por halter: 12, 12 e 10 repetições."
   return `Na última vez (${quando(u.data)}), você fez ${kg}: ${juntar(u.reps.map(String))} repetições.`;
 }
 
 const faixa = (s) => (s.repsMin === s.repsMax ? `${s.repsMin}` : `${s.repsMin}–${s.repsMax}`);
+
+// Exercício por tempo sem carga prevista (prancha): o que conta é o tempo, e a carga é zero
+const soTempo = (ex, s) => ex.porTempo && s.carga == null;
 
 // ---------- Exercícios e séries ----------
 
@@ -84,12 +95,14 @@ function renderSerie(ex, s) {
   li.classList.add(s.tipo === "AQUECIMENTO" ? "set-row--warmup" : "set-row--work");
   li.dataset.serieId = s.id;
 
+  const unidadeDaCarga = ex.cargaPorHalter ? "kg/halter" : "kg";
   fill(li, {
     ordem: s.ordem,
     tipo: s.tipo === "AQUECIMENTO" ? "Aquec." : "Trab.",
-    previsto: `${faixa(s)} × ${num(s.carga)}`,
-    unidade: ex.cargaPorHalter ? "kg/halter" : "kg",
-    sobraAlvo: s.sobraAlvo != null ? `sobrando ${s.sobraAlvo}` : "",
+    // Por tempo: "30–45 s" (e "× 10 kg", se tiver carga). Senão: "8–10 × 40 kg"
+    previsto: ex.porTempo ? `${faixa(s)} s` : `${faixa(s)} × ${num(s.carga)}`,
+    unidade: ex.porTempo ? (s.carga != null ? `× ${num(s.carga)} ${unidadeDaCarga}` : "") : unidadeDaCarga,
+    sobraAlvo: s.sobraAlvo != null && !ex.porTempo ? `sobrando ${s.sobraAlvo}` : "",
     cargaLabel: ex.cargaPorHalter ? "Kg por halter" : "Kg",
   });
 
@@ -98,11 +111,17 @@ function renderSerie(ex, s) {
   const sobra = li.querySelector('[data-input="sobra"]');
   const feita = li.querySelector('[data-input="feita"]');
 
-  carga.placeholder = num(s.carga);
+  // Sem carga prevista num exercício por tempo, a carga sugerida é 0: marcar a série já basta
+  carga.placeholder = num(soTempo(ex, s) ? 0 : s.carga);
   reps.placeholder = String(s.repsMax);
   feita.setAttribute("aria-label", `Série ${s.ordem} feita`);
+  if (ex.porTempo) {
+    reps.previousElementSibling.textContent = "Seg";
+    reps.max = "600";
+  }
 
-  if (s.sobraAlvo == null) {
+  // A sobra é contada em repetições: num exercício por tempo, não tem
+  if (s.sobraAlvo == null || ex.porTempo) {
     li.querySelector('[data-role="sobra"]').remove();
     li.querySelector(".set-row__inputs").classList.add("set-row__inputs--two");
   } else {
@@ -141,6 +160,13 @@ function renderExercicio(ex) {
   });
   if (ex.observacao) card.querySelector('[data-role="recado"]').classList.remove("is-hidden");
   if (ex.ultimaExecucao) card.querySelector('[data-role="ultima"]').classList.remove("is-hidden");
+  // Por tempo, sem carga: o progresso é aguentar mais tempo, não subir carga
+  if (aumentaOTempo(ex)) {
+    card.querySelector('[data-role="badge-pode-subir"]').textContent = "Pode aumentar o tempo hoje";
+    card.querySelector('[data-role="badge-subir"]').textContent = "Hora de aumentar o tempo";
+    card.querySelector('[data-role="callout-pode-subir"] strong').textContent = "Pode aumentar o tempo hoje";
+    card.querySelector('[data-role="callout-subir"] strong').textContent = "Hora de aumentar o tempo";
+  }
   // Vem do backend (só o aluno recebe): na última vez bateu o máximo da faixa em todas as séries de trabalho
   if (ex.ultimaExecucao?.podeSubirCarga) {
     card.querySelector('[data-role="badge-pode-subir"]').classList.remove("is-hidden");
@@ -150,6 +176,9 @@ function renderExercicio(ex) {
   card.querySelector(".set-list").append(...ex.series.map((s) => renderSerie(ex, s)));
   return card;
 }
+
+// Por tempo e sem carga nas séries de trabalho: o próximo passo é mais tempo, não mais carga
+const aumentaOTempo = (ex) => ex.porTempo && ex.series.filter((s) => s.tipo === "TRABALHO").every((s) => s.carga == null);
 
 // Lê o que está digitado numa série (ou o sugerido, se estiver vazio)
 function valoresDaSerie(li) {
@@ -182,7 +211,10 @@ function atualizarExercicio(card, ex) {
   const meta = card.querySelector(".exercise__meta");
   if (concluido) {
     const maior = Math.max(...valores.map((v) => v.carga ?? 0));
-    meta.textContent = `${e(feitas, "série feita", "séries feitas")}, até ${num(maior)} kg${ex.cargaPorHalter ? " por halter" : ""}`;
+    const maisTempo = Math.max(...valores.map((v) => v.reps ?? 0));
+    meta.textContent = aumentaOTempo(ex)
+      ? `${e(feitas, "série feita", "séries feitas")}, até ${duracao(maisTempo)}`
+      : `${e(feitas, "série feita", "séries feitas")}, até ${num(maior)} kg${ex.cargaPorHalter ? " por halter" : ""}`;
   } else if (feitas > 0) {
     meta.textContent = `${feitas} de ${ex.series.length} séries feitas`;
   } else {
@@ -203,7 +235,11 @@ function atualizarExercicio(card, ex) {
   card.querySelector('[data-role="callout-subir"]').classList.toggle("is-hidden", !subir);
   if (subir) {
     const reps = trabalho[0].s.repsMax;
-    fill(card, { subirTexto: `Você fez ${reps} repetições ou mais, o máximo da faixa, em todas as séries de trabalho. Na próxima vez, suba a carga.` });
+    fill(card, {
+      subirTexto: aumentaOTempo(ex)
+        ? `Você aguentou ${duracao(reps)} ou mais, o máximo da faixa, em todas as séries de trabalho. Na próxima vez, tente aguentar mais.`
+        : `Você fez ${ex.porTempo ? duracao(reps) : `${reps} repetições`} ou mais, o máximo da faixa, em todas as séries de trabalho. Na próxima vez, suba a carga.`,
+    });
   }
   return concluido;
 }

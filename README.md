@@ -27,7 +27,8 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 - Corrida do aluno: a professora monta o plano por semanas (tipo, tempo ou distância, pace e descrição de cada corrida), do zero ou a partir do modelo "volta aos 10 km em 8 semanas", e vê a mesma página de corrida do aluno
 - Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
 - Rotina: os treinos, com o próximo do aluno e quando cada um foi feito
-- Montar treino: exercícios do catálogo, séries (aquecimento ou trabalho, faixa de repetições, carga e sobra), descanso e observação; dá pra criar exercício novo no catálogo
+- Montar treino: exercícios do catálogo, séries (aquecimento ou trabalho, faixa de repetições, carga e sobra), descanso e observação; dá pra criar exercício novo no catálogo e corrigir um que já existe (nome, grupo, carga por halter, por tempo)
+- Exercício por tempo (prancha, equilíbrio): a faixa e o registro são em segundos, e a evolução mostra o tempo
 
 **Aluno** (`docs/aluno/`)
 

@@ -60,7 +60,8 @@
             <select class="input" id="dia-semana" name="diaSemana"></select>
           </div>
           <p class="sets-legend">
-            Reps é a faixa de repetições (mínimo e máximo). Sobra é quantas repetições
+            Reps é a faixa de repetições (mínimo e máximo); num exercício por tempo, como a
+            prancha, a faixa é em segundos. Sobra é quantas repetições
             devem sobrar no fim da série; é opcional. Toque no selo
             <strong>Aquec.</strong> ou <strong>Trab.</strong> de uma série para trocar o tipo.
           </p>
@@ -106,6 +107,10 @@
             <div class="field choice">
               <input class="sr-only" type="checkbox" id="novo-halter" name="cargaPorHalter">
               <label for="novo-halter">Carga anotada por halter</label>
+            </div>
+            <div class="field choice">
+              <input class="sr-only" type="checkbox" id="novo-tempo" name="porTempo">
+              <label for="novo-tempo">Feito por tempo (segundos)</label>
             </div>
             <p class="form-error is-hidden" id="erro-novo" role="alert"></p>
             <div class="card__actions">
@@ -191,6 +196,7 @@
         <div>
           <h2 class="exercise__name" data-field="nome"></h2>
           <p class="exercise__meta" data-field="meta"></p>
+          <button type="button" class="btn-text exercise__editar" data-acao="editar-exercicio">Editar exercício</button>
         </div>
         <div class="exercise__actions">
           <button type="button" class="icon-btn" data-acao="subir" aria-label="Mover para cima"><svg class="icon"><use href="../img/icons.svg#i-up"/></svg></button>
@@ -228,6 +234,35 @@
         </div>
       </div>
     </section>
+  </template>
+
+  <!-- Correção do exercício no catálogo (nome, grupo, por halter, por tempo). Fica dentro do
+       formulário do treino: por isso é um bloco com botões, e não um <form>. -->
+  <template id="tpl-editar-exercicio">
+    <div class="editar-exercicio">
+      <p class="list-item__meta">Vale para todos os treinos com este exercício, inclusive os já registrados.</p>
+      <div class="field">
+        <label class="field__label field__label--sm" data-for="nome">Nome do exercício</label>
+        <input class="input" type="text" maxlength="100" data-campo="nome">
+      </div>
+      <div class="field">
+        <label class="field__label field__label--sm" data-for="grupoMuscular">Grupo muscular</label>
+        <input class="input" type="text" maxlength="50" list="grupos-existentes" data-campo="grupoMuscular">
+      </div>
+      <div class="field choice">
+        <input class="sr-only" type="checkbox" data-campo="cargaPorHalter">
+        <label data-for="cargaPorHalter">Carga anotada por halter</label>
+      </div>
+      <div class="field choice">
+        <input class="sr-only" type="checkbox" data-campo="porTempo">
+        <label data-for="porTempo">Feito por tempo (segundos)</label>
+      </div>
+      <p class="form-error is-hidden" data-role="erro-edicao" role="alert"></p>
+      <div class="card__actions">
+        <button class="btn btn--soft btn--sm" type="button" data-acao="salvar-exercicio">Salvar exercício</button>
+        <button class="btn-text" type="button" data-acao="cancelar-edicao">Cancelar</button>
+      </div>
+    </div>
   </template>
 
   <template id="tpl-serie">

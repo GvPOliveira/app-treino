@@ -205,4 +205,10 @@ public class ProfessoraController {
     public ExercicioCatalogoResponse criarExercicio(@RequestBody @Valid NovoExercicioRequest dados) {
         return catalogoService.criar(dados);
     }
+
+    @PutMapping("/exercicios/{id}")
+    public ExercicioCatalogoResponse editarExercicio(@PathVariable Long id,
+                                                     @RequestBody @Valid NovoExercicioRequest dados) {
+        return catalogoService.editar(id, dados);
+    }
 }

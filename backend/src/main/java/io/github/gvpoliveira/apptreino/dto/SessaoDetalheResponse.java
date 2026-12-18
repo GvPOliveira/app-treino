@@ -28,7 +28,8 @@ public record SessaoDetalheResponse(
      * As séries feitas de um exercício do catálogo e as que ficaram sem marcar. Os exercícios vêm na
      * ordem em que foram registrados; os que o aluno pulou inteiros vêm no fim, com {@code series} vazia.
      */
-    public record Exercicio(String nome, boolean cargaPorHalter, List<Serie> series, List<SerieNaoFeita> naoFeitas) {
+    public record Exercicio(String nome, boolean cargaPorHalter, boolean porTempo, List<Serie> series,
+                            List<SerieNaoFeita> naoFeitas) {
     }
 
     /**

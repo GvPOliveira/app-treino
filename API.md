@@ -108,6 +108,7 @@ O treino pronto para executar, com a última execução de cada exercício.
       "nome": "Crucifixo com halteres",
       "grupoMuscular": "Peito",
       "cargaPorHalter": true,
+      "porTempo": false,
       "descansoSegundos": 60,
       "observacao": "Desce em 3 segundos",
       "ultimaExecucao": { "data": "2026-12-05", "carga": 12, "reps": [12, 11, 10], "podeSubirCarga": false },
@@ -392,6 +393,7 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
       "id": 1004,
       "nome": "Supino reto com barra",
       "cargaPorHalter": false,
+      "porTempo": false,
       "semCarga": false,
       "treino": { "id": 2, "letra": "B", "nome": "Treino B: peito e tríceps" },
       "repsMin": 8,
@@ -406,7 +408,7 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
     }
   ],
   "atencao": {
-    "estagnados": [{ "exercicioId": 1007, "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "semCarga": false, "treinos": 7, "carga": 12, "reps": 10 }],
+    "estagnados": [{ "exercicioId": 1007, "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "porTempo": false, "semCarga": false, "treinos": 7, "carga": 12, "reps": 10 }],
     "abaixoDaFaixa": [{ "exercicioId": 1012, "exercicio": "Tríceps na polia com corda", "vezes": 6, "treinos": 7, "mediaReps": 9.4, "repsMin": 10, "repsMax": 12 }],
     "dores": [{ "data": "2026-11-09", "treinoLetra": "B", "treinoNome": "Treino B: peito e tríceps", "nivel": 4, "locais": ["TORNOZELO"], "outroLocal": null }]
   },
@@ -712,11 +714,17 @@ Responde `204`. Um treino que o aluno já fez faz parte do histórico e não pod
 O catálogo, ordenado por grupo muscular e nome. Ele é compartilhado: o que a professora cria fica disponível em todos os treinos.
 
 ```json
-[{ "id": 1, "nome": "Supino reto com barra", "grupoMuscular": "Peito", "cargaPorHalter": false }]
+[{ "id": 1, "nome": "Supino reto com barra", "grupoMuscular": "Peito", "cargaPorHalter": false, "porTempo": false }]
 ```
 
 `cargaPorHalter`: a carga é anotada por halter (o aluno vê "Kg/halter").
 
+`porTempo`: o exercício é medido em tempo (prancha, equilíbrio). As séries guardam **segundos** nos campos de repetições: `repsMin`/`repsMax` da série prevista e `reps` da série feita. A faixa vai até 600 s (nos outros exercícios, as repetições vão até 100) e não tem `sobraAlvo`. A evolução e o "pode subir" funcionam igual: mais segundos é evoluir. O campo aparece também na execução do treino, no histórico e nas estatísticas.
+
 ### `POST /api/professor/exercicios`
 
-`{ "nome": "Elevação pélvica unilateral", "grupoMuscular": "Glúteos", "cargaPorHalter": false }`. Responde `201` com o exercício criado. Nome repetido (sem diferenciar maiúsculas) responde `400`.
+`{ "nome": "Elevação pélvica unilateral", "grupoMuscular": "Glúteos", "cargaPorHalter": false, "porTempo": false }`. Responde `201` com o exercício criado. Nome repetido (sem diferenciar maiúsculas) responde `400`. `cargaPorHalter` e `porTempo` são opcionais (ausentes, `false`).
+
+### `PUT /api/professor/exercicios/{id}`
+
+Corrige um exercício do catálogo, com o mesmo corpo do `POST`. Responde `200` com o exercício. A mudança vale para todos os treinos com ele, inclusive os já registrados: marcar `porTempo` faz os números já anotados aparecerem como segundos. Nome de outro exercício responde `400`; exercício que não existe, `404`.

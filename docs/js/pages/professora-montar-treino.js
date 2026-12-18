@@ -18,11 +18,12 @@ const rotinaDoEndereco = paramNumero("rotina");
 const conteudo = $("#conteudo");
 
 let rotina;          // { id, nome, tipoDivisao, aluno, diasOcupados }
-let catalogo = [];   // [{ id, nome, grupoMuscular, cargaPorHalter }]
+let catalogo = [];   // [{ id, nome, grupoMuscular, cargaPorHalter, porTempo }]
 let exercicios = []; // o treino sendo montado
 let cardios = [];    // o cardio do treino: [{ momento, tipo, minutos, velocidadeKmh, ... }]
 let alterado = false;
 let saindo = false;
+let editandoExercicio = null; // índice do exercício com a edição do catálogo aberta
 
 // ---------- Rascunho ----------
 // Enquanto ela monta, o treino fica guardado no próprio navegador (localStorage), um
@@ -212,9 +213,11 @@ function corpoDosCardios() {
 
 // ---------- Exercícios ----------
 
-const metaDoExercicio = (ex) => `${ex.grupoMuscular}${ex.cargaPorHalter ? ", carga por halter" : ""}`;
+const metaDoExercicio = (ex) =>
+  `${ex.grupoMuscular}${ex.cargaPorHalter ? ", carga por halter" : ""}${ex.porTempo ? ", por tempo (segundos)" : ""}`;
 
-function renderSerie(s, j, nomeExercicio, sozinha) {
+function renderSerie(s, j, ex, sozinha) {
+  const nomeExercicio = ex.nome;
   const tr = fromTemplate("tpl-serie");
   const tipo = TIPOS[s.tipo];
   const n = j + 1;
@@ -227,12 +230,23 @@ function renderSerie(s, j, nomeExercicio, sozinha) {
   botaoTipo.append(String(n), small);
   botaoTipo.setAttribute("aria-label", `Série ${n}, ${tipo.longo}. Toque para trocar o tipo`);
 
-  const campos = {
-    repsMin: `Mínimo de repetições da série ${n}`,
-    repsMax: `Máximo de repetições da série ${n}`,
-    carga: `Carga da série ${n} em kg (opcional)`,
-    sobraAlvo: `Repetições sobrando na série ${n} (opcional)`,
-  };
+  // Por tempo: a faixa é em segundos (até 600) e não tem sobra, que é contada em repetições
+  const campos = ex.porTempo
+    ? {
+      repsMin: `Mínimo de segundos da série ${n}`,
+      repsMax: `Máximo de segundos da série ${n}`,
+      carga: `Carga da série ${n} em kg (opcional)`,
+    }
+    : {
+      repsMin: `Mínimo de repetições da série ${n}`,
+      repsMax: `Máximo de repetições da série ${n}`,
+      carga: `Carga da série ${n} em kg (opcional)`,
+      sobraAlvo: `Repetições sobrando na série ${n} (opcional)`,
+    };
+  if (ex.porTempo) {
+    tr.querySelector('[data-input="sobraAlvo"]').closest("td").remove();
+    for (const campo of ["repsMin", "repsMax"]) tr.querySelector(`[data-input="${campo}"]`).max = "600";
+  }
   for (const [campo, rotulo] of Object.entries(campos)) {
     const input = tr.querySelector(`[data-input="${campo}"]`);
     input.value = s[campo] ?? "";
@@ -255,6 +269,14 @@ function renderExercicio(item, i) {
     meta: metaDoExercicio(ex),
     colunaCarga: ex.cargaPorHalter ? "Kg/halter" : "Carga",
   });
+  if (ex.porTempo) {
+    card.querySelector(".sets th.col-range").textContent = "Seg";
+    card.querySelector(".sets th.col-rir").remove();
+  }
+  if (editandoExercicio === i) {
+    card.querySelector(".exercise__head").after(renderEdicaoDoExercicio(ex, i));
+    card.querySelector('[data-acao="editar-exercicio"]').classList.add("is-hidden");
+  }
 
   const acoes = {
     subir: [`Mover ${ex.nome} para cima`, i === 0],
@@ -268,7 +290,7 @@ function renderExercicio(item, i) {
   }
 
   const tbody = card.querySelector('[data-role="series"]');
-  item.series.forEach((s, j) => tbody.append(renderSerie(s, j, ex.nome, item.series.length === 1)));
+  item.series.forEach((s, j) => tbody.append(renderSerie(s, j, ex, item.series.length === 1)));
 
   preencherDescansos(card.querySelector('[data-input="descansoSegundos"]'), item.descansoSegundos);
 
@@ -280,6 +302,60 @@ function renderExercicio(item, i) {
     card.querySelector(`[data-for="${rotulo}"]`).htmlFor = input.id;
   }
   return card;
+}
+
+// ---------- Editar o exercício no catálogo ----------
+
+function renderEdicaoDoExercicio(ex, i) {
+  const bloco = fromTemplate("tpl-editar-exercicio");
+  for (const input of bloco.querySelectorAll("[data-campo]")) {
+    const campo = input.dataset.campo;
+    input.id = `edicao-${campo}-${i}`;
+    bloco.querySelector(`[data-for="${campo}"]`).htmlFor = input.id;
+    if (input.type === "checkbox") input.checked = !!ex[campo];
+    else input.value = ex[campo];
+  }
+  return bloco;
+}
+
+// A mudança vale na hora, pra todos os treinos: o catálogo é um só. No treino que está sendo montado,
+// os cards desse exercício passam a usar o exercício novo (ex.: a faixa vira segundos).
+async function salvarExercicio(card, i) {
+  const item = exercicios[i];
+  const campo = (nome) => card.querySelector(`[data-campo="${nome}"]`);
+  const erro = card.querySelector('[data-role="erro-edicao"]');
+  const dados = {
+    nome: campo("nome").value.trim(),
+    grupoMuscular: campo("grupoMuscular").value.trim(),
+    cargaPorHalter: campo("cargaPorHalter").checked,
+    porTempo: campo("porTempo").checked,
+  };
+  if (!dados.nome || !dados.grupoMuscular) {
+    erro.textContent = "Preencha o nome e o grupo muscular.";
+    erro.classList.remove("is-hidden");
+    return;
+  }
+  const botao = card.querySelector('[data-acao="salvar-exercicio"]');
+  botao.disabled = true;
+  try {
+    const atualizado = await api.put(`/professor/exercicios/${item.exercicio.id}`, dados);
+    const mudouAMedida = atualizado.porTempo !== item.exercicio.porTempo;
+    catalogo = catalogo.map((ex) => (ex.id === atualizado.id ? atualizado : ex));
+    for (const outro of exercicios) {
+      if (outro.exercicio.id === atualizado.id) outro.exercicio = atualizado;
+    }
+    editandoExercicio = null;
+    renderExercicios({ indice: i, seletor: '[data-acao="editar-exercicio"]' });
+    renderCatalogo();
+    guardarRascunho();
+    toast(mudouAMedida
+      ? `${atualizado.nome} agora é por ${atualizado.porTempo ? "tempo" : "repetições"}: confira a faixa das séries.`
+      : `${atualizado.nome} salvo.`);
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.classList.remove("is-hidden");
+    botao.disabled = false;
+  }
 }
 
 // Descanso numa lista de opções em vez de um número solto: com o campo livre em segundos,
@@ -336,8 +412,22 @@ function aoClicar(ev) {
   const i = Number(card.dataset.indice);
   const item = exercicios[i];
   const j = Number(botao.closest("[data-serie]")?.dataset.serie);
+  // Mexer na ordem ou na lista com a edição aberta: ela fecharia em outro card. Fecha antes.
+  if (["subir", "descer", "remover-exercicio"].includes(botao.dataset.acao)) editandoExercicio = null;
 
   switch (botao.dataset.acao) {
+    // Editar o exercício no catálogo não muda o treino: não conta como alteração (sem mudou())
+    case "editar-exercicio":
+      editandoExercicio = i;
+      renderExercicios({ indice: i, seletor: '[data-campo="nome"]' });
+      return;
+    case "cancelar-edicao":
+      editandoExercicio = null;
+      renderExercicios({ indice: i, seletor: '[data-acao="editar-exercicio"]' });
+      return;
+    case "salvar-exercicio":
+      salvarExercicio(card, i);
+      return;
     case "subir":
       [exercicios[i - 1], exercicios[i]] = [exercicios[i], exercicios[i - 1]];
       renderExercicios({ indice: i - 1, seletor: '[data-acao="subir"]' });
@@ -453,6 +543,7 @@ async function criarExercicio(ev) {
     nome: form.nome.value.trim(),
     grupoMuscular: form.grupoMuscular.value.trim(),
     cargaPorHalter: form.cargaPorHalter.checked,
+    porTempo: form.porTempo.checked,
   };
   if (!dados.nome || !dados.grupoMuscular) {
     erro.textContent = "Preencha o nome e o grupo muscular.";
@@ -495,10 +586,14 @@ function corpoDoTreino() {
     const nomeEx = item.exercicio.nome;
     const series = [];
     for (const s of item.series) {
-      if (s.repsMin == null || s.repsMax == null) return { erro: `Preencha as repetições de todas as séries de ${nomeEx}.` };
+      if (s.repsMin == null || s.repsMax == null) {
+        return { erro: `Preencha ${item.exercicio.porTempo ? "o tempo" : "as repetições"} de todas as séries de ${nomeEx}.` };
+      }
       const carga = parseNum(s.carga);
       if (String(s.carga).trim() !== "" && carga == null) return { erro: `A carga de ${nomeEx} não é um número.` };
-      series.push({ id: s.id ?? null, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga, sobraAlvo: s.sobraAlvo });
+      // Por tempo não tem sobra (o campo nem aparece); uma sobra antiga não vai junto
+      const sobraAlvo = item.exercicio.porTempo ? null : s.sobraAlvo;
+      series.push({ id: s.id ?? null, tipo: s.tipo, repsMin: s.repsMin, repsMax: s.repsMax, carga, sobraAlvo });
     }
     lista.push({
       id: item.id ?? null,

@@ -1712,6 +1712,26 @@ details > .rest-timer {
   color: var(--text-soft);
 }
 
+/* Editar o exercício no catálogo, dentro do card do treino */
+.exercise__editar {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.editar-exercicio {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 14px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.editar-exercicio .card__actions {
+  margin-top: 0;
+}
+
 
 /* ---------- 14. Login ---------- */
 

@@ -136,9 +136,11 @@ export function linha(container, pontos, { unidade = "", rotulo = "", formatar =
  *
  * pontos: [{ data: Date, carga, reps, dica, recorde }]
  * semCarga: só o painel das repetições. alturaCarga e alturaReps: a altura de cada painel, em px.
+ * porTempo: exercício medido em tempo (prancha): o painel de baixo é o tempo, em segundos (o nome do
+ *   painel diz a unidade; o número na coluna fica sem ela, pra caber).
  */
 export function progressao(container, pontos, {
-  semCarga = false, repsMin, repsMax, unidade = "kg", rotulo = "", alturaCarga: carga = 110, alturaReps: reps = 72,
+  semCarga = false, porTempo = false, repsMin, repsMax, unidade = "kg", rotulo = "", alturaCarga: carga = 110, alturaReps: reps = 72,
 } = {}) {
   const m = { esq: 34, dir: 52, base: 22 };
   const alturaCarga = semCarga ? 0 : carga;
@@ -182,7 +184,7 @@ export function progressao(container, pontos, {
   }
 
   // --- Repetições ---
-  q.desenho.append(svg("text", { class: "chart__panel", x: 0, y: topoReps - 10 }, "Repetições"));
+  q.desenho.append(svg("text", { class: "chart__panel", x: 0, y: topoReps - 10 }, porTempo ? "Tempo (s)" : "Repetições"));
   const maxReps = Math.max(1, ...pontos.map((p) => p.reps), repsMax ?? 0);
   const passoReps = passoRedondo(maxReps / 2);
   const topo = Math.ceil(maxReps / passoReps) * passoReps;

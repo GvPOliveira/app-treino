@@ -53,7 +53,8 @@ public class ExecucaoTreinoService {
                 .toList();
 
         return new ExercicioDoTreino(exercicioTreino.getId(), exercicioTreino.getOrdem(), exercicio.getNome(),
-                exercicio.getGrupoMuscular(), exercicio.isCargaPorHalter(), exercicioTreino.getDescansoSegundos(),
+                exercicio.getGrupoMuscular(), exercicio.isCargaPorHalter(), exercicio.isPorTempo(),
+                exercicioTreino.getDescansoSegundos(),
                 exercicioTreino.getObservacao(), ultimaExecucao(alunoId, exercicio), series);
     }
 
