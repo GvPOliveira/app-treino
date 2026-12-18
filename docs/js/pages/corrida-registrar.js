@@ -10,7 +10,7 @@ import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
 import { $, $$, fromTemplate, fill, num, parseNum, dataCurta, paramNumero, showError } from "../ui.js";
-import { TIPOS_CORRIDA, LOCAIS_CORRIDA, lerTempo, tempo, pace, textoDaPrevista } from "../corrida.js";
+import { TIPOS_CORRIDA, LOCAIS_CORRIDA, DIAS_DA_SEMANA, lerTempo, tempo, pace, textoDaPrevista } from "../corrida.js";
 
 const conteudo = $("#conteudo");
 const corridaId = paramNumero("id");
@@ -82,8 +82,10 @@ function mostrarPrevista() {
   const caixa = $('[data-role="prevista"]');
   caixa.classList.remove("is-hidden");
   const alvo = textoDaPrevista(prevista);
+  // O dia só vem quando a corrida é do plano ativo (na correção, a prevista vem resumida, sem o dia)
+  const dia = prevista.diaSemana ? `, ${DIAS_DA_SEMANA[prevista.diaSemana].toLowerCase()}` : "";
   fill(caixa, {
-    previstaTitulo: `Plano, semana ${prevista.semana}: ${TIPOS_CORRIDA[prevista.tipo].nome.toLowerCase()}${alvo ? `, ${alvo}` : ""}`,
+    previstaTitulo: `Plano, semana ${prevista.semana}${dia}: ${TIPOS_CORRIDA[prevista.tipo].nome.toLowerCase()}${alvo ? `, ${alvo}` : ""}`,
     previstaTexto: prevista.descricao ?? "",
   });
 }

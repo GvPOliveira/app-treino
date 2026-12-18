@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -177,8 +178,8 @@ public class CorridaService {
         List<PlanoCorrida.DadosCorrida> corridas = new ArrayList<>();
         for (int i = 0; i < dados.semanas().size(); i++) {
             for (PlanoCorridaRequest.Corrida c : dados.semanas().get(i).corridas()) {
-                corridas.add(new PlanoCorrida.DadosCorrida(c.id(), i + 1, c.tipo(), c.duracaoMin(), c.distanciaKm(),
-                        c.paceDeSeg(), c.paceAteSeg(), Textos.ouNulo(c.descricao())));
+                corridas.add(new PlanoCorrida.DadosCorrida(c.id(), i + 1, c.diaSemana(), c.tipo(), c.duracaoMin(),
+                        c.distanciaKm(), c.paceDeSeg(), c.paceAteSeg(), Textos.ouNulo(c.descricao())));
             }
         }
         return corridas;
@@ -195,7 +196,8 @@ public class CorridaService {
         for (int numero = 1; numero <= plano.getSemanas(); numero++) {
             LocalDate inicio = plano.inicioDaSemana(numero);
             List<PlanoCorridaResponse.CorridaPrevista> corridas = porSemana.getOrDefault(numero, List.of()).stream()
-                    .map(p -> new PlanoCorridaResponse.CorridaPrevista(p.getId(), p.getTipo(), p.getDuracaoMin(),
+                    .map(p -> new PlanoCorridaResponse.CorridaPrevista(p.getId(), p.getDiaSemana(),
+                            diaNaSemana(inicio, p.getDiaSemana()), p.getTipo(), p.getDuracaoMin(),
                             p.getDistanciaKm(), p.getPaceDeSeg(), p.getPaceAteSeg(), p.getDescricao(),
                             feita(feitaPorPrevista.get(p.getId()))))
                     .toList();
@@ -203,6 +205,11 @@ public class CorridaService {
         }
         return new PlanoCorridaResponse(plano.getId(), plano.getNome(), plano.getObjetivo(), plano.getDataInicio(),
                 plano.inicioDaSemana(plano.getSemanas()).plusDays(6), plano.getSemanas(), plano.semanaDe(hoje), semanas);
+    }
+
+    /** A data do dia da semana numa semana do plano, que começa na segunda (MONDAY = 1, SUNDAY = 7). */
+    private static LocalDate diaNaSemana(LocalDate segunda, DayOfWeek dia) {
+        return dia == null ? null : segunda.plusDays(dia.getValue() - 1L);
     }
 
     private static PlanoCorridaResponse.Feita feita(Corrida c) {

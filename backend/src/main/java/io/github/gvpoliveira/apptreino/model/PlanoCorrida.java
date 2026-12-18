@@ -18,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,16 +78,26 @@ public class PlanoCorrida {
         this.semanas = semanas;
     }
 
-    /** Uma corrida prevista como veio da tela. id é nulo quando a corrida é nova. */
-    public record DadosCorrida(Long id, int semana, TipoCorrida tipo, Integer duracaoMin, Double distanciaKm,
-                               Integer paceDeSeg, Integer paceAteSeg, String descricao) {
+    /** Uma corrida prevista como veio da tela. id é nulo quando a corrida é nova; diaSemana, quando não tem dia. */
+    public record DadosCorrida(Long id, int semana, DayOfWeek diaSemana, TipoCorrida tipo, Integer duracaoMin,
+                               Double distanciaKm, Integer paceDeSeg, Integer paceAteSeg, String descricao) {
     }
+
+    /**
+     * A ordem das corridas dentro da semana: pelo dia (segunda primeiro) e, sem dia, no fim. Empate
+     * (dois no mesmo dia, ou os dois sem dia) fica na ordem em que veio, porque o sorted de uma
+     * lista é estável.
+     */
+    private static final Comparator<DadosCorrida> ORDEM_NA_SEMANA = Comparator
+            .comparingInt(DadosCorrida::semana)
+            .thenComparing(DadosCorrida::diaSemana, Comparator.nullsLast(Comparator.naturalOrder()));
 
     /**
      * Troca as corridas do plano pelas que vieram, mantendo o id das que continuam (o mesmo jeito
      * da edição do treino de musculação). Assim, editar o plano não desfaz o "feita" das corridas
      * que o aluno já registrou. Uma corrida que saiu do plano deixa de existir, e a corrida feita
-     * que apontava pra ela continua no histórico, só sem a ligação.
+     * que apontava pra ela continua no histórico, só sem a ligação. Dentro da semana, as corridas
+     * ficam na ordem dos dias (ver ORDEM_NA_SEMANA), seja qual for a ordem em que vieram.
      */
     public void editarCorridas(List<DadosCorrida> dados) {
         Map<Long, CorridaPrevista> atuais = new HashMap<>();
@@ -96,14 +107,14 @@ public class PlanoCorrida {
 
         List<CorridaPrevista> novas = new ArrayList<>();
         Map<Integer, Integer> ordemNaSemana = new HashMap<>();
-        for (DadosCorrida d : dados) {
+        for (DadosCorrida d : dados.stream().sorted(ORDEM_NA_SEMANA).toList()) {
             int ordem = ordemNaSemana.merge(d.semana(), 1, Integer::sum);
             CorridaPrevista corrida = d.id() == null ? null : atuais.remove(d.id());
             if (corrida == null) {
                 corrida = new CorridaPrevista(this);
             }
-            corrida.editar(d.semana(), ordem, d.tipo(), d.duracaoMin(), d.distanciaKm(), d.paceDeSeg(),
-                    d.paceAteSeg(), d.descricao());
+            corrida.editar(d.semana(), ordem, d.diaSemana(), d.tipo(), d.duracaoMin(), d.distanciaKm(),
+                    d.paceDeSeg(), d.paceAteSeg(), d.descricao());
             novas.add(corrida);
         }
         corridas.clear();

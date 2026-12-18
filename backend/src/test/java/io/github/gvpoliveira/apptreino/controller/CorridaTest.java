@@ -149,6 +149,46 @@ class CorridaTest extends TesteDeIntegracao {
     }
 
     @Test
+    void diaDaCorridaVemComADataEOrdenaASemana() throws Exception {
+        // Vieram fora de ordem: domingo, uma sem dia e quinta. Gravadas na ordem dos dias, a sem dia no fim
+        ResultActions plano = salvarPlano(professora, aluno, """
+                { "nome": "Volta aos 10 km", "dataInicio": "2026-12-07",
+                  "semanas": [ { "corridas": [
+                      { "diaSemana": "SUNDAY", "tipo": "LONGO", "distanciaKm": 6 },
+                      { "tipo": "LEVE", "duracaoMin": 20 },
+                      { "diaSemana": "THURSDAY", "tipo": "LEVE", "duracaoMin": 30 } ] } ] }
+                """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.semanas[0].corridas[0].diaSemana").value("THURSDAY"))
+                .andExpect(jsonPath("$.semanas[0].corridas[0].data").value("2026-12-10"))
+                .andExpect(jsonPath("$.semanas[0].corridas[1].diaSemana").value("SUNDAY"))
+                .andExpect(jsonPath("$.semanas[0].corridas[1].data").value("2026-12-13"))
+                .andExpect(jsonPath("$.semanas[0].corridas[2].diaSemana").isEmpty())
+                .andExpect(jsonPath("$.semanas[0].corridas[2].data").isEmpty())
+                .andExpect(jsonPath("$.semanas[0].corridas[2].duracaoMin").value(20));
+        long quinta = id(plano, "$.semanas[0].corridas[0].id");
+        long semDia = id(plano, "$.semanas[0].corridas[2].id");
+
+        // A sem dia ganhou a segunda: vai pra frente, e as duas mantêm o id
+        salvarPlano(professora, aluno, """
+                { "nome": "Volta aos 10 km", "dataInicio": "2026-12-07",
+                  "semanas": [ { "corridas": [
+                      { "id": %d, "diaSemana": "THURSDAY", "tipo": "LEVE", "duracaoMin": 30 },
+                      { "id": %d, "diaSemana": "MONDAY", "tipo": "LEVE", "duracaoMin": 20 } ] } ] }
+                """.formatted(quinta, semDia))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].corridas[0].id").value(semDia))
+                .andExpect(jsonPath("$.semanas[0].corridas[0].data").value("2026-12-07"))
+                .andExpect(jsonPath("$.semanas[0].corridas[1].id").value(quinta));
+
+        // Dia que não existe
+        salvarPlano(professora, aluno, """
+                { "nome": "Volta aos 10 km", "dataInicio": "2026-12-07",
+                  "semanas": [ { "corridas": [ { "diaSemana": "QUINTA", "tipo": "LEVE", "duracaoMin": 30 } ] } ] }
+                """).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void encerrarOPlanoTiraDaTelaENaoDeixaRegistrarNele() throws Exception {
         long primeira = id(salvarPlano(professora, aluno, PLANO), "$.semanas[0].corridas[0].id");
 

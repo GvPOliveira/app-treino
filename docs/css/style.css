@@ -2363,6 +2363,18 @@ button.tab {
   font-weight: 400;
 }
 
+/* O dia que a professora marcou, em cima do tipo. Hoje fica na cor de destaque */
+.prevista__dia {
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.prevista--hoje .prevista__dia {
+  color: var(--primary-ink);
+}
+
 .prevista__feita {
   display: block;
   margin-top: 4px;

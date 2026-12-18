@@ -771,7 +771,9 @@ function planoParaResposta(plano, hoje) {
       corridas: plano.corridas.filter((c) => c.semana === numero).sort((a, b) => a.ordem - b.ordem).map((p) => {
         const feita = db.corridas.find((c) => c.previstaId === p.id);
         const { semana, ordem, ...prevista } = p;
-        return { ...prevista, feita: feita ? { id: feita.id, data: feita.data, distanciaKm: feita.distanciaKm,
+        prevista.diaSemana ??= null; // planos salvos antes do campo existir
+        const data = prevista.diaSemana ? maisDias(inicio, (DIAS_JAVA.indexOf(prevista.diaSemana) + 6) % 7) : null;
+        return { ...prevista, data, feita: feita ? { id: feita.id, data: feita.data, distanciaKm: feita.distanciaKm,
           duracaoSeg: feita.duracaoSeg, paceSeg: paceDe(feita) } : null };
       }),
     });
@@ -893,6 +895,7 @@ function erroDoPlano(body) {
   if (!body.semanas.some((s) => s.corridas?.length)) return "Coloque pelo menos uma corrida no plano.";
   for (const c of body.semanas.flatMap((s) => s.corridas ?? [])) {
     if (!c.tipo) return "Escolha o tipo de cada corrida.";
+    if (c.diaSemana && !DIAS_JAVA.includes(c.diaSemana)) return "Requisição inválida. Confira os dados enviados.";
     if (c.duracaoMin == null && c.distanciaKm == null && !c.descricao?.trim()) return "Em cada corrida, informe o tempo, a distância ou uma descrição.";
     if (c.paceDeSeg != null && c.paceAteSeg != null && c.paceDeSeg > c.paceAteSeg) return "No pace, o primeiro valor é o mais rápido (o menor), ex.: de 6:00 a 6:30.";
   }
@@ -909,11 +912,17 @@ function salvarPlanoDeCorrida(body) {
   plano.objetivo = body.objetivo?.trim() || null;
   plano.dataInicio = segundaDaSemana(body.dataInicio);
   plano.semanas = body.semanas.length;
-  plano.corridas = body.semanas.flatMap((s, i) => (s.corridas ?? []).map((c, j) => ({
-    id: c.id != null && antigas.has(c.id) ? c.id : id(), semana: i + 1, ordem: j + 1, tipo: c.tipo,
-    duracaoMin: c.duracaoMin ?? null, distanciaKm: c.distanciaKm ?? null, paceDeSeg: c.paceDeSeg ?? null,
-    paceAteSeg: c.paceAteSeg ?? null, descricao: c.descricao?.trim() || null,
-  })));
+  // Na semana, as corridas ficam na ordem dos dias (segunda primeiro) e as sem dia no fim, como o
+  // PlanoCorrida.ORDEM_NA_SEMANA. O sort do JavaScript é estável: empate fica na ordem em que veio.
+  const posicaoDoDia = (dia) => (dia ? (DIAS_JAVA.indexOf(dia) + 6) % 7 : 7);
+  plano.corridas = body.semanas.flatMap((s, i) => [...(s.corridas ?? [])]
+    .sort((a, b) => posicaoDoDia(a.diaSemana) - posicaoDoDia(b.diaSemana))
+    .map((c, j) => ({
+      id: c.id != null && antigas.has(c.id) ? c.id : id(), semana: i + 1, ordem: j + 1,
+      diaSemana: c.diaSemana || null, tipo: c.tipo,
+      duracaoMin: c.duracaoMin ?? null, distanciaKm: c.distanciaKm ?? null, paceDeSeg: c.paceDeSeg ?? null,
+      paceAteSeg: c.paceAteSeg ?? null, descricao: c.descricao?.trim() || null,
+    })));
   // Corrida feita que apontava pra uma prevista que saiu do plano perde a ligação (on delete set null)
   const ficaram = new Set(plano.corridas.map((c) => c.id));
   for (const c of db.corridas) if (antigas.has(c.previstaId) && !ficaram.has(c.previstaId)) c.previstaId = null;

@@ -11,13 +11,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 
 /**
  * Corpo de PUT /api/professor/alunos/{id}/plano-corrida: o plano inteiro, semana por semana.
  * A posição na lista é o número da semana (a primeira é a semana 1). Uma corrida com id é uma
- * que já existia; sem id, é nova.
+ * que já existia; sem id, é nova. diaSemana (MONDAY a SUNDAY) é opcional; dentro da semana, as
+ * corridas são gravadas na ordem dos dias, e as sem dia vão pro fim.
  */
 public record PlanoCorridaRequest(
         @NotBlank(message = "Dê um nome ao plano.")
@@ -50,6 +52,8 @@ public record PlanoCorridaRequest(
 
     public record Corrida(
             Long id,
+
+            DayOfWeek diaSemana,
 
             @NotNull(message = "Escolha o tipo de cada corrida.")
             TipoCorrida tipo,

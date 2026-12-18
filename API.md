@@ -295,11 +295,11 @@ Tudo da página de corrida: o plano ativo (ou `null`), o resumo por semana, os a
     "dataInicio": "2026-11-30", "dataFim": "2027-01-24", "totalSemanas": 8, "semanaAtual": 3,
     "semanas": [
       { "numero": 3, "inicio": "2026-12-14", "fim": "2026-12-20", "corridas": [
-        { "id": 21, "tipo": "LEVE", "duracaoMin": 30, "distanciaKm": null, "paceDeSeg": 375, "paceAteSeg": 420,
-          "descricao": "No fim, 4 a 6 educativos",
-          "feita": { "id": 40, "data": "2026-12-15", "distanciaKm": 4.9, "duracaoSeg": 1830, "paceSeg": 373 } },
-        { "id": 22, "tipo": "LONGO", "duracaoMin": null, "distanciaKm": 5.5, "paceDeSeg": null, "paceAteSeg": null,
-          "descricao": null, "feita": null }
+        { "id": 21, "diaSemana": "THURSDAY", "data": "2026-12-17", "tipo": "LEVE", "duracaoMin": 30,
+          "distanciaKm": null, "paceDeSeg": 375, "paceAteSeg": 420, "descricao": "No fim, 4 a 6 educativos",
+          "feita": { "id": 40, "data": "2026-12-17", "distanciaKm": 4.9, "duracaoSeg": 1830, "paceSeg": 373 } },
+        { "id": 22, "diaSemana": null, "data": null, "tipo": "LONGO", "duracaoMin": null, "distanciaKm": 5.5,
+          "paceDeSeg": null, "paceAteSeg": null, "descricao": null, "feita": null }
       ] }
     ]
   },
@@ -322,6 +322,7 @@ Tudo da página de corrida: o plano ativo (ou `null`), o resumo por semana, os a
 ```
 
 - `plano.semanaAtual`: a semana do plano em que cai hoje. Pode ser `0` ou menos (o plano ainda não começou) ou passar de `totalSemanas` (já acabou). A semana 1 começa na segunda-feira de `dataInicio`.
+- `diaSemana` de uma corrida prevista: o dia que a professora marcou (`MONDAY` a `SUNDAY`, como o `java.time.DayOfWeek`), e `data` é esse dia naquela semana do plano. Os dois vêm `null` quando ela não marcou dia. Na semana, as corridas vêm na ordem dos dias, e as sem dia no fim.
 - `semanas`: semanas do calendário (segunda a domingo), da mais antiga pra mais nova, da primeira corrida até a atual (no máximo 12), com as semanas paradas zeradas. `paceLeveSeg` usa só as corridas `LEVE`; `variacaoPercentual` compara os km com a semana anterior (`null` se ela não teve corrida); `dorMaxima` junta a dor durante e a do dia seguinte.
 - `alertas`: a regra da dor, olhando a corrida mais recente com dor informada nos últimos 14 dias. `DOR_ALTA`: dor acima de 3. `DOR_DIA_SEGUINTE`: no dia seguinte, acima de 3 ou pior que durante. `DOR_SUBINDO`: a dor máxima subiu duas semanas seguidas. Não tem alerta de volume (a regra dos 10%): a progressão é do plano da professora.
 - `prevista` de uma corrida: o que o plano pedia. `null` numa corrida avulsa ou se a professora tirou essa corrida do plano.
@@ -554,9 +555,9 @@ Cria o plano de corrida do aluno (`201`) ou edita o plano ativo (`200`). Respond
 {
   "nome": "Volta aos 10 km", "objetivo": "Correr 10 km sem dor", "dataInicio": "2026-12-21",
   "semanas": [
-    { "corridas": [ { "id": 21, "tipo": "LEVE", "duracaoMin": 30, "paceDeSeg": 375, "paceAteSeg": 420, "descricao": null } ] },
+    { "corridas": [ { "id": 21, "diaSemana": "THURSDAY", "tipo": "LEVE", "duracaoMin": 30, "paceDeSeg": 375, "paceAteSeg": 420, "descricao": null } ] },
     { "corridas": [] },
-    { "corridas": [ { "tipo": "LONGO", "distanciaKm": 6 } ] }
+    { "corridas": [ { "diaSemana": "SUNDAY", "tipo": "LONGO", "distanciaKm": 6 } ] }
   ]
 }
 ```
@@ -564,6 +565,7 @@ Cria o plano de corrida do aluno (`201`) ou edita o plano ativo (`200`). Respond
 - A posição na lista é o número da semana. Semana sem corrida vale (descanso).
 - `dataInicio` pode ser qualquer dia: o plano começa na segunda-feira daquela semana.
 - Corrida com `id` é uma que já existia e continua com o mesmo id: assim o "feita" do aluno não se perde. Sem `id`, é nova. Corrida que não veio sai do plano; a corrida feita que apontava pra ela continua no histórico, sem a ligação.
+- `diaSemana` é opcional (`MONDAY` a `SUNDAY`; sem ele, o aluno escolhe o dia). Dentro da semana, as corridas são gravadas na ordem dos dias, seja qual for a ordem da lista; as sem dia vão pro fim, na ordem em que vieram. Dia que não existe responde `400`.
 
 Validações (`400`): nome; data de início; de 1 a 52 semanas e pelo menos uma corrida no plano; até 7 corridas por semana; em cada corrida, o tipo e pelo menos um entre tempo (1 a 600 min), distância (0,1 a 100 km) e descrição; pace de 2:30 a 20:00 por km, com `paceDeSeg` (o mais rápido) menor ou igual a `paceAteSeg`.
 

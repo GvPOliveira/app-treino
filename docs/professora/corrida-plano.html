@@ -42,8 +42,8 @@
         <p class="subhead-gap"><strong>Volta aos 10 km em 8 semanas.</strong> O modelo que assessorias usam pra
           quem volta depois de uma pausa: 2 ou 3 corridas por semana, quase tudo leve. Primeiro aumenta o tempo;
           tiros e ritmo só entram na semana 5. A semana 8 alivia antes do teste.</p>
-        <p class="subhead-gap">Os dias já vêm sugeridos pra uma rotina com pernas na quarta: leve na quinta,
-          a mais puxada na sexta e a mais longa no domingo.</p>
+        <p class="subhead-gap">Cada corrida já vem com um dia, pensado pra uma rotina com pernas na quarta:
+          leve na quinta, a mais puxada na sexta e a mais longa no domingo. Dá pra trocar o dia de cada uma.</p>
         <p class="muted subhead-gap">Ele vem preenchido pra você revisar e ajustar antes de salvar.</p>
         <button type="button" class="btn subhead-gap" data-acao="modelo">Usar o modelo</button>
       </section>
@@ -55,7 +55,7 @@
     <form id="form-plano" class="content-stack" novalidate>
       <div class="note-box is-hidden" data-role="aviso-modelo">
         <strong>Modelo carregado</strong>
-        <span>Revise as semanas e ajuste ao aluno: tempo, distância, pace e descrição. Nada é salvo até você tocar em Salvar plano.</span>
+        <span>Revise as semanas e ajuste ao aluno: dia, tempo, distância, pace e descrição. Nada é salvo até você tocar em Salvar plano.</span>
       </div>
 
       <section class="card">
@@ -118,9 +118,15 @@
           <svg class="icon exercise__chevron" aria-hidden="true"><use href="../img/icons.svg#i-chevron-down"/></svg>
         </summary>
         <div class="prevista-edicao__campos">
-          <div class="field field--compact">
-            <label class="field__label field__label--sm" data-for="tipo">Tipo</label>
-            <select class="input" data-campo="tipo"></select>
+          <div class="grid-2">
+            <div class="field field--compact">
+              <label class="field__label field__label--sm" data-for="dia">Dia</label>
+              <select class="input" data-campo="dia"></select>
+            </div>
+            <div class="field field--compact">
+              <label class="field__label field__label--sm" data-for="tipo">Tipo</label>
+              <select class="input" data-campo="tipo"></select>
+            </div>
           </div>
           <div class="grid-2">
             <div class="field field--compact">

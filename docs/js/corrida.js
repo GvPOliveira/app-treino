@@ -12,6 +12,12 @@ export const TIPOS_CORRIDA = {
 
 export const LOCAIS_CORRIDA = { RUA: "Rua", ESTEIRA: "Esteira", PISTA: "Pista", OUTRO: "Outro" };
 
+// O dia da corrida no plano, como a API manda (java.time.DayOfWeek), de segunda a domingo
+export const DIAS_DA_SEMANA = {
+  MONDAY: "Segunda", TUESDAY: "Terça", WEDNESDAY: "Quarta", THURSDAY: "Quinta",
+  FRIDAY: "Sexta", SATURDAY: "Sábado", SUNDAY: "Domingo",
+};
+
 const dois = (n) => String(n).padStart(2, "0");
 
 // 357 -> "5:57" (minutos:segundos por km)
@@ -78,17 +84,19 @@ export const textoDaFeita = (c) => `${km(c.distanciaKm)} em ${tempo(c.duracaoSeg
 // ritmo) só entra depois de 4 semanas de base. A semana 8 alivia antes do teste.
 // É ponto de partida: a professora revisa e ajusta antes de salvar.
 //
-// Os dias vêm na descrição e as corridas, na ordem da semana. Foram pensados pra rotina do aluno
-// (pernas na quarta, tornozelo na quinta, fim de semana livre): a corrida forte e a longa nunca caem
-// no dia seguinte às pernas, e entre a forte (sexta) e a longa (domingo) fica um dia.
-const QUI = "Quinta, depois do treino de tornozelo.";
-const SEX = "Sexta, depois da musculação.";
-const DOM = "Domingo.";
-const L = (duracaoMin, descricao = null) => ({ tipo: "LEVE", duracaoMin, descricao });
-const LONGO = (distanciaKm) => ({ tipo: "LONGO", distanciaKm, descricao: `${DOM} Leve, sem olhar o pace.` });
+// Cada corrida já vem com o dia, pensado pra rotina do aluno (pernas na quarta, tornozelo na
+// quinta, fim de semana livre): leve na quinta, a mais puxada na sexta e a mais longa no domingo.
+// A forte e a longa nunca caem no dia seguinte às pernas, e entre elas fica um dia.
 const EDUCATIVOS = "No fim, 4 a 6 educativos: 20 s acelerando solto, com 1 min andando entre eles.";
 const AQUECIMENTO = "Aquecimento de 10 min leve, depois";
-const FORTE = (tipo, treino) => ({ tipo, duracaoMin: null, distanciaKm: null, descricao: `${SEX} ${AQUECIMENTO} ${treino}` });
+const QUI = (duracaoMin, extra = "") =>
+  ({ diaSemana: "THURSDAY", tipo: "LEVE", duracaoMin, descricao: `Depois do treino de tornozelo.${extra ? ` ${extra}` : ""}` });
+const SEX = (duracaoMin, extra) =>
+  ({ diaSemana: "FRIDAY", tipo: "LEVE", duracaoMin, descricao: `Depois da musculação. ${extra}` });
+const SEX_FORTE = (tipo, treino) =>
+  ({ diaSemana: "FRIDAY", tipo, descricao: `Depois da musculação. ${AQUECIMENTO} ${treino}` });
+const DOM = (duracaoMin, descricao) => ({ diaSemana: "SUNDAY", tipo: "LEVE", duracaoMin, descricao });
+const LONGAO = (distanciaKm) => ({ diaSemana: "SUNDAY", tipo: "LONGO", distanciaKm, descricao: "Leve, sem olhar o pace." });
 
 export const MODELO_VOLTA_10KM = {
   nome: "Volta aos 10 km",
@@ -96,15 +104,17 @@ export const MODELO_VOLTA_10KM = {
     + "Dias pensados pra rotina com pernas na quarta: quinta (leve), sexta (a mais puxada) e domingo (a mais longa). "
     + "A corrida forte e a longa nunca no dia seguinte às pernas.",
   semanas: [
-    [L(20, `${QUI} Bem leve, dá pra conversar. Se precisar, 4 min correndo e 1 min andando.`),
-      L(25, `${DOM} Bem leve: a mais longa da semana.`)],
-    [L(25, QUI), L(20, `${SEX} Opcional.`), L(30, `${DOM} A mais longa da semana.`)],
-    [L(30, QUI), L(30, `${SEX} ${EDUCATIVOS}`), LONGO(5.5)],
-    [L(30, QUI), L(35, `${SEX} ${EDUCATIVOS}`), LONGO(6.5)],
-    [L(30, QUI), FORTE("INTERVALADO", "6 x 2 min forte com 2 min de trote."), LONGO(7)],
-    [L(35, QUI), FORTE("RITMO", "2 x 10 min em ritmo (fala só palavras soltas) com 3 min de trote."), LONGO(8)],
-    [L(35, QUI), FORTE("INTERVALADO", "5 x 1 km no ritmo alvo dos 10 km, com 2 min de trote."), LONGO(9)],
-    [L(25, QUI), L(25, `${SEX} Semana mais leve. ${EDUCATIVOS}`),
-      { tipo: "PROVA", duracaoMin: null, distanciaKm: 10, descricao: `${DOM} Teste de 10 km (ou 5 km, se o tornozelo pedir).` }],
-  ].map((corridas) => corridas.map((c) => ({ paceDeSeg: null, paceAteSeg: null, distanciaKm: null, duracaoMin: null, ...c }))),
+    [QUI(20, "Bem leve, dá pra conversar. Se precisar, 4 min correndo e 1 min andando."),
+      DOM(25, "Bem leve: a mais longa da semana.")],
+    [QUI(25), SEX(20, "Opcional."), DOM(30, "A mais longa da semana.")],
+    [QUI(30), SEX(30, EDUCATIVOS), LONGAO(5.5)],
+    [QUI(30), SEX(35, EDUCATIVOS), LONGAO(6.5)],
+    [QUI(30), SEX_FORTE("INTERVALADO", "6 x 2 min forte com 2 min de trote."), LONGAO(7)],
+    [QUI(35), SEX_FORTE("RITMO", "2 x 10 min em ritmo (fala só palavras soltas) com 3 min de trote."), LONGAO(8)],
+    [QUI(35), SEX_FORTE("INTERVALADO", "5 x 1 km no ritmo alvo dos 10 km, com 2 min de trote."), LONGAO(9)],
+    [QUI(25), SEX(25, `Semana mais leve. ${EDUCATIVOS}`),
+      { diaSemana: "SUNDAY", tipo: "PROVA", distanciaKm: 10, descricao: "Teste de 10 km (ou 5 km, se o tornozelo pedir)." }],
+  ].map((corridas) => corridas.map((c) => ({
+    diaSemana: null, paceDeSeg: null, paceAteSeg: null, distanciaKm: null, duracaoMin: null, ...c,
+  }))),
 };
