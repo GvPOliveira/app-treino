@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0B1F3D">
+  <title>Corrida</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/corrida.js"></script>
+</head>
+<body class="tema-aluno" data-perfil="ALUNO">
+
+  <header class="app-header">
+    <a class="back-link" href="inicio.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Início
+    </a>
+    <h1 class="app-header__title">Corrida</h1>
+    <p class="app-header__context">Seu plano e o que você correu</p>
+  </header>
+
+  <main class="content content-stack" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <!-- ===== Templates ===== -->
+
+  <!-- Alerta da regra da dor -->
+  <template id="tpl-alerta">
+    <div class="callout callout--pain callout--topo">
+      <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-alert"/></svg>
+      <span><strong data-field="titulo"></strong> <span data-field="mensagem"></span></span>
+    </div>
+  </template>
+
+  <!-- O plano: uma semana por vez, com as setas pra ver as outras -->
+  <template id="tpl-plano">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title" data-field="nome"></h2>
+        <span class="badge badge--ok" data-field="situacao"></span>
+      </div>
+      <p class="muted" data-field="objetivo"></p>
+      <div class="semana-plano">
+        <button type="button" class="icon-btn" data-acao="anterior" aria-label="Semana anterior">
+          <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg>
+        </button>
+        <p class="semana-plano__titulo"><strong data-field="semana"></strong><span data-field="datas"></span></p>
+        <button type="button" class="icon-btn" data-acao="proxima" aria-label="Próxima semana">
+          <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-chevron-right"/></svg>
+        </button>
+      </div>
+      <ol class="list" data-role="previstas"></ol>
+      <p class="muted subhead-gap" data-field="feitas"></p>
+      <a class="btn btn--outline subhead-gap is-hidden" data-link="editar-plano">Editar plano</a>
+    </section>
+  </template>
+
+  <template id="tpl-prevista">
+    <li class="prevista">
+      <span class="prevista__marca" aria-hidden="true">
+        <svg class="icon icon--sm"><use href="../img/icons.svg#i-check"/></svg>
+      </span>
+      <div class="list-item__body">
+        <p class="list-item__title"><span data-field="tipo"></span><span class="prevista__alvo" data-field="alvo"></span></p>
+        <p class="list-item__meta" data-field="descricao"></p>
+        <a class="prevista__feita" data-field="feita"></a>
+      </div>
+      <a class="btn btn--soft btn--sm is-hidden" data-link="registrar">Registrar</a>
+    </li>
+  </template>
+
+  <template id="tpl-sem-plano">
+    <section class="card">
+      <h2 class="card__title">Plano de corrida</h2>
+      <p class="muted subhead-gap" data-field="texto"></p>
+      <a class="btn subhead-gap is-hidden" data-link="montar-plano">Montar plano</a>
+    </section>
+  </template>
+
+  <!-- Volume por semana: uma linha por semana, da mais nova pra mais antiga, com a barra dos km -->
+  <template id="tpl-semanas">
+    <section class="card">
+      <h2 class="card__title">Por semana</h2>
+      <p class="muted subhead-gap">Quilômetros de cada semana, de segunda a domingo. A variação compara com a semana anterior.</p>
+      <ol class="list volume" data-role="semanas"></ol>
+      <div class="subhead-gap is-hidden" data-role="pace">
+        <h3 class="atencao__titulo">Pace das corridas leves</h3>
+        <p class="muted">Quanto mais baixo, mais rápido no mesmo esforço: é o condicionamento melhorando.</p>
+        <div class="subhead-gap" data-role="grafico"></div>
+      </div>
+    </section>
+  </template>
+
+  <template id="tpl-semana">
+    <li class="volume__linha">
+      <span class="volume__semana" data-field="semana"></span>
+      <span class="volume__barra"><span data-role="barra"></span></span>
+      <span class="volume__km" data-field="km"></span>
+      <span class="volume__detalhe" data-field="detalhe"></span>
+    </li>
+  </template>
+
+  <template id="tpl-corridas">
+    <section class="card">
+      <h2 class="card__title">Corridas</h2>
+      <ul class="list" data-role="corridas"></ul>
+    </section>
+  </template>
+
+  <template id="tpl-corrida">
+    <li class="corrida">
+      <a class="list-item corrida__link">
+        <span class="list-item__body">
+          <span class="list-item__title"><span data-field="titulo"></span> <span class="badge badge--neutral is-hidden" data-field="doPlano"></span></span>
+          <span class="corrida__numeros" data-field="numeros"></span>
+          <span class="list-item__meta" data-field="previsto"></span>
+          <span class="list-item__meta" data-field="como"></span>
+          <span class="corrida__dor" data-field="dor"></span>
+          <span class="corrida__obs" data-field="observacao"></span>
+        </span>
+        <svg class="icon corrida__seta" aria-hidden="true"><use href="../img/icons.svg#i-chevron-right"/></svg>
+      </a>
+      <a class="btn-text corrida__dia-seguinte is-hidden" data-link="dia-seguinte">Como ficou no dia seguinte? Informe a dor</a>
+    </li>
+  </template>
+
+</body>
+</html>

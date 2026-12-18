@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0B1F3D">
+  <title>Plano de corrida</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/professora-corrida-plano.js"></script>
+</head>
+<body class="tema-professora">
+
+  <header class="app-header">
+    <a class="back-link" id="voltar" href="alunos.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Corrida
+    </a>
+    <p class="app-header__context" id="contexto">&nbsp;</p>
+    <h1 class="app-header__title" id="titulo">Plano de corrida</h1>
+  </header>
+
+  <main class="content content--with-bar" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <div class="action-bar is-hidden" id="barra">
+    <p class="form-error is-hidden" id="erro" role="alert"></p>
+    <button class="btn" type="submit" form="form-plano" id="salvar">Salvar plano</button>
+  </div>
+
+  <!-- ===== Templates ===== -->
+
+  <!-- Aluno sem plano: começar de um modelo ou do zero -->
+  <template id="tpl-comecar">
+    <div class="content-stack">
+      <section class="card">
+        <h2 class="card__title">Começar de um modelo</h2>
+        <p class="subhead-gap"><strong>Volta aos 10 km em 8 semanas.</strong> O modelo que assessorias usam pra
+          quem volta depois de uma pausa: 2 ou 3 corridas por semana, quase tudo leve. Primeiro aumenta o tempo;
+          tiros e ritmo só entram na semana 5. A semana 8 alivia antes do teste.</p>
+        <p class="muted subhead-gap">Ele vem preenchido pra você revisar e ajustar antes de salvar.</p>
+        <button type="button" class="btn subhead-gap" data-acao="modelo">Usar o modelo</button>
+      </section>
+      <button type="button" class="btn btn--outline" data-acao="branco">Começar em branco</button>
+    </div>
+  </template>
+
+  <template id="tpl-form">
+    <form id="form-plano" class="content-stack" novalidate>
+      <div class="note-box is-hidden" data-role="aviso-modelo">
+        <strong>Modelo carregado</strong>
+        <span>Revise as semanas e ajuste ao aluno: tempo, distância, pace e descrição. Nada é salvo até você tocar em Salvar plano.</span>
+      </div>
+
+      <section class="card">
+        <div class="field">
+          <label class="field__label" for="nome">Nome do plano</label>
+          <input class="input" id="nome" maxlength="100" placeholder="Ex.: Volta aos 10 km">
+        </div>
+        <div class="field">
+          <label class="field__label" for="objetivo">Objetivo</label>
+          <textarea class="input" id="objetivo" maxlength="500" rows="2" placeholder="Opcional"></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="inicio">Começa na semana de</label>
+          <input class="input" type="date" id="inicio">
+          <p class="field__hint" id="dica-inicio"></p>
+        </div>
+      </section>
+
+      <div class="content-stack" id="semanas"></div>
+
+      <button type="button" class="btn btn--outline" data-acao="adicionar-semana">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-plus"/></svg> Adicionar semana
+      </button>
+
+      <section class="card is-hidden" data-role="encerrar">
+        <h2 class="card__title">Encerrar plano</h2>
+        <p class="muted subhead-gap">O plano sai da tela do aluno. As corridas que ele fez continuam no histórico.</p>
+        <button type="button" class="btn-text btn-text--danger" data-acao="encerrar">Encerrar este plano</button>
+      </section>
+    </form>
+  </template>
+
+  <template id="tpl-semana">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title" data-field="titulo"></h2>
+        <span class="muted" data-field="datas"></span>
+      </div>
+      <ol class="list" data-role="corridas"></ol>
+      <p class="muted subhead-gap is-hidden" data-role="vazia">Sem corrida: semana de descanso.</p>
+      <div class="semana-edicao__acoes">
+        <button type="button" class="btn btn--soft btn--sm" data-acao="adicionar-corrida">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-plus"/></svg> Corrida
+        </button>
+        <button type="button" class="btn-text" data-acao="duplicar" aria-label="Duplicar semana">Duplicar</button>
+        <button type="button" class="btn-text btn-text--danger" data-acao="remover-semana" aria-label="Remover semana">Remover</button>
+      </div>
+    </section>
+  </template>
+
+  <!-- Uma corrida prevista: o resumo fica no <summary>; tocando, abre os campos -->
+  <template id="tpl-corrida">
+    <li>
+      <details class="prevista-edicao">
+        <summary class="prevista-edicao__resumo">
+          <span class="list-item__body">
+            <span class="list-item__title" data-field="resumo"></span>
+            <span class="list-item__meta" data-field="descricao"></span>
+          </span>
+          <svg class="icon exercise__chevron" aria-hidden="true"><use href="../img/icons.svg#i-chevron-down"/></svg>
+        </summary>
+        <div class="prevista-edicao__campos">
+          <div class="field field--compact">
+            <label class="field__label field__label--sm" data-for="tipo">Tipo</label>
+            <select class="input" data-campo="tipo"></select>
+          </div>
+          <div class="grid-2">
+            <div class="field field--compact">
+              <label class="field__label field__label--sm" data-for="duracao">Tempo</label>
+              <div class="unit"><input class="input" type="text" inputmode="numeric" data-campo="duracao"><span class="unit__label">min</span></div>
+            </div>
+            <div class="field field--compact">
+              <label class="field__label field__label--sm" data-for="distancia">Distância</label>
+              <div class="unit"><input class="input" type="text" inputmode="decimal" data-campo="distancia"><span class="unit__label">km</span></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field field--compact">
+              <label class="field__label field__label--sm" data-for="paceDe">Pace de</label>
+              <div class="unit"><input class="input" type="text" inputmode="numeric" placeholder="6:15" data-campo="paceDe"><span class="unit__label">/km</span></div>
+            </div>
+            <div class="field field--compact">
+              <label class="field__label field__label--sm" data-for="paceAte">até</label>
+              <div class="unit"><input class="input" type="text" inputmode="numeric" placeholder="7:00" data-campo="paceAte"><span class="unit__label">/km</span></div>
+            </div>
+          </div>
+          <p class="field__hint">Preencha o que fizer sentido: tempo ou distância, e o pace só se quiser. Tiros e ritmo ficam melhor na descrição.</p>
+          <div class="field field--compact">
+            <label class="field__label field__label--sm" data-for="descricao">Descrição</label>
+            <textarea class="input" rows="2" maxlength="500" data-campo="descricao" placeholder="Ex.: 6 x 2 min forte com 2 min de trote"></textarea>
+          </div>
+          <button type="button" class="btn-text btn-text--danger" data-acao="remover-corrida">Remover corrida</button>
+        </div>
+      </details>
+    </li>
+  </template>
+
+</body>
+</html>

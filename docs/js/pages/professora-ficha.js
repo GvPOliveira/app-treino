@@ -1,6 +1,7 @@
 // Página: ficha do aluno (professora/aluno-ficha.html?id=ALUNO_ID)
 // Dados: GET /professor/alunos/{id}  ->  PUT /professor/alunos/{id}/anotacoes
-// Daqui ela vai pra rotina, pra evolução (estatisticas.html) e pro peso e medidas (medidas.html).
+// Daqui ela vai pra rotina, pra evolução (estatisticas.html), pro peso e medidas (medidas.html)
+// e pra corrida (corrida.html).
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
@@ -80,6 +81,7 @@ function renderSemana(ficha) {
 function renderMedidas(ficha) {
   const card = fromTemplate("tpl-medidas");
   card.querySelector('[data-link="medidas"]').href = `medidas.html?aluno=${ficha.id}`;
+  card.querySelector('[data-link="corrida"]').href = `corrida.html?aluno=${ficha.id}`;
   return card;
 }
 

@@ -23,6 +23,8 @@ Este arquivo define o que o front espera do backend. O mock em `docs/js/mock/ser
 | LocalDor | `TORNOZELO`, `JOELHO`, `OUTRO` |
 | StatusDia | `TREINOU`, `FALTOU`, `PREVISTO`, `HOJE`, `SEM_TREINO` |
 | Periodo | `SEMANAS_4`, `MESES_3`, `TUDO` (desde o primeiro treino) |
+| TipoCorrida | `LEVE`, `LONGO` (longão), `RITMO`, `INTERVALADO`, `PROVA` (prova ou teste) |
+| LocalCorrida | `RUA`, `ESTEIRA`, `PISTA`, `OUTRO` |
 
 ## Login
 
@@ -279,6 +281,79 @@ Validações (`400`): pelo menos um valor; peso de 20 a 400 kg; gordura de 1% a 
 
 Exclui a medida do dia. `204`; `404` se não existir.
 
+### `GET /api/aluno/corridas`
+
+Tudo da página de corrida: o plano ativo (ou `null`), o resumo por semana, os alertas de dor e as corridas feitas, da mais nova pra mais antiga. `hoje` é a data no fuso de São Paulo. Pace sempre em segundos por km (`357` = 5:57/km) e tempo em segundos.
+
+```json
+{
+  "aluno": { "id": 1, "nome": "Gabriel" },
+  "hoje": "2026-12-18",
+  "plano": {
+    "id": 3, "nome": "Volta aos 10 km", "objetivo": "Correr 10 km sem dor",
+    "dataInicio": "2026-11-30", "dataFim": "2027-01-24", "totalSemanas": 8, "semanaAtual": 3,
+    "semanas": [
+      { "numero": 3, "inicio": "2026-12-14", "fim": "2026-12-20", "corridas": [
+        { "id": 21, "tipo": "LEVE", "duracaoMin": 30, "distanciaKm": null, "paceDeSeg": 375, "paceAteSeg": 420,
+          "descricao": "No fim, 4 a 6 educativos",
+          "feita": { "id": 40, "data": "2026-12-15", "distanciaKm": 4.9, "duracaoSeg": 1830, "paceSeg": 373 } },
+        { "id": 22, "tipo": "LONGO", "duracaoMin": null, "distanciaKm": 5.5, "paceDeSeg": null, "paceAteSeg": null,
+          "descricao": null, "feita": null }
+      ] }
+    ]
+  },
+  "semanas": [
+    { "inicio": "2026-12-14", "corridas": 1, "km": 4.9, "duracaoSeg": 1830, "paceLeveSeg": 373,
+      "maiorDistanciaKm": 4.9, "variacaoPercentual": -56, "dorMaxima": 4 }
+  ],
+  "alertas": [
+    { "tipo": "DOR_ALTA", "corridaId": 40,
+      "mensagem": "Dor 4/10 (tornozelo) na corrida de 15/12. Acima de 3, a regra da dor é voltar ao volume da semana anterior." }
+  ],
+  "corridas": [
+    { "id": 40, "data": "2026-12-15", "tipo": "LEVE", "local": "RUA", "distanciaKm": 4.9, "duracaoSeg": 1830,
+      "paceSeg": 373, "esforco": 5, "dorNivel": 4, "dorLocais": ["TORNOZELO"], "dorOutroLocal": null,
+      "dorDiaSeguinte": null, "observacao": null,
+      "prevista": { "id": 21, "semana": 3, "tipo": "LEVE", "duracaoMin": 30, "distanciaKm": null,
+                    "paceDeSeg": 375, "paceAteSeg": 420, "descricao": "No fim, 4 a 6 educativos" } }
+  ]
+}
+```
+
+- `plano.semanaAtual`: a semana do plano em que cai hoje. Pode ser `0` ou menos (o plano ainda não começou) ou passar de `totalSemanas` (já acabou). A semana 1 começa na segunda-feira de `dataInicio`.
+- `semanas`: semanas do calendário (segunda a domingo), da mais antiga pra mais nova, da primeira corrida até a atual (no máximo 12), com as semanas paradas zeradas. `paceLeveSeg` usa só as corridas `LEVE`; `variacaoPercentual` compara os km com a semana anterior (`null` se ela não teve corrida); `dorMaxima` junta a dor durante e a do dia seguinte.
+- `alertas`: a regra da dor, olhando a corrida mais recente com dor informada nos últimos 14 dias. `DOR_ALTA`: dor acima de 3. `DOR_DIA_SEGUINTE`: no dia seguinte, acima de 3 ou pior que durante. `DOR_SUBINDO`: a dor máxima subiu duas semanas seguidas. Não tem alerta de volume (a regra dos 10%): a progressão é do plano da professora.
+- `prevista` de uma corrida: o que o plano pedia. `null` numa corrida avulsa ou se a professora tirou essa corrida do plano.
+
+### `POST /api/aluno/corridas`
+
+Registra uma corrida. `201` com a corrida (como na lista acima).
+
+```json
+{ "previstaId": 22, "data": "2026-12-18", "tipo": "LONGO", "local": "RUA", "distanciaKm": 5.6, "duracaoSeg": 2190,
+  "esforco": 4, "dorNivel": 1, "dorLocais": ["TORNOZELO"], "dorOutroLocal": null, "dorDiaSeguinte": null,
+  "observacao": "Percurso do parque" }
+```
+
+- `previstaId` é opcional: com ele, a corrida cumpre essa corrida do plano.
+- Obrigatórios: `data`, `tipo`, `local`, `distanciaKm`, `duracaoSeg`. O resto é opcional.
+
+Validações (`400`):
+- a data não pode ser no futuro;
+- distância de 0,1 a 100 km;
+- tempo de 1 minuto a 10 horas;
+- o pace (tempo ÷ distância) tem que ficar entre 2:30 e 20:00 por km, senão é erro de digitação;
+- esforço de 1 a 10; dor e dor do dia seguinte de 0 a 10;
+- a `previstaId` tem que estar no plano ativo do aluno e ainda não ter sido registrada.
+
+### `PUT /api/aluno/corridas/{id}`
+
+Corrige uma corrida: o mesmo corpo do `POST`, e vale o que veio, inteiro. É aqui que o aluno informa a dor do dia seguinte. Manter a mesma `previstaId` sempre vale, mesmo que o plano já tenha sido encerrado. `200`; `404` se a corrida não for dele.
+
+### `DELETE /api/aluno/corridas/{id}`
+
+Exclui a corrida. Se ela cumpria uma corrida do plano, essa volta a aparecer como não feita. `204`; `404` se não for dele.
+
 ### `POST /api/aluno/descanso`
 
 Começou um descanso: o backend manda uma notificação para os aparelhos inscritos do aluno daqui a `segundos`. Responde `204`. Cada aluno tem no máximo um aviso pendente: um novo substitui o anterior.
@@ -464,6 +539,35 @@ As mesmas estatísticas (a evolução de um exercício e o PDF também) de `/api
 ### `DELETE /api/professor/alunos/{id}/medidas/{data}`
 
 O peso e as medidas de um aluno da professora: as mesmas medições, respostas e validações de `/api/aluno/medidas`. A professora registra a avaliação física e o aluno vê na tela dele; o aluno se pesa e ela vê na ficha. Continua uma por dia: quem salvar por último num dia substitui o que estava. Aluno de outra professora: `404`.
+
+### `GET /api/professor/alunos/{id}/corridas`
+
+A página de corrida do aluno, a mesma resposta de `GET /api/aluno/corridas`. A professora vê; quem registra corrida é o aluno. Aluno de outra professora: `404`.
+
+### `PUT /api/professor/alunos/{id}/plano-corrida`
+
+Cria o plano de corrida do aluno (`201`) ou edita o plano ativo (`200`). Responde o plano, no formato de `plano` acima. O aluno tem um plano ativo só, por isso o endereço não tem id do plano.
+
+```json
+{
+  "nome": "Volta aos 10 km", "objetivo": "Correr 10 km sem dor", "dataInicio": "2026-12-21",
+  "semanas": [
+    { "corridas": [ { "id": 21, "tipo": "LEVE", "duracaoMin": 30, "paceDeSeg": 375, "paceAteSeg": 420, "descricao": null } ] },
+    { "corridas": [] },
+    { "corridas": [ { "tipo": "LONGO", "distanciaKm": 6 } ] }
+  ]
+}
+```
+
+- A posição na lista é o número da semana. Semana sem corrida vale (descanso).
+- `dataInicio` pode ser qualquer dia: o plano começa na segunda-feira daquela semana.
+- Corrida com `id` é uma que já existia e continua com o mesmo id: assim o "feita" do aluno não se perde. Sem `id`, é nova. Corrida que não veio sai do plano; a corrida feita que apontava pra ela continua no histórico, sem a ligação.
+
+Validações (`400`): nome; data de início; de 1 a 52 semanas e pelo menos uma corrida no plano; até 7 corridas por semana; em cada corrida, o tipo e pelo menos um entre tempo (1 a 600 min), distância (0,1 a 100 km) e descrição; pace de 2:30 a 20:00 por km, com `paceDeSeg` (o mais rápido) menor ou igual a `paceAteSeg`.
+
+### `DELETE /api/professor/alunos/{id}/plano-corrida`
+
+Encerra o plano ativo: ele sai da tela do aluno, mas não é apagado (as corridas feitas continuam ligadas a ele). Depois disso, um `PUT` cria um plano novo. `204`; `404` se o aluno não tiver plano ativo.
 
 ### `PUT /api/professor/alunos/{id}/anotacoes`
 
