@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0B1F3D">
+  <title>Registrar corrida</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="apple-mobile-web-app-title" content="AryFit">
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/pages/corrida-registrar.js"></script>
+</head>
+<body class="tema-aluno">
+
+  <header class="app-header">
+    <a class="back-link" href="corrida.html">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="../img/icons.svg#i-back"/></svg> Corrida
+    </a>
+    <p class="app-header__context" id="contexto">&nbsp;</p>
+    <h1 class="app-header__title" id="titulo">Registrar corrida</h1>
+  </header>
+
+  <main class="content content--with-bar" id="conteudo">
+    <p class="state-msg">Carregando…</p>
+  </main>
+
+  <div class="action-bar is-hidden" id="barra">
+    <p class="form-error is-hidden" id="erro" role="alert"></p>
+    <button class="btn" type="submit" form="form-corrida" id="salvar">Salvar corrida</button>
+  </div>
+
+  <!-- ===== Templates ===== -->
+
+  <template id="tpl-form">
+    <form id="form-corrida" class="content-stack" novalidate>
+      <!-- O que o plano pedia, quando a corrida é do plano -->
+      <div class="note-box is-hidden" data-role="prevista">
+        <strong data-field="previstaTitulo"></strong>
+        <span data-field="previstaTexto"></span>
+      </div>
+
+      <section class="card">
+        <div class="field">
+          <label class="field__label" for="data">Dia</label>
+          <input class="input" type="date" id="data" required>
+        </div>
+
+        <fieldset class="field fieldset">
+          <legend class="field__label">Tipo</legend>
+          <div class="choice" data-role="tipos"></div>
+          <p class="field__hint" id="dica-tipo"></p>
+        </fieldset>
+
+        <div class="field">
+          <p class="field__hint">Copie a distância e o tempo do relógio ou do Strava.</p>
+          <div class="grid-2">
+            <div class="field field--compact">
+              <label class="field__label" for="distancia">Distância</label>
+              <div class="unit"><input class="input" type="text" inputmode="decimal" id="distancia" autocomplete="off"><span class="unit__label">km</span></div>
+            </div>
+            <div class="field field--compact">
+              <label class="field__label" for="tempo">Tempo</label>
+              <input class="input" type="text" inputmode="numeric" id="tempo" autocomplete="off" aria-describedby="dica-tempo">
+              <p class="field__hint" id="dica-tempo">min:s ou h:min:s</p>
+            </div>
+          </div>
+          <p class="pace-calculado" id="pace" aria-live="polite"></p>
+        </div>
+
+        <fieldset class="field fieldset">
+          <legend class="field__label">Onde</legend>
+          <div class="choice" data-role="locais"></div>
+        </fieldset>
+      </section>
+
+      <section class="card">
+        <div class="field">
+          <label class="field__label" for="esforco">Esforço</label>
+          <select class="input" id="esforco"></select>
+          <p class="field__hint">De 1 (muito leve) a 10 (máximo). Corrida leve fica perto de 3 ou 4.</p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="dor">Sentiu dor?</label>
+          <div class="pain-scale">
+            <input type="range" id="dor" min="0" max="10" step="1" value="0">
+            <output id="dor-valor" for="dor">0/10</output>
+          </div>
+          <div class="pain-scale__ends"><span>0, sem dor</span><span>10, dor forte</span></div>
+        </div>
+
+        <fieldset class="field fieldset" id="locais-dor">
+          <legend class="field__label">Onde?</legend>
+          <div class="choice">
+            <input class="sr-only" type="checkbox" id="local-1" name="localDor" value="TORNOZELO">
+            <label for="local-1">Tornozelo</label>
+            <input class="sr-only" type="checkbox" id="local-2" name="localDor" value="JOELHO">
+            <label for="local-2">Joelho</label>
+            <input class="sr-only" type="checkbox" id="local-3" name="localDor" value="OUTRO">
+            <label for="local-3">Outro</label>
+          </div>
+          <label class="sr-only" for="local-outro">Outro local</label>
+          <input class="input field--other" id="local-outro" type="text" maxlength="60" placeholder="Qual local?">
+        </fieldset>
+
+        <!-- Só aparece quando o dia da corrida já passou -->
+        <div class="field is-hidden" id="dia-seguinte">
+          <label class="field__label" for="dor-dia-seguinte">E na manhã seguinte?</label>
+          <select class="input" id="dor-dia-seguinte"></select>
+          <p class="field__hint">A dor que piora no dia seguinte é o sinal pra segurar o volume.</p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="observacao">Como foi?</label>
+          <textarea class="input" id="observacao" maxlength="1000" placeholder="Opcional: percurso, clima, como se sentiu"></textarea>
+        </div>
+      </section>
+
+      <section class="card is-hidden" data-role="excluir">
+        <h2 class="card__title">Excluir corrida</h2>
+        <p class="muted subhead-gap">Ela sai da lista e das contas da semana. Se era uma corrida do plano, ela volta a aparecer como não feita.</p>
+        <button type="button" class="btn-text btn-text--danger" data-acao="excluir">Excluir esta corrida</button>
+      </section>
+    </form>
+  </template>
+
+</body>
+</html>

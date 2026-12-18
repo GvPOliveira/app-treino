@@ -24,6 +24,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 - Ficha do aluno: rotina atual, último treino, frequência da semana e anotações (só a professora vê)
 - Evolução do aluno: as mesmas telas de "Sua evolução" e da evolução de um exercício, do aluno
 - Peso e medidas do aluno: a professora registra a avaliação física e vê o que o aluno registrou, com o mesmo gráfico da tela dele
+- Corrida do aluno: a professora monta o plano por semanas (tipo, tempo ou distância, pace e descrição de cada corrida), do zero ou a partir do modelo "volta aos 10 km em 8 semanas", e vê a mesma página de corrida do aluno
 - Nova rotina / editar rotina: objetivo, dificuldade, divisão (em sequência ou por dia da semana) e orientações
 - Rotina: os treinos, com o próximo do aluno e quando cada um foi feito
 - Montar treino: exercícios do catálogo, séries (aquecimento ou trabalho, faixa de repetições, carga e sobra), descanso e observação; dá pra criar exercício novo no catálogo
@@ -36,6 +37,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 - Evolução de um exercício: aberta pela lista ou por um ponto de atenção, com o recorde, o gráfico de carga e repetições (com a faixa prevista) e todos os treinos
 - Seus treinos: o histórico, com a correção de um treino (carga, repetições, séries, cardio, dor) ou a exclusão. Dá pra completar um treino finalizado antes da hora: as séries que ficaram sem marcar aparecem pra acrescentar, e o cardio previsto já vem preenchido. Corrigir ou excluir o último treino corrige também a carga prevista
 - Peso e medidas: peso, gordura e circunferências, com gráfico da evolução de cada uma. A professora vê e registra as mesmas medidas
+- Corrida: o plano da semana, com o que já foi feito; o registro de cada corrida com o resumo do relógio ou do Strava (distância e tempo, o pace sai da conta), esforço e dor, inclusive a do dia seguinte; os km por semana, o pace das corridas leves e os alertas da regra da dor
 
 ## Estrutura
 

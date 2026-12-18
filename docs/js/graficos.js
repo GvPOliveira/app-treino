@@ -57,7 +57,10 @@ function esconderDica(q) {
  * Linha no tempo: [{ data: Date, valor, dica }], já em ordem.
  * unidade: texto depois do último valor (ex.: "kg").
  */
-export function linha(container, pontos, { unidade = "", rotulo = "" } = {}) {
+export function linha(container, pontos, { unidade = "", rotulo = "", formatar = null } = {}) {
+  // formatar(valor) troca o número do eixo e do fim da linha (o pace, em segundos, vira "6:10")
+  const noEixo = formatar ?? ((v) => fmt.format(v));
+  const noFim = formatar ?? ((v) => `${fmt.format(v)} ${unidade}`.trim());
   const altura = 190;
   const q = quadro(container, altura, rotulo);
   const m = { topo: 18, dir: 56, base: 24, esq: 34 };
@@ -79,7 +82,7 @@ export function linha(container, pontos, { unidade = "", rotulo = "" } = {}) {
 
   for (let v = yMin; v <= yMax + 1e-9; v += passo) {
     q.desenho.append(svg("line", { class: "chart__grid", x1: m.esq, x2: q.largura - m.dir, y1: y(v), y2: y(v) }));
-    q.desenho.append(svg("text", { class: "chart__tick", x: m.esq - 6, y: y(v) + 4, "text-anchor": "end" }, fmt.format(v)));
+    q.desenho.append(svg("text", { class: "chart__tick", x: m.esq - 6, y: y(v) + 4, "text-anchor": "end" }, noEixo(v)));
   }
 
   const diaMes = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -99,7 +102,7 @@ export function linha(container, pontos, { unidade = "", rotulo = "" } = {}) {
   }
   // Valor do último treino, no fim da linha
   const ultimo = pontos.at(-1);
-  q.desenho.append(svg("text", { class: "chart__end", x: x(ultimo.data) + 9, y: y(ultimo.valor) + 4 }, `${fmt.format(ultimo.valor)} ${unidade}`.trim()));
+  q.desenho.append(svg("text", { class: "chart__end", x: x(ultimo.data) + 9, y: y(ultimo.valor) + 4 }, noFim(ultimo.valor)));
 
   // Toque/mouse em qualquer ponto do gráfico: mostra o treino mais perto
   const alvo = svg("rect", { class: "chart__hit", x: 0, y: 0, width: q.largura, height: altura, tabindex: 0, "aria-label": rotulo });

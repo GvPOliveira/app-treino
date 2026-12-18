@@ -7,6 +7,8 @@
 // As regras aqui são uma versão simplificada das do backend (pacote service).
 // Quem vale de verdade é o backend: o mock só serve pra ver as telas funcionando.
 
+import { MODELO_VOLTA_10KM } from "../corrida.js";
+
 const STORAGE_KEY = "app-treino:mock-db:v5";
 // Formatos antigos: v3 sem as telas da professora, v4 sem o id de cada série feita (histórico)
 const STORAGE_KEYS_ANTIGAS = ["app-treino:mock-db:v3", "app-treino:mock-db:v4"];
@@ -182,11 +184,13 @@ function seed() {
     }, daysAgo(dias));
   });
 
+  seedCorrida(db);
+
   return {
     ...db,
     usuario: {
       id: 1, nome: "Gabriel", perfis: ["ALUNO"],
-      anotacoes: "Torceu o tornozelo em outubro. Evitar saltos e corrida por enquanto.",
+      anotacoes: "Torceu o tornozelo em outubro. Evitar saltos; na corrida, só rodagem leve no começo.",
     },
     nextId,
   };
@@ -354,6 +358,7 @@ function load() {
     if (saved) {
       nextId = saved.nextId;
       saved.medidas ??= [];
+      if (!saved.corridas) seedCorrida(saved); // dados guardados antes de existir a corrida
       return saved;
     }
   } catch { /* sem localStorage: usa os dados iniciais em memória */ }
@@ -687,6 +692,229 @@ function excluirMedida(data) {
   return noContent();
 }
 
+// ---------- Corrida (no backend: CorridaService e ResumoDeCorridas) ----------
+
+// O plano começou há duas semanas (hoje é a semana 3) e já tem corridas feitas, umas avulsas antes dele.
+// A corrida mais recente teve dor 4 no tornozelo e ainda não tem a dor do dia seguinte: a demonstração
+// mostra o alerta e o pedido de "como ficou no dia seguinte".
+function seedCorrida(alvo) {
+  const inicio = startOfWeek(new Date());
+  inicio.setDate(inicio.getDate() - 14);
+  const dia = (n) => { const d = new Date(inicio); d.setDate(d.getDate() + n); return isoLocal(d); };
+  const plano = {
+    id: id(), nome: MODELO_VOLTA_10KM.nome, objetivo: MODELO_VOLTA_10KM.objetivo, dataInicio: isoLocal(inicio),
+    semanas: MODELO_VOLTA_10KM.semanas.length, ativo: true,
+    corridas: MODELO_VOLTA_10KM.semanas.flatMap((corridas, i) =>
+      corridas.map((c, j) => ({ ...c, id: id(), semana: i + 1, ordem: j + 1 }))),
+  };
+  const prevista = (semana, ordem) => plano.corridas.find((c) => c.semana === semana && c.ordem === ordem).id;
+  const hoje = isoLocal(new Date());
+  // [dia a partir da segunda da semana 1, prevista, tipo, local, km, tempo (s), esforço, dor, locais, dor no dia seguinte]
+  const feitas = [
+    [-6, null, "LEVE", "ESTEIRA", 3, 1170, 4, 1, ["TORNOZELO"], 1],
+    [-3, null, "LEVE", "RUA", 3.4, 1290, 5, 2, ["TORNOZELO"], 1],
+    [1, prevista(1, 1), "LEVE", "RUA", 3.2, 1235, 4, 2, ["TORNOZELO"], 1],
+    [3, prevista(1, 2), "LEVE", "RUA", 3.9, 1510, 4, 1, ["TORNOZELO"], 0],
+    [8, prevista(2, 1), "LEVE", "RUA", 4, 1540, 4, 1, ["TORNOZELO"], 0],
+    [10, prevista(2, 2), "LEVE", "RUA", 4.7, 1805, 5, 2, ["TORNOZELO"], 2],
+    [12, null, "LEVE", "ESTEIRA", 2.5, 900, 3, 0, [], null],
+    [15, prevista(3, 1), "LEVE", "RUA", 4.9, 1830, 5, 4, ["TORNOZELO"], null],
+  ];
+  alvo.planosCorrida = [plano];
+  alvo.corridas = feitas.filter(([n]) => dia(n) <= hoje).map(([n, previstaId, tipo, local, distanciaKm, duracaoSeg,
+    esforco, dorNivel, dorLocais, dorDiaSeguinte]) => ({
+    id: id(), previstaId, data: dia(n), tipo, local, distanciaKm, duracaoSeg, esforco, dorNivel, dorLocais,
+    dorOutroLocal: null, dorDiaSeguinte: n < 15 ? dorDiaSeguinte : null,
+    observacao: n === 15 ? "Senti o tornozelo na descida da ponte." : null,
+  }));
+}
+
+const planoAtivo = () => db.planosCorrida.find((p) => p.ativo) ?? null;
+const segundaDaSemana = (iso) => isoLocal(startOfWeek(parseIso(iso)));
+const maisDias = (iso, n) => { const d = parseIso(iso); d.setDate(d.getDate() + n); return isoLocal(d); };
+const paceDe = (c) => Math.round(c.duracaoSeg / c.distanciaKm);
+const acharPrevista = (previstaId) =>
+  db.planosCorrida.flatMap((p) => p.corridas).find((c) => c.id === previstaId) ?? null;
+
+function corridaParaResposta(c) {
+  const p = c.previstaId == null ? null : acharPrevista(c.previstaId);
+  return {
+    ...c, paceSeg: paceDe(c),
+    prevista: p && { id: p.id, semana: p.semana, tipo: p.tipo, duracaoMin: p.duracaoMin, distanciaKm: p.distanciaKm,
+      paceDeSeg: p.paceDeSeg, paceAteSeg: p.paceAteSeg, descricao: p.descricao },
+  };
+}
+
+function planoParaResposta(plano, hoje) {
+  const semanaAtual = Math.floor(Math.round((parseIso(hoje) - parseIso(plano.dataInicio)) / 86400000) / 7) + 1;
+  const semanas = [];
+  for (let numero = 1; numero <= plano.semanas; numero++) {
+    const inicio = maisDias(plano.dataInicio, (numero - 1) * 7);
+    semanas.push({
+      numero, inicio, fim: maisDias(inicio, 6),
+      corridas: plano.corridas.filter((c) => c.semana === numero).sort((a, b) => a.ordem - b.ordem).map((p) => {
+        const feita = db.corridas.find((c) => c.previstaId === p.id);
+        const { semana, ordem, ...prevista } = p;
+        return { ...prevista, feita: feita ? { id: feita.id, data: feita.data, distanciaKm: feita.distanciaKm,
+          duracaoSeg: feita.duracaoSeg, paceSeg: paceDe(feita) } : null };
+      }),
+    });
+  }
+  return { id: plano.id, nome: plano.nome, objetivo: plano.objetivo, dataInicio: plano.dataInicio,
+    dataFim: maisDias(plano.dataInicio, plano.semanas * 7 - 1), totalSemanas: plano.semanas, semanaAtual, semanas };
+}
+
+// Da semana da primeira corrida (no máximo 12 pra trás) até a atual, como o ResumoDeCorridas
+function semanasDeCorrida(corridas, hoje) {
+  if (!corridas.length) return [];
+  const porSemana = new Map();
+  for (const c of corridas) {
+    const s = segundaDaSemana(c.data);
+    porSemana.set(s, [...(porSemana.get(s) ?? []), c]);
+  }
+  const atual = segundaDaSemana(hoje);
+  const limite = maisDias(atual, -7 * 11);
+  const primeira = [...porSemana.keys()].sort()[0];
+  const somaKm = (lista) => lista.reduce((t, c) => t + c.distanciaKm, 0);
+  const semanas = [];
+  for (let s = primeira > limite ? primeira : limite; s <= atual; s = maisDias(s, 7)) {
+    const lista = porSemana.get(s) ?? [];
+    const kmSemana = somaKm(lista);
+    const anterior = somaKm(porSemana.get(maisDias(s, -7)) ?? []);
+    const leves = lista.filter((c) => c.tipo === "LEVE");
+    const kmLeves = somaKm(leves);
+    const dores = lista.flatMap((c) => [c.dorNivel, c.dorDiaSeguinte]).filter((d) => d != null);
+    semanas.push({
+      inicio: s, corridas: lista.length, km: Math.round(kmSemana * 100) / 100,
+      duracaoSeg: lista.reduce((t, c) => t + c.duracaoSeg, 0),
+      paceLeveSeg: kmLeves > 0 ? Math.round(leves.reduce((t, c) => t + c.duracaoSeg, 0) / kmLeves) : null,
+      maiorDistanciaKm: lista.length ? Math.max(...lista.map((c) => c.distanciaKm)) : null,
+      variacaoPercentual: anterior > 0 ? Math.round((kmSemana - anterior) / anterior * 100) : null,
+      dorMaxima: dores.length ? Math.max(...dores) : null,
+    });
+  }
+  return semanas;
+}
+
+const NOMES_DOR = { TORNOZELO: "tornozelo", JOELHO: "joelho" };
+const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+// A regra da dor, como no ResumoDeCorridas
+function alertasDeCorrida(corridas, semanas, hoje) {
+  const alertas = [];
+  const recente = corridas.find((c) => c.data >= maisDias(hoje, -13) && (c.dorNivel != null || c.dorDiaSeguinte != null));
+  if (recente) {
+    const { dorNivel: durante, dorDiaSeguinte: depois } = recente;
+    if (depois != null && (depois > 3 || (durante != null && depois > durante))) {
+      const comparacao = durante != null && depois > durante ? `, pior que durante a corrida (${durante}/10)` : "";
+      alertas.push({ tipo: "DOR_DIA_SEGUINTE", corridaId: recente.id, mensagem: `No dia seguinte à corrida de ${diaMes(recente.data)}, a dor foi ${depois}/10${comparacao}. Pela regra da dor, volte ao volume da semana anterior antes de avançar.` });
+    } else if (durante != null && durante > 3) {
+      const locais = recente.dorLocais.map((l) => NOMES_DOR[l] ?? recente.dorOutroLocal ?? "outro local");
+      alertas.push({ tipo: "DOR_ALTA", corridaId: recente.id, mensagem: `Dor ${durante}/10${locais.length ? ` (${locais.join(" e ")})` : ""} na corrida de ${diaMes(recente.data)}. Acima de 3, a regra da dor é voltar ao volume da semana anterior.` });
+    }
+  }
+  let consideradas = semanas;
+  if (consideradas.at(-1)?.corridas === 0) consideradas = consideradas.slice(0, -1);
+  const [a, b, c] = consideradas.slice(-3).map((s) => s.dorMaxima);
+  if (consideradas.length >= 3 && a != null && b != null && c != null && a < b && b < c) {
+    alertas.push({ tipo: "DOR_SUBINDO", corridaId: null, mensagem: `A dor subiu duas semanas seguidas (${a} → ${b} → ${c}). Pare de aumentar o volume e procure uma avaliação com fisioterapeuta.` });
+  }
+  return alertas;
+}
+
+function painelDeCorrida() {
+  const hoje = isoLocal(new Date());
+  const corridas = [...db.corridas].sort((a, b) => (a.data === b.data ? b.id - a.id : a.data < b.data ? 1 : -1));
+  const semanas = semanasDeCorrida(corridas, hoje);
+  const plano = planoAtivo();
+  return ok({
+    aluno: { id: db.usuario.id, nome: db.usuario.nome }, hoje,
+    plano: plano && planoParaResposta(plano, hoje), semanas,
+    alertas: alertasDeCorrida(corridas, semanas, hoje),
+    corridas: corridas.map(corridaParaResposta),
+  });
+}
+
+function erroDaCorrida(body, atual) {
+  if (!body?.data) return "Informe a data da corrida.";
+  if (body.data > isoLocal(new Date())) return "A data da corrida não pode ser no futuro.";
+  if (!body.tipo) return "Escolha o tipo da corrida.";
+  if (!body.local) return "Escolha onde foi a corrida.";
+  if (body.distanciaKm == null) return "Informe a distância.";
+  if (body.distanciaKm < 0.1 || body.distanciaKm > 100) return "A distância vai de 0,1 a 100 km.";
+  if (body.duracaoSeg == null) return "Informe o tempo.";
+  if (body.duracaoSeg < 60 || body.duracaoSeg > 36000) return "O tempo vai de 1 minuto a 10 horas.";
+  const pace = body.duracaoSeg / body.distanciaKm;
+  if (pace < 150 || pace > 1200) return "O pace ficou fora do normal (entre 2:30 e 20:00 por km). Confira a distância e o tempo.";
+  if (body.previstaId != null && body.previstaId !== atual?.previstaId) {
+    if (!planoAtivo()?.corridas.some((c) => c.id === body.previstaId)) return "Essa corrida não está mais no plano. Recarregue a página.";
+    if (db.corridas.some((c) => c.previstaId === body.previstaId && c !== atual)) return "Essa corrida do plano já foi registrada. Corrija o registro dela.";
+  }
+  return null;
+}
+
+function gravarCorrida(body, atual) {
+  const erro = erroDaCorrida(body, atual);
+  if (erro) return badRequest(erro);
+  const comDor = (body.dorNivel ?? 0) > 0;
+  const corrida = atual ?? { id: id() };
+  Object.assign(corrida, {
+    previstaId: body.previstaId ?? null, data: body.data, tipo: body.tipo, local: body.local,
+    distanciaKm: body.distanciaKm, duracaoSeg: body.duracaoSeg, esforco: body.esforco ?? null,
+    dorNivel: body.dorNivel ?? null, dorLocais: comDor ? [...new Set(body.dorLocais ?? [])] : [],
+    dorOutroLocal: comDor && body.dorLocais?.includes("OUTRO") ? body.dorOutroLocal?.trim() || null : null,
+    dorDiaSeguinte: body.dorDiaSeguinte ?? null, observacao: body.observacao?.trim() || null,
+  });
+  if (!atual) db.corridas.push(corrida);
+  save();
+  return atual ? ok(corridaParaResposta(corrida)) : created(corridaParaResposta(corrida));
+}
+
+function erroDoPlano(body) {
+  if (!body?.nome?.trim()) return "Dê um nome ao plano.";
+  if (!body.dataInicio) return "Informe a data de início.";
+  if (!body.semanas?.length || body.semanas.length > 52) return "O plano tem de 1 a 52 semanas.";
+  if (!body.semanas.some((s) => s.corridas?.length)) return "Coloque pelo menos uma corrida no plano.";
+  for (const c of body.semanas.flatMap((s) => s.corridas ?? [])) {
+    if (!c.tipo) return "Escolha o tipo de cada corrida.";
+    if (c.duracaoMin == null && c.distanciaKm == null && !c.descricao?.trim()) return "Em cada corrida, informe o tempo, a distância ou uma descrição.";
+    if (c.paceDeSeg != null && c.paceAteSeg != null && c.paceDeSeg > c.paceAteSeg) return "No pace, o primeiro valor é o mais rápido (o menor), ex.: de 6:00 a 6:30.";
+  }
+  return null;
+}
+
+function salvarPlanoDeCorrida(body) {
+  const erro = erroDoPlano(body);
+  if (erro) return badRequest(erro);
+  const existente = planoAtivo();
+  const plano = existente ?? { id: id(), ativo: true, corridas: [] };
+  const antigas = new Set(plano.corridas.map((c) => c.id));
+  plano.nome = body.nome.trim();
+  plano.objetivo = body.objetivo?.trim() || null;
+  plano.dataInicio = segundaDaSemana(body.dataInicio);
+  plano.semanas = body.semanas.length;
+  plano.corridas = body.semanas.flatMap((s, i) => (s.corridas ?? []).map((c, j) => ({
+    id: c.id != null && antigas.has(c.id) ? c.id : id(), semana: i + 1, ordem: j + 1, tipo: c.tipo,
+    duracaoMin: c.duracaoMin ?? null, distanciaKm: c.distanciaKm ?? null, paceDeSeg: c.paceDeSeg ?? null,
+    paceAteSeg: c.paceAteSeg ?? null, descricao: c.descricao?.trim() || null,
+  })));
+  // Corrida feita que apontava pra uma prevista que saiu do plano perde a ligação (on delete set null)
+  const ficaram = new Set(plano.corridas.map((c) => c.id));
+  for (const c of db.corridas) if (antigas.has(c.previstaId) && !ficaram.has(c.previstaId)) c.previstaId = null;
+  if (!existente) db.planosCorrida.push(plano);
+  save();
+  const resposta = planoParaResposta(plano, isoLocal(new Date()));
+  return existente ? ok(resposta) : created(resposta);
+}
+
+function encerrarPlanoDeCorrida() {
+  const plano = planoAtivo();
+  if (!plano) return notFound("Esse aluno não tem plano de corrida.");
+  plano.ativo = false;
+  save();
+  return noContent();
+}
+
 function resumo(sessao) {
   return {
     id: sessao.id,
@@ -934,6 +1162,20 @@ const routes = [
 
   ["DELETE", /^\/aluno\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) => excluirMedida(m[1])],
 
+  // Corrida: o painel (plano, semanas, alertas e corridas) e o registro do aluno
+  ["GET", /^\/aluno\/corridas$/, () => painelDeCorrida()],
+  ["POST", /^\/aluno\/corridas$/, (m, body) => gravarCorrida(body, null)],
+  ["PUT", /^\/aluno\/corridas\/(\d+)$/, (m, body) => {
+    const corrida = db.corridas.find((c) => c.id === Number(m[1]));
+    return corrida ? gravarCorrida(body, corrida) : notFound("Corrida não encontrada.");
+  }],
+  ["DELETE", /^\/aluno\/corridas\/(\d+)$/, (m) => {
+    if (!db.corridas.some((c) => c.id === Number(m[1]))) return notFound("Corrida não encontrada.");
+    db.corridas = db.corridas.filter((c) => c.id !== Number(m[1]));
+    save();
+    return noContent();
+  }],
+
   // ----- Professora -----
 
   ["GET", /^\/professor\/inicio$/, () => ok({
@@ -988,6 +1230,13 @@ const routes = [
 
   ["DELETE", /^\/professor\/alunos\/(\d+)\/medidas\/(\d{4}-\d{2}-\d{2})$/, (m) =>
     alunoNaoEncontrado(Number(m[1])) ?? excluirMedida(m[2])],
+
+  // Corrida do aluno pela professora: o mesmo painel, e o plano (criar, editar, encerrar)
+  ["GET", /^\/professor\/alunos\/(\d+)\/corridas$/, (m) => alunoNaoEncontrado(Number(m[1])) ?? painelDeCorrida()],
+  ["PUT", /^\/professor\/alunos\/(\d+)\/plano-corrida$/, (m, body) =>
+    alunoNaoEncontrado(Number(m[1])) ?? salvarPlanoDeCorrida(body)],
+  ["DELETE", /^\/professor\/alunos\/(\d+)\/plano-corrida$/, (m) =>
+    alunoNaoEncontrado(Number(m[1])) ?? encerrarPlanoDeCorrida()],
 
   ["PUT", /^\/professor\/alunos\/(\d+)\/anotacoes$/, (m, body) => {
     const erro = alunoNaoEncontrado(Number(m[1]));

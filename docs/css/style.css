@@ -2280,3 +2280,251 @@ button.tab {
 .card--guardado .btn {
   margin-top: 10px;
 }
+
+/* ---------- Corrida ---------- */
+
+/* Navegação entre as semanas do plano: ‹ Semana 3 (esta) · 14/12 a 20/12 › */
+.semana-plano {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 12px 0 2px;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+}
+
+.semana-plano__titulo {
+  flex: 1;
+  font-size: 15px;
+  text-align: center;
+}
+
+.semana-plano__titulo span {
+  color: var(--text-soft);
+}
+
+.semana-plano .icon-btn:disabled {
+  opacity: 0.3;
+}
+
+/* Uma corrida prevista: marca (vazia ou com check), o que fazer e o botão de registrar */
+.prevista {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.prevista:last-child {
+  border-bottom: none;
+}
+
+.prevista__marca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  color: transparent;
+  border: 2px solid #B8C6C2;
+  border-radius: 50%;
+}
+
+.prevista--feita .prevista__marca {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.prevista__alvo {
+  font-weight: 400;
+}
+
+.prevista__feita {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary-ink);
+  text-decoration: none;
+}
+
+.prevista .btn--sm {
+  flex: none;
+  align-self: center;
+}
+
+/* Volume por semana: semana | barra dos km | km, e os detalhes embaixo */
+.volume {
+  margin-top: 8px;
+}
+
+.volume__linha {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.volume__linha:last-child {
+  border-bottom: none;
+}
+
+.volume__semana {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.volume__barra {
+  height: 10px;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 999px;
+}
+
+.volume__barra span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+.volume__km {
+  min-width: 64px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.volume__detalhe {
+  grid-column: 2 / 4;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.volume__linha--dor .volume__detalhe {
+  color: var(--warn);
+}
+
+/* Uma corrida feita */
+.corrida {
+  border-bottom: 1px solid var(--line);
+}
+
+.corrida:last-child {
+  border-bottom: none;
+}
+
+.corrida .list-item {
+  align-items: flex-start;
+  border-bottom: none;
+}
+
+.corrida .list-item__title .badge {
+  margin-left: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+  vertical-align: 1px;
+}
+
+.corrida__numeros {
+  display: block;
+  margin: 2px 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.corrida__dor {
+  display: block;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.corrida__dor--alta {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.corrida__obs {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--text-soft);
+}
+
+.corrida__seta {
+  align-self: center;
+}
+
+.corrida__dia-seguinte {
+  display: inline-block;
+  margin: -4px 0 10px;
+  font-size: 14px;
+}
+
+/* Pace calculado enquanto o aluno digita distância e tempo */
+.pace-calculado {
+  min-height: 22px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--primary-ink);
+}
+
+.pace-calculado--erro {
+  color: var(--alert);
+}
+
+/* Editor do plano de corrida */
+.semana-edicao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+
+.prevista-edicao {
+  border-bottom: 1px solid var(--line);
+}
+
+li:last-child > .prevista-edicao {
+  border-bottom: none;
+}
+
+.prevista-edicao__resumo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.prevista-edicao__resumo::-webkit-details-marker {
+  display: none;
+}
+
+.prevista-edicao[open] .exercise__chevron {
+  transform: rotate(180deg);
+}
+
+.prevista-edicao__campos {
+  display: grid;
+  gap: 10px;
+  padding: 0 0 14px;
+}
+
+/* Campos lado a lado com alturas diferentes (um com dica embaixo): cada um fica no topo */
+.grid-2 > .field,
+.grid-3 > .field {
+  align-content: start;
+}
