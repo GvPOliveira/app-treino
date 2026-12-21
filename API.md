@@ -327,6 +327,24 @@ Tudo da página de corrida: o plano ativo (ou `null`), o resumo por semana, os a
 - `alertas`: a regra da dor, olhando a corrida mais recente com dor informada nos últimos 14 dias. `DOR_ALTA`: dor acima de 3. `DOR_DIA_SEGUINTE`: no dia seguinte, acima de 3 ou pior que durante. `DOR_SUBINDO`: a dor máxima subiu duas semanas seguidas. Não tem alerta de volume (a regra dos 10%): a progressão é do plano da professora.
 - `prevista` de uma corrida: o que o plano pedia. `null` numa corrida avulsa ou se a professora tirou essa corrida do plano.
 
+### `GET /api/aluno/corridas/hoje`
+
+As corridas do plano ativo marcadas pra hoje, feitas ou não: é o aviso "Hoje tem corrida" do início do aluno.
+
+```json
+{
+  "data": "2026-12-17",
+  "corridas": [
+    { "id": 21, "diaSemana": "THURSDAY", "data": "2026-12-17", "tipo": "LEVE", "duracaoMin": 30, "distanciaKm": null,
+      "paceDeSeg": null, "paceAteSeg": null, "descricao": "Depois do treino de tornozelo.", "feita": null }
+  ]
+}
+```
+
+- Cada corrida tem o formato das corridas de `plano.semanas` acima. `feita` vem preenchida depois que o aluno registra.
+- Só entram as corridas com dia marcado: a sem dia o aluno faz quando quiser, então não é "de hoje". Sem plano ativo ou fora das semanas dele, `corridas` vem vazia.
+- `data` é o dia a que a resposta se refere. Sem internet, a tela pode receber uma resposta guardada de outro dia: confere `data` antes de mostrar o aviso.
+
 ### `POST /api/aluno/corridas`
 
 Registra uma corrida. `201` com a corrida (como na lista acima).

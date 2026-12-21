@@ -32,7 +32,7 @@ Cada perfil só vê as próprias telas: sem login, qualquer tela manda para o lo
 
 **Aluno** (`docs/aluno/`)
 
-- Início: treino de hoje, semana e rotina
+- Início: treino de hoje, a corrida marcada pra hoje ("Hoje tem corrida", com o atalho pra registrar), semana e rotina
 - Treino do dia: registro de carga e repetições por série. A carga prevista acompanha a do último treino (a professora sugere a de partida, o aluno decide quando subir); uma carga muito longe da prevista pede confirmação antes de enviar, pra um erro de digitação não mudar o treino. Finalizar com séries ou cardio sem marcar também pede confirmação
 - Sua evolução: o resumo (treinos, média por semana, exercícios evoluindo, peso) com os pontos de atenção, o calendário dos dias treinados com a meta da semana, a lista dos exercícios com a situação de cada um (evoluindo, mantendo ou sem progresso) e o relatório em PDF
 - Evolução de um exercício: aberta pela lista ou por um ponto de atenção, com o recorde, o gráfico de carga e repetições (com a faixa prevista) e todos os treinos

@@ -3,6 +3,7 @@ package io.github.gvpoliveira.apptreino.service;
 import io.github.gvpoliveira.apptreino.dto.AlunoRef;
 import io.github.gvpoliveira.apptreino.dto.CorridaRequest;
 import io.github.gvpoliveira.apptreino.dto.CorridaResponse;
+import io.github.gvpoliveira.apptreino.dto.CorridasDeHojeResponse;
 import io.github.gvpoliveira.apptreino.dto.CorridasResponse;
 import io.github.gvpoliveira.apptreino.dto.PlanoCorridaRequest;
 import io.github.gvpoliveira.apptreino.dto.PlanoCorridaResponse;
@@ -75,6 +76,29 @@ public class CorridaService {
         return new CorridasResponse(new AlunoRef(aluno.getId(), aluno.getNome()), hoje, plano, semanas,
                 ResumoDeCorridas.alertas(corridas, semanas, hoje),
                 corridas.stream().map(CorridaResponse::de).toList());
+    }
+
+    // ---------- O aviso do início ----------
+
+    /**
+     * As corridas do plano ativo marcadas pra hoje (pelo dia que a professora escolheu), feitas ou
+     * não. Sem plano, fora das semanas dele ou sem corrida marcada pra hoje, a lista vem vazia.
+     * Corrida sem dia não entra: o aluno escolhe quando fazer, então ela não é "de hoje".
+     */
+    @Transactional(readOnly = true)
+    public CorridasDeHojeResponse corridasDeHoje(Long alunoId) {
+        LocalDate hoje = LocalDate.now(clock);
+        List<PlanoCorridaResponse.CorridaPrevista> corridas = planoRepository.findByAlunoIdAndAtivoTrue(alunoId)
+                .map(plano -> {
+                    int semana = plano.semanaDe(hoje);
+                    return plano.getCorridas().stream()
+                            .filter(p -> p.getSemana() == semana && p.getDiaSemana() == hoje.getDayOfWeek())
+                            .map(p -> previstaParaResposta(p, plano.inicioDaSemana(semana),
+                                    corridaRepository.findByPrevistaId(p.getId()).orElse(null)))
+                            .toList();
+                })
+                .orElse(List.of());
+        return new CorridasDeHojeResponse(hoje, corridas);
     }
 
     // ---------- Registro, pelo aluno ----------
@@ -196,15 +220,20 @@ public class CorridaService {
         for (int numero = 1; numero <= plano.getSemanas(); numero++) {
             LocalDate inicio = plano.inicioDaSemana(numero);
             List<PlanoCorridaResponse.CorridaPrevista> corridas = porSemana.getOrDefault(numero, List.of()).stream()
-                    .map(p -> new PlanoCorridaResponse.CorridaPrevista(p.getId(), p.getDiaSemana(),
-                            diaNaSemana(inicio, p.getDiaSemana()), p.getTipo(), p.getDuracaoMin(),
-                            p.getDistanciaKm(), p.getPaceDeSeg(), p.getPaceAteSeg(), p.getDescricao(),
-                            feita(feitaPorPrevista.get(p.getId()))))
+                    .map(p -> previstaParaResposta(p, inicio, feitaPorPrevista.get(p.getId())))
                     .toList();
             semanas.add(new PlanoCorridaResponse.SemanaDoPlano(numero, inicio, inicio.plusDays(6), corridas));
         }
         return new PlanoCorridaResponse(plano.getId(), plano.getNome(), plano.getObjetivo(), plano.getDataInicio(),
                 plano.inicioDaSemana(plano.getSemanas()).plusDays(6), plano.getSemanas(), plano.semanaDe(hoje), semanas);
+    }
+
+    /** Uma corrida prevista como a tela recebe. segunda é o início da semana dela; feita, o registro (ou nulo). */
+    private static PlanoCorridaResponse.CorridaPrevista previstaParaResposta(CorridaPrevista p, LocalDate segunda,
+                                                                           Corrida feita) {
+        return new PlanoCorridaResponse.CorridaPrevista(p.getId(), p.getDiaSemana(), diaNaSemana(segunda, p.getDiaSemana()),
+                p.getTipo(), p.getDuracaoMin(), p.getDistanciaKm(), p.getPaceDeSeg(), p.getPaceAteSeg(),
+                p.getDescricao(), feita(feita));
     }
 
     /** A data do dia da semana numa semana do plano, que começa na segunda (MONDAY = 1, SUNDAY = 7). */

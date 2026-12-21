@@ -2,6 +2,7 @@ package io.github.gvpoliveira.apptreino.controller;
 
 import io.github.gvpoliveira.apptreino.dto.CorridaRequest;
 import io.github.gvpoliveira.apptreino.dto.CorridaResponse;
+import io.github.gvpoliveira.apptreino.dto.CorridasDeHojeResponse;
 import io.github.gvpoliveira.apptreino.dto.CorridasResponse;
 import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
 import io.github.gvpoliveira.apptreino.service.CorridaService;
@@ -36,6 +37,12 @@ public class CorridaController {
     @GetMapping
     public CorridasResponse painel(@AuthenticationPrincipal UsuarioLogado aluno) {
         return corridaService.painel(aluno.getId());
+    }
+
+    /** As corridas do plano marcadas pra hoje: o aviso "Hoje tem corrida" do início. */
+    @GetMapping("/hoje")
+    public CorridasDeHojeResponse hoje(@AuthenticationPrincipal UsuarioLogado aluno) {
+        return corridaService.corridasDeHoje(aluno.getId());
     }
 
     @PostMapping

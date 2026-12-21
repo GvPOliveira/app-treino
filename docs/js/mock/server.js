@@ -840,6 +840,14 @@ function alertasDeCorrida(corridas, semanas, hoje) {
   return alertas;
 }
 
+// As corridas do plano ativo marcadas pra hoje, feitas ou não (CorridaService.corridasDeHoje)
+function corridasDeHoje() {
+  const hoje = isoLocal(new Date());
+  const plano = planoAtivo();
+  const corridas = plano ? planoParaResposta(plano, hoje).semanas.flatMap((s) => s.corridas).filter((c) => c.data === hoje) : [];
+  return ok({ data: hoje, corridas });
+}
+
 function painelDeCorrida() {
   const hoje = isoLocal(new Date());
   const corridas = [...db.corridas].sort((a, b) => (a.data === b.data ? b.id - a.id : a.data < b.data ? 1 : -1));
@@ -1190,6 +1198,7 @@ const routes = [
 
   // Corrida: o painel (plano, semanas, alertas e corridas) e o registro do aluno
   ["GET", /^\/aluno\/corridas$/, () => painelDeCorrida()],
+  ["GET", /^\/aluno\/corridas\/hoje$/, () => corridasDeHoje()],
   ["POST", /^\/aluno\/corridas$/, (m, body) => gravarCorrida(body, null)],
   ["PUT", /^\/aluno\/corridas\/(\d+)$/, (m, body) => {
     const corrida = db.corridas.find((c) => c.id === Number(m[1]));
