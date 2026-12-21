@@ -168,7 +168,7 @@ Validações (`400` com mensagem):
 
 O backend guarda uma **cópia do previsto** (tipo, faixa, carga, sobra alvo) junto com cada série feita, pra que editar o treino depois não mude o histórico.
 
-**A carga prevista acompanha a do último treino**, pra cima ou pra baixo: a carga feita numa série de trabalho vira a prevista dessa série, e o próximo treino já sugere ela. A professora sugere a carga de partida; depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e às vezes a sugestão estava alta demais). Ela vê no resumo do treino quando a carga mudou (`mudancasDeCarga`). Aquecimento e séries sem carga prevista não mudam.
+**A carga prevista acompanha a do último treino**, pra cima ou pra baixo: a carga feita numa série de trabalho vira a prevista dessa série, e o próximo treino já sugere ela. A professora sugere a carga de partida; depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e às vezes a sugestão estava alta demais). Ela vê no resumo do treino quando a carga mudou (`mudancasDeCarga`). Aquecimento não muda. Série que a professora deixou sem carga passa a acompanhar quando o aluno registra uma carga maior que zero; com 0 (peso do corpo), continua sem carga.
 
 Vale o último treino por data (no mesmo dia, o registrado por último): um treino feito sem internet e enviado dias depois não muda a carga se já existe um treino mais novo com a mesma série.
 

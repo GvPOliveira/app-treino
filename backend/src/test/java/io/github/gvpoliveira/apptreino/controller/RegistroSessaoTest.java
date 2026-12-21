@@ -2,6 +2,7 @@ package io.github.gvpoliveira.apptreino.controller;
 
 import io.github.gvpoliveira.apptreino.TesteDeIntegracao;
 import io.github.gvpoliveira.apptreino.model.Rotina;
+import io.github.gvpoliveira.apptreino.model.Sessao;
 import io.github.gvpoliveira.apptreino.model.SeriePrevista;
 import io.github.gvpoliveira.apptreino.model.Treino;
 import io.github.gvpoliveira.apptreino.model.Usuario;
@@ -10,9 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Date;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -136,6 +140,56 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                 .andExpect(status().isCreated());
 
         assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(45.0);
+    }
+
+    @Test
+    void serieSemCargaPrevistaPassaAAcompanharACargaDoAluno() throws Exception {
+        // A professora deixou a carga da primeira série em branco: não sabia quanto ele usa
+        jdbc.update("update serie_prevista set carga = null where id = ?", primeiraDoSupino.getId());
+
+        registrar("""
+                {
+                  "treinoId": %d,
+                  "series": [
+                    { "seriePrevistaId": %d, "carga": 30, "reps": 10 },
+                    { "seriePrevistaId": %d, "carga": 40, "reps": 10 }
+                  ]
+                }
+                """.formatted(treinoB.getId(), primeiraDoSupino.getId(), segundaDoSupino.getId()))
+                .andExpect(status().isCreated());
+
+        // O próximo treino já sugere os 30 que ele usou
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(30.0);
+        mvc.perform(get("/api/aluno/treinos/{id}/execucao", treinoB.getId()).with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.exercicios[0].series[0].carga").value(30.0));
+    }
+
+    @Test
+    void migracaoDaASerieQueFicouSemCargaACargaDoUltimoTreino() throws Exception {
+        // Como estava antes da correção: as duas séries do supino sem carga prevista, e os treinos
+        // registrados não mudaram isso (o Cenario registra sem passar pela regra)
+        jdbc.update("update serie_prevista set carga = null where id in (?, ?)",
+                primeiraDoSupino.getId(), segundaDoSupino.getId());
+        cenario.treinou(aluno, treinoB, HOJE.minusDays(7), 30, 10, 10, 10);
+        Sessao ultimo = cenario.treinou(aluno, treinoB, HOJE.minusDays(2), 32.5, 10, 10, 10);
+        // Na segunda série, o último treino foi com o peso do corpo (0): ela continua sem carga
+        jdbc.update("update serie_feita set carga = 0 where serie_prevista_id = ? and sessao_id = ?",
+                segundaDoSupino.getId(), ultimo.getId());
+
+        jdbc.execute(migracao("db/migration/V11__carga_sugerida_das_series_sem_carga.sql"));
+
+        assertThat(cargaPrevista(primeiraDoSupino)).isEqualTo(32.5); // a do último, não a de 7 dias atrás
+        assertThat(cargaPrevista(segundaDoSupino)).isNull();
+        // O crucifixo tinha carga (12): a migração não mexe, mesmo com o treino registrando 32,5
+        assertThat(jdbc.queryForObject("""
+                select sp.carga from serie_prevista sp join exercicio_treino et on et.id = sp.exercicio_treino_id
+                where et.treino_id = ? and sp.id not in (?, ?) and sp.tipo = 'TRABALHO'
+                """, Double.class, treinoB.getId(), primeiraDoSupino.getId(), segundaDoSupino.getId()))
+                .isEqualTo(12.0);
+    }
+
+    private static String migracao(String caminho) throws IOException {
+        return new ClassPathResource(caminho).getContentAsString(StandardCharsets.UTF_8);
     }
 
     private Double cargaPrevista(SeriePrevista serie) {

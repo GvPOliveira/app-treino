@@ -24,17 +24,35 @@ class CargaPrevistaTest {
     }
 
     @Test
-    void aquecimentoESerieSemCargaNaoAcompanham() {
+    void aquecimentoNaoAcompanha() {
         SeriePrevista aquecimento = new SeriePrevista(null, 1, AQUECIMENTO, 12, 15, 20.0, null);
-        SeriePrevista semCarga = new SeriePrevista(null, 2, TRABALHO, 12, 15, null, null);
 
         aquecimento.acompanharCarga(30);
-        semCarga.acompanharCarga(10);
         aquecimento.trocarCargaDoUltimoTreino(20, 10.0);
-        semCarga.trocarCargaDoUltimoTreino(10, 5.0);
 
         assertThat(aquecimento.getCarga()).isEqualTo(20.0);
-        assertThat(semCarga.getCarga()).isNull();
+    }
+
+    @Test
+    void serieSemCargaPassaAAcompanharQuandoOAlunoUsaCarga() {
+        // A professora deixou em branco: não sabia quanto ele usa
+        SeriePrevista semCarga = new SeriePrevista(null, 1, TRABALHO, 8, 10, null, null);
+
+        semCarga.acompanharCarga(20);
+        assertThat(semCarga.getCarga()).isEqualTo(20.0);
+
+        semCarga.acompanharCarga(22); // daí pra frente, igual às outras
+        assertThat(semCarga.getCarga()).isEqualTo(22.0);
+    }
+
+    @Test
+    void pesoDoCorpoContinuaSemCarga() {
+        SeriePrevista barraFixa = new SeriePrevista(null, 1, TRABALHO, 6, 10, null, null);
+
+        barraFixa.acompanharCarga(0);
+        barraFixa.trocarCargaDoUltimoTreino(0, 0.0);
+
+        assertThat(barraFixa.getCarga()).isNull();
     }
 
     @Test

@@ -11,7 +11,7 @@ import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
 import { $, fromTemplate, fill, num, parseNum, parseDate, isoLocal, paramNumero, showError } from "../ui.js";
-import { TIPOS_CORRIDA, DIAS_DA_SEMANA, MODELO_VOLTA_10KM, lerPace, pace, textoDaPrevista } from "../corrida.js";
+import { TIPOS_CORRIDA, DIAS_DA_SEMANA, MODELO_VOLTA_10KM, lerPace, pace, textoDaPrevista, comDoisPontos } from "../corrida.js";
 
 const conteudo = $("#conteudo");
 const alunoId = paramNumero("aluno");
@@ -131,6 +131,12 @@ function renderCorrida(c, semana, posicao) {
   li.addEventListener("input", (ev) => {
     const campo = ev.target.dataset.campo;
     if (!campo) return;
+    // "6,15" vira "6:15" enquanto digita (o teclado do iPhone não tem dois pontos)
+    if ((campo === "paceDe" || campo === "paceAte") && comDoisPontos(ev.target.value) !== ev.target.value) {
+      const cursor = ev.target.selectionStart;
+      ev.target.value = comDoisPontos(ev.target.value);
+      ev.target.setSelectionRange(cursor, cursor);
+    }
     c[campo] = ev.target.value;
     mudou();
     atualizarResumo();

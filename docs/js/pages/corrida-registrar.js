@@ -10,7 +10,7 @@ import { api, irPara } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
 import { $, $$, fromTemplate, fill, num, parseNum, dataCurta, paramNumero, showError } from "../ui.js";
-import { TIPOS_CORRIDA, LOCAIS_CORRIDA, DIAS_DA_SEMANA, lerTempo, tempo, pace, textoDaPrevista } from "../corrida.js";
+import { TIPOS_CORRIDA, LOCAIS_CORRIDA, DIAS_DA_SEMANA, lerTempo, comDoisPontos, tempo, pace, textoDaPrevista } from "../corrida.js";
 
 const conteudo = $("#conteudo");
 const corridaId = paramNumero("id");
@@ -95,6 +95,15 @@ function mostrarPrevista() {
 function atualizarDica() {
   const tipo = $('input[name="tipo"]:checked')?.value;
   $("#dica-tipo").textContent = tipo ? TIPOS_CORRIDA[tipo].dica : "";
+}
+
+// "31,10" vira "31:10" enquanto digita (o teclado do iPhone não tem dois pontos)
+function trocarPorDoisPontos(input) {
+  const novo = comDoisPontos(input.value);
+  if (novo === input.value) return;
+  const cursor = input.selectionStart;
+  input.value = novo;
+  input.setSelectionRange(cursor, cursor);
 }
 
 function atualizarPace() {
@@ -209,6 +218,7 @@ function render() {
   form.addEventListener("input", (ev) => {
     $("#erro").classList.add("is-hidden");
     if (ev.target.name === "tipo") atualizarDica();
+    if (ev.target.id === "tempo") trocarPorDoisPontos(ev.target);
     if (ev.target.id === "distancia" || ev.target.id === "tempo") atualizarPace();
     if (ev.target.id === "dor" || ev.target.name === "localDor") atualizarDor();
     if (ev.target.id === "data") atualizarDiaSeguinte();
