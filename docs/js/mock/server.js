@@ -537,7 +537,7 @@ function registrar(body, data = isoLocal(new Date())) {
   // Um treino enviado depois, quando já existe um mais novo, não muda nada.
   for (const f of sessao.series) {
     const s = seriePrevista(f.seriePrevistaId);
-    if (s && s.tipo === TR && s.carga != null && ehDoUltimoTreino(sessao, f)) s.carga = f.carga;
+    if (s && s.tipo === TR && (s.carga != null || f.carga > 0) && ehDoUltimoTreino(sessao, f)) s.carga = f.carga;
   }
   return sessao;
 }
@@ -659,7 +659,7 @@ function corrigirSessao(sessao, body) {
     const nova = serieFeita(e, s, dados);
     sessao.series.push(nova);
     // Igual ao registro: a carga prevista acompanha, se este é o último treino com a série
-    if (s.tipo === TR && s.carga != null && ehDoUltimoTreino(sessao, nova)) s.carga = nova.carga;
+    if (s.tipo === TR && (s.carga != null || nova.carga > 0) && ehDoUltimoTreino(sessao, nova)) s.carga = nova.carga;
   }
   sessao.cardios = cardios;
   sessao.observacao = body.observacao?.trim() || null;

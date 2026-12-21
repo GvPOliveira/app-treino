@@ -57,11 +57,12 @@ public class SeriePrevista {
      * carga de partida, e depois quem decide é o aluno (ele sobe quando bate o máximo da faixa, e
      * às vezes a sugestão dela estava alta demais). O próximo treino já sugere a carga da última vez.
      * <p>
-     * Só séries de trabalho com carga: aquecimento varia de um dia pro outro, e série sem carga
-     * (prancha, barra fixa) não tem o que acompanhar.
+     * Só séries de trabalho: aquecimento varia de um dia pro outro. A série que a professora deixou
+     * sem carga (às vezes ela não sabe quanto o aluno usa) passa a acompanhar quando ele registra uma
+     * carga; com 0 (peso do corpo: prancha, barra fixa), ela continua sem carga.
      */
     public void acompanharCarga(double feita) {
-        if (tipo == TipoSerie.TRABALHO && carga != null) {
+        if (tipo == TipoSerie.TRABALHO && (carga != null || feita > 0)) {
             carga = feita;
         }
     }
