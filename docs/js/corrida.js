@@ -46,6 +46,11 @@ export function lerTempo(texto) {
   return n.length === 2 ? n[0] * 60 + n[1] : n[0] * 3600 + n[1] * 60 + n[2];
 }
 
+// O teclado numérico do iPhone não tem dois pontos: os campos de tempo e pace abrem o teclado com
+// vírgula (inputmode="decimal"), e a vírgula ou o ponto viram ":" enquanto a pessoa digita.
+// Troca 1 caractere por 1, então o cursor pode ficar onde estava.
+export const comDoisPontos = (texto) => texto.replace(/[.,]/g, ":");
+
 // "5:30" -> 330. Também aceita "5.30" e "5,30" (os segundos sempre com 2 dígitos). null se vazio ou inválido.
 export function lerPace(texto) {
   const limpo = String(texto ?? "").trim();
