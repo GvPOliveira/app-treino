@@ -1,10 +1,13 @@
 // Página: início do aluno (aluno/inicio.html)
-// Dados: GET /me (conferência do perfil) e GET /aluno/inicio
+// Dados: GET /me (conferência do perfil), GET /aluno/inicio e GET /aluno/corridas/hoje
+//
+// O que há pra fazer hoje vem primeiro: o treino do dia ou a corrida marcada pra hoje.
 
 import { api } from "../api.js";
 import { exigirPerfil } from "../sessao.js";
 import * as fila from "../fila.js";
-import { $, fromTemplate, fill, renderWeek, quando, contar, toast, showError, OBJETIVOS, DIAS_DA_SEMANA } from "../ui.js";
+import { $, fromTemplate, fill, renderWeek, quando, contar, toast, showError, isoLocal, OBJETIVOS, DIAS_DA_SEMANA } from "../ui.js";
+import { TIPOS_CORRIDA, textoDaPrevista, textoDaFeita } from "../corrida.js";
 
 const conteudo = $("#conteudo");
 let me = null; // aluno logado
@@ -31,7 +34,8 @@ function noDia(diaSemana) {
   return dia === "sábado" || dia === "domingo" ? `no ${dia}` : `na ${dia}`;
 }
 
-function renderTreinoDoDia(dados) {
+// temCorrida: há corrida pra fazer hoje. Aí o dia sem treino não é "descanso", só não tem musculação.
+function renderTreinoDoDia(dados, temCorrida) {
   const { proximoTreino: t, ultimoFeito, treinouHoje } = dados;
   const card = fromTemplate("tpl-proximo");
   const deHoje = treinoEhDeHoje(dados);
@@ -43,6 +47,8 @@ function renderTreinoDoDia(dados) {
     rotulo = t.diaSemana
       ? `Treino de hoje feito! O próximo é ${noDia(t.diaSemana)}:`
       : "Treino de hoje feito! O próximo é:";
+  } else if (temCorrida) {
+    rotulo = `Hoje não tem musculação. O próximo treino é ${noDia(t.diaSemana)}:`;
   } else {
     rotulo = `Hoje é dia de descanso. O próximo treino é ${noDia(t.diaSemana)}:`;
   }
@@ -60,6 +66,41 @@ function renderTreinoDoDia(dados) {
   link.href = `treino.html?id=${t.id}`;
   if (!deHoje) link.classList.add("btn--outline");
   return card;
+}
+
+// ---------- Corrida de hoje ----------
+
+// As corridas da resposta, se ela é de hoje. Sem internet, a resposta guardada no celular pode ser
+// de outro dia (o aviso de ontem não vale hoje). Se a busca falhou, o início aparece sem o aviso.
+function corridasDeHoje(resultado) {
+  if (resultado.status !== "fulfilled" || resultado.value.data !== isoLocal(new Date())) return [];
+  return resultado.value.corridas;
+}
+
+// principal: o botão cheio só quando a corrida é a primeira coisa do dia (senão é o do treino)
+function renderCorridaDeHoje(c, principal) {
+  const card = fromTemplate("tpl-corrida-hoje");
+  const alvo = textoDaPrevista(c);
+  const link = card.querySelector('[data-link="corrida"]');
+  fill(card, {
+    rotulo: c.feita ? "Corrida de hoje feita!" : "Hoje tem corrida",
+    nome: [TIPOS_CORRIDA[c.tipo].nome, alvo].filter(Boolean).join(" · "),
+    detalhe: c.feita ? textoDaFeita(c.feita) : c.descricao ?? "",
+    acao: c.feita ? "Ver suas corridas" : "Registrar corrida",
+  });
+  card.querySelector('[data-field="detalhe"]').classList.toggle("is-hidden", !c.feita && !c.descricao);
+  link.href = c.feita ? "corrida.html" : `corrida-registrar.html?prevista=${c.id}`;
+  if (c.feita || !principal) link.classList.add("btn--outline");
+  return card;
+}
+
+// O treino do dia e as corridas de hoje, na ordem: o que falta fazer primeiro
+function renderDoDia(dados, corridas) {
+  const faltaCorrer = corridas.some((c) => !c.feita);
+  const corridaPrimeiro = faltaCorrer && !treinoEhDeHoje(dados);
+  const treino = renderTreinoDoDia(dados, faltaCorrer);
+  const cards = corridas.map((c) => renderCorridaDeHoje(c, corridaPrimeiro));
+  return corridaPrimeiro ? [...cards, treino] : [treino, ...cards];
 }
 
 function renderSemana(semana) {
@@ -149,25 +190,34 @@ async function carregar() {
     $("#nome").textContent = me.nome;
     $("#avatar").textContent = me.nome.charAt(0).toUpperCase();
 
-    const dados = await api.get("/aluno/inicio");
+    // As duas buscas juntas. A da corrida não derruba o início: se falhar, só fica sem o aviso.
+    const [inicio, corrida] = await Promise.allSettled([api.get("/aluno/inicio"), api.get("/aluno/corridas/hoje")]);
+    const corridas = corridasDeHoje(corrida);
+    if (inicio.status === "rejected") {
+      if (inicio.reason.status === 404) return semRotina(inicio.reason, corridas);
+      throw inicio.reason;
+    }
+    const dados = inicio.value;
 
-    const partes = [...renderPendentes(), renderTreinoDoDia(dados), renderSemana(dados.semana)];
+    const partes = [...renderPendentes(), ...renderDoDia(dados, corridas), renderSemana(dados.semana)];
     if (dados.rotina.orientacoes) {
       partes.push(fill(fromTemplate("tpl-recado"), { texto: dados.rotina.orientacoes }));
     }
     partes.push(renderRotina(dados.rotina, treinoEhDeHoje(dados)), fromTemplate("tpl-atalhos"));
     conteudo.replaceChildren(...partes);
     enviarGuardados();
-  } catch (e) {
-    if (e.status === 404) {
-      // Sem rotina ou rotina sem treinos: não é erro, é só esperar a professora montar.
-      // A mensagem vem da API; "Tentar de novo" não resolveria nada, então não aparece.
-      showError(conteudo, e.message);
-      conteudo.append(fromTemplate("tpl-atalhos")); // o histórico continua lá, mesmo sem rotina
-      return;
-    }
+  } catch {
     showError(conteudo, "Não foi possível carregar seus treinos. Confira a internet e tente de novo.", carregar);
   }
+}
+
+// Sem rotina ou rotina sem treinos: não é erro, é só esperar a professora montar. A mensagem vem
+// da API; "Tentar de novo" não resolveria nada, então não aparece. A corrida de hoje (se tiver) e
+// os atalhos continuam: o plano de corrida não depende da rotina.
+function semRotina(erro, corridas) {
+  showError(conteudo, erro.message);
+  conteudo.prepend(...corridas.map((c) => renderCorridaDeHoje(c, true)));
+  conteudo.append(fromTemplate("tpl-atalhos"));
 }
 
 // Volta da tela de treino com ?finalizado=1

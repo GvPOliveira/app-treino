@@ -44,6 +44,19 @@
     </section>
   </template>
 
+  <!-- A corrida que o plano marca pra hoje (uma por cartão). Feita, vira o resumo do que foi feito -->
+  <template id="tpl-corrida-hoje">
+    <section class="card">
+      <p class="list-item__meta" data-field="rotulo"></p>
+      <h2 class="today__title" data-field="nome"></h2>
+      <p class="list-item__meta" data-field="detalhe"></p>
+      <a class="btn today__cta" data-link="corrida">
+        <svg class="icon" aria-hidden="true"><use href="../img/icons.svg#i-run"/></svg>
+        <span data-field="acao"></span>
+      </a>
+    </section>
+  </template>
+
   <template id="tpl-semana">
     <section class="card">
       <div class="card__head">

@@ -189,6 +189,48 @@ class CorridaTest extends TesteDeIntegracao {
     }
 
     @Test
+    void corridasDeHojeTrazSoAsMarcadasPraHojeFeitasOuNao() throws Exception {
+        // Sem plano: lista vazia
+        mvc.perform(get("/api/aluno/corridas/hoje").with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("2026-12-10"))
+                .andExpect(jsonPath("$.corridas", hasSize(0)));
+
+        // HOJE é quinta da semana 1. Só a de quinta da semana 1 entra: não a sem dia, não a de
+        // domingo, nem a de quinta da semana 2
+        ResultActions plano = salvarPlano(professora, aluno, """
+                { "nome": "Volta aos 10 km", "dataInicio": "2026-12-07",
+                  "semanas": [
+                    { "corridas": [
+                        { "diaSemana": "THURSDAY", "tipo": "LEVE", "duracaoMin": 30, "descricao": "Depois do tornozelo." },
+                        { "tipo": "LEVE", "duracaoMin": 20 },
+                        { "diaSemana": "SUNDAY", "tipo": "LONGO", "distanciaKm": 6 } ] },
+                    { "corridas": [ { "diaSemana": "THURSDAY", "tipo": "LEVE", "duracaoMin": 35 } ] }
+                  ] }
+                """).andExpect(status().isCreated());
+        long quinta = id(plano, "$.semanas[0].corridas[0].id");
+
+        mvc.perform(get("/api/aluno/corridas/hoje").with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.corridas", hasSize(1)))
+                .andExpect(jsonPath("$.corridas[0].id").value(quinta))
+                .andExpect(jsonPath("$.corridas[0].data").value("2026-12-10"))
+                .andExpect(jsonPath("$.corridas[0].duracaoMin").value(30))
+                .andExpect(jsonPath("$.corridas[0].descricao").value("Depois do tornozelo."))
+                .andExpect(jsonPath("$.corridas[0].feita").isEmpty());
+
+        // Depois de registrar, continua na lista, com o que foi feito
+        long corridaId = id(registrar(aluno, corrida("2026-12-10", quinta)).andExpect(status().isCreated()), "$.id");
+        mvc.perform(get("/api/aluno/corridas/hoje").with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.corridas", hasSize(1)))
+                .andExpect(jsonPath("$.corridas[0].feita.id").value(corridaId));
+
+        // A professora não usa essa rota (o perfil dela é outro)
+        mvc.perform(get("/api/aluno/corridas/hoje").with(logadoComo(professora)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void encerrarOPlanoTiraDaTelaENaoDeixaRegistrarNele() throws Exception {
         long primeira = id(salvarPlano(professora, aluno, PLANO), "$.semanas[0].corridas[0].id");
 
