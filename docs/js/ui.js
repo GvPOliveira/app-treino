@@ -23,7 +23,10 @@ export function fill(el, data) {
 
 // ---------- Formatação ----------
 
-const nf = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+// Até 2 casas: anilha de 1,25 kg (31,25 kg) e balança com 0,05 kg (80,35 kg). Com 1 casa, o número
+// aparecia arredondado e, nos campos que vêm preenchidos (corrigir treino, editar medida, carga
+// sugerida), era salvo arredondado.
+const nf = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 export const num = (n) => (n == null ? "" : nf.format(n));
 
 // Aceita "6,5" ou "6.5"; devolve null se vazio

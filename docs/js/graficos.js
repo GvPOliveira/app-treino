@@ -23,7 +23,7 @@ function passoRedondo(bruto) {
   return base * 10;
 }
 
-const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
 // Monta o quadro: <div class="chart"> com o SVG e a dica (tooltip)
 function quadro(container, altura, rotulo) {

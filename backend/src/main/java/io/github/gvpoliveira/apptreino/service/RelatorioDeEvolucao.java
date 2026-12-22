@@ -638,8 +638,8 @@ public class RelatorioDeEvolucao {
         return numero(carga) + " kg";
     }
 
-    /** 22 → "22"; 22.5 → "22,5" (DecimalFormat não é thread-safe: um novo a cada uso). */
-    private static String numero(double valor) {
-        return new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(PT_BR)).format(valor);
+    /** 22 → "22"; 22.5 → "22,5"; 31.25 → "31,25" (DecimalFormat não é thread-safe: um novo a cada uso). */
+    static String numero(double valor) {
+        return new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(PT_BR)).format(valor);
     }
 }
