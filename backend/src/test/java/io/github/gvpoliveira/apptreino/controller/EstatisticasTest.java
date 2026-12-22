@@ -12,12 +12,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
+import org.springframework.http.MediaType;
 
 import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -243,6 +246,28 @@ class EstatisticasTest extends TesteDeIntegracao {
                 .contains("42,5 kg × 10")
                 .contains("+2,5 kg")
                 .contains("Crucifixo (por halter)");
+    }
+
+    @Test
+    void pdfTrazACorridaEOPesoMesmoDeAntesDoPrimeiroTreino() throws Exception {
+        cenario.treinou(aluno, treinoB, LocalDate.of(2026, 12, 8), 40, 10, 10, 12);
+        // A corrida e o peso são de antes do primeiro treino de musculação, mas dentro dos 3 meses
+        mvc.perform(post("/api/aluno/corridas").with(logadoComo(aluno)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "previstaId": null, "data": "2026-12-01", "tipo": "LEVE", "local": "RUA",
+                                  "distanciaKm": 5, "duracaoSeg": 1860, "esforco": 4, "dorNivel": 1,
+                                  "dorLocais": ["TORNOZELO"], "dorOutroLocal": null, "dorDiaSeguinte": 2,
+                                  "observacao": null }"""))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/aluno/medidas/{data}", "2026-12-01").with(logadoComo(aluno)).with(comTokenCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"pesoKg\": 81.5 }"))
+                .andExpect(status().isCreated());
+
+        byte[] pdf = mvc.perform(get("/api/aluno/estatisticas/pdf").with(logadoComo(aluno)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(textoDoPdf(pdf)).contains("Corrida por corrida").contains("6:12/km").contains("81,5 kg");
     }
 
     @Test
