@@ -73,6 +73,45 @@ class CalculoDeEstatisticasTest {
     }
 
     @Test
+    void avisaQuandoOTreinoRendeMenosComAMesmaMelhorSerie() {
+        ExercicioTreino inclinado = comDuasSeries("Supino inclinado");
+        duasSeries(inclinado, 10, 10, 10);
+        duasSeries(inclinado, 3, 10, 7); // a melhor série é a mesma: a situação sozinha não mostra a queda
+
+        assertThat(calcular().exercicios().getFirst().situacao()).isEqualTo(Situacao.MANTENDO);
+        var quedas = calcular().atencao().quedasDeVolume();
+        assertThat(quedas).hasSize(1);
+        assertThat(quedas.getFirst().exercicio()).isEqualTo("Supino inclinado");
+        assertThat(quedas.getFirst().repsAntes()).isEqualTo(20);
+        assertThat(quedas.getFirst().repsDepois()).isEqualTo(17);
+        assertThat(quedas.getFirst().percentual()).isEqualTo(15);
+    }
+
+    @Test
+    void naoAvisaQuedaPequenaNemQuandoAMelhorSerieMelhorou() {
+        ExercicioTreino inclinado = comDuasSeries("Supino inclinado");
+        duasSeries(inclinado, 17, 10, 10);
+        duasSeries(inclinado, 10, 10, 9); // 5% a menos: variação normal
+        assertThat(calcular().atencao().quedasDeVolume()).isEmpty();
+
+        duasSeries(inclinado, 3, 12, 4); // rendeu menos no total, mas bateu o recorde
+        assertThat(calcular().atencao().quedasDeVolume()).isEmpty();
+    }
+
+    private ExercicioTreino comDuasSeries(String nome) {
+        return treino.adicionarExercicio(new Exercicio(nome, "Peito", true), 60, null)
+                .adicionarSerie(TRABALHO, 8, 12, 18.0, 2)
+                .adicionarSerie(TRABALHO, 8, 12, 18.0, 2);
+    }
+
+    private void duasSeries(ExercicioTreino exercicio, int diasAtras, int reps1, int reps2) {
+        Sessao sessao = new Sessao(null, treino, HOJE.minusDays(diasAtras), Instant.EPOCH, null);
+        sessao.registrarSerie(exercicio.getSeries().get(0), 18, reps1, null);
+        sessao.registrarSerie(exercicio.getSeries().get(1), 18, reps2, null);
+        sessoes.add(sessao);
+    }
+
+    @Test
     void subirRepeticoesNaMesmaCargaTambemEEvoluir() {
         // Dupla progressão: 40 kg o tempo todo, as repetições subindo
         supino(1, 40, 8);

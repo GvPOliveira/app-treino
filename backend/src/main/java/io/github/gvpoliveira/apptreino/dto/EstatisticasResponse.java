@@ -84,14 +84,28 @@ public record EstatisticasResponse(
     public record Ponto(LocalDate data, double carga, int reps, List<SerieDoDia> series) {
     }
 
-    public record SerieDoDia(double carga, int reps) {
+    /** {@code sobra}: quantas repetições ainda dava pra fazer; null quando o aluno não informou. */
+    public record SerieDoDia(double carga, int reps, Integer sobra) {
     }
 
     public record Recorde(LocalDate data, double carga, int reps) {
     }
 
     /** O que vale olhar com atenção no período. */
-    public record Atencao(List<Estagnado> estagnados, List<AbaixoDaFaixa> abaixoDaFaixa, List<DorRelatada> dores) {
+    public record Atencao(List<Estagnado> estagnados, List<AbaixoDaFaixa> abaixoDaFaixa,
+                          List<QuedaDeVolume> quedasDeVolume, List<DorRelatada> dores) {
+    }
+
+    /**
+     * Exercício em que o último treino rendeu menos que o anterior, com o mesmo número de séries e sem
+     * melhorar a melhor série. A situação olha só a melhor série, então não mostra isso.
+     *
+     * @param antes      data do penúltimo treino do período com esse exercício; {@code depois}, a do último
+     * @param repsAntes  soma das repetições (segundos, se por tempo) das séries de trabalho
+     * @param percentual quanto o volume caiu (carga × repetições; só repetições, se sem carga). Ex.: 10
+     */
+    public record QuedaDeVolume(Long exercicioId, String exercicio, boolean porTempo, LocalDate antes,
+                                LocalDate depois, int repsAntes, int repsDepois, int percentual) {
     }
 
     /**
@@ -122,6 +136,7 @@ public record EstatisticasResponse(
     public record CardioResumo(int vezes, int minutos, List<CardioPorTipo> porTipo) {
     }
 
-    public record CardioPorTipo(TipoCardio tipo, int vezes, int minutos) {
+    /** {@code km}: soma do que dá pra saber (distância, ou velocidade × tempo); null se nenhum informou. */
+    public record CardioPorTipo(TipoCardio tipo, int vezes, int minutos, Double km) {
     }
 }

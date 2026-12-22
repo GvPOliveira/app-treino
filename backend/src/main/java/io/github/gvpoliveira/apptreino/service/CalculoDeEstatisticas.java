@@ -12,6 +12,7 @@ import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Estagnado;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.EvolucaoExercicio;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Frequencia;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Ponto;
+import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.QuedaDeVolume;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.Recorde;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.SemanaDeTreino;
 import io.github.gvpoliveira.apptreino.dto.EstatisticasResponse.SerieDoDia;
@@ -54,6 +55,9 @@ final class CalculoDeEstatisticas {
      */
     static final int TREINOS_PRA_ESTAGNAR = 4;
 
+    /** Queda de volume (em %) entre dois treinos a partir da qual vale avisar: menos que isso é variação normal. */
+    static final int QUEDA_DE_VOLUME = 10;
+
     private CalculoDeEstatisticas() {
     }
 
@@ -77,7 +81,8 @@ final class CalculoDeEstatisticas {
                 aluno, periodo, inicio, hoje,
                 frequencia(doPeriodo, metaSemanal, inicio, hoje),
                 exercicios,
-                new Atencao(estagnados(exercicios), abaixoDaFaixa(historia, inicio, hoje), dores(doPeriodo)),
+                new Atencao(estagnados(exercicios), abaixoDaFaixa(historia, inicio, hoje),
+                        quedasDeVolume(exercicios), dores(doPeriodo)),
                 cardio(doPeriodo));
     }
 
@@ -235,7 +240,7 @@ final class CalculoDeEstatisticas {
 
     private static Ponto ponto(TreinoDoExercicio treino) {
         List<SerieDoDia> series = treino.trabalho().stream()
-                .map(s -> new SerieDoDia(s.getCarga(), s.getReps()))
+                .map(s -> new SerieDoDia(s.getCarga(), s.getReps(), s.getSobra()))
                 .toList();
         return new Ponto(treino.data(), treino.melhor().getCarga(), treino.melhor().getReps(), series);
     }
@@ -284,6 +289,43 @@ final class CalculoDeEstatisticas {
         return reps < minimo;
     }
 
+    /**
+     * Compara o último treino com o anterior. Só vale com o mesmo número de séries (com menos séries, o
+     * volume cai por escolha) e sem melhora na melhor série (subir a carga e fazer menos repetições é o esperado).
+     */
+    private static List<QuedaDeVolume> quedasDeVolume(List<EvolucaoExercicio> exercicios) {
+        List<QuedaDeVolume> lista = new ArrayList<>();
+        for (EvolucaoExercicio e : exercicios) {
+            if (e.pontos().size() < 2) {
+                continue;
+            }
+            Ponto antes = e.pontos().get(e.pontos().size() - 2);
+            Ponto depois = e.pontos().getLast();
+            boolean melhorou = depois.carga() > antes.carga()
+                    || depois.carga() == antes.carga() && depois.reps() > antes.reps();
+            double volumeAntes = volume(antes, e.semCarga());
+            if (melhorou || antes.series().size() != depois.series().size() || volumeAntes == 0) {
+                continue;
+            }
+            int queda = (int) Math.round((volumeAntes - volume(depois, e.semCarga())) / volumeAntes * 100);
+            if (queda >= QUEDA_DE_VOLUME) {
+                lista.add(new QuedaDeVolume(e.id(), e.nome(), e.porTempo(), antes.data(), depois.data(),
+                        somaReps(antes), somaReps(depois), queda));
+            }
+        }
+        return lista;
+    }
+
+    /** Carga × repetições somada nas séries de trabalho do treino; sem carga, só as repetições. */
+    static double volume(Ponto ponto, boolean semCarga) {
+        return semCarga ? somaReps(ponto)
+                : ponto.series().stream().mapToDouble(s -> s.carga() * s.reps()).sum();
+    }
+
+    private static int somaReps(Ponto ponto) {
+        return ponto.series().stream().mapToInt(SerieDoDia::reps).sum();
+    }
+
     /** Treinos do período com dor relatada (nível 1 ou mais), do mais novo pro mais antigo. */
     private static List<DorRelatada> dores(List<Sessao> doPeriodo) {
         return doPeriodo.stream()
@@ -306,11 +348,30 @@ final class CalculoDeEstatisticas {
                 soma[1] += cardio.getMinutos();
             }
         }
+        Map<TipoCardio, Double> kmPorTipo = kmPorTipo(doPeriodo);
         List<CardioPorTipo> lista = porTipo.entrySet().stream()
-                .map(e -> new CardioPorTipo(e.getKey(), e.getValue()[0], e.getValue()[1]))
+                .map(e -> new CardioPorTipo(e.getKey(), e.getValue()[0], e.getValue()[1],
+                        kmPorTipo.get(e.getKey())))
                 .sorted(Comparator.comparingInt(CardioPorTipo::minutos).reversed())
                 .toList();
         return new CardioResumo(lista.stream().mapToInt(CardioPorTipo::vezes).sum(),
                 lista.stream().mapToInt(CardioPorTipo::minutos).sum(), lista);
+    }
+
+    /** Sem distância nem velocidade (escada, por exemplo), o tipo não entra no mapa. */
+    private static Map<TipoCardio, Double> kmPorTipo(List<Sessao> doPeriodo) {
+        Map<TipoCardio, Double> km = new EnumMap<>(TipoCardio.class);
+        for (Sessao sessao : doPeriodo) {
+            for (Cardio cardio : sessao.getCardios()) {
+                Double feito = cardio.getDistanciaKm() != null ? cardio.getDistanciaKm()
+                        : cardio.getVelocidadeKmh() != null ? cardio.getVelocidadeKmh() * cardio.getMinutos() / 60
+                        : null;
+                if (feito != null) {
+                    km.merge(cardio.getTipo(), feito, Double::sum);
+                }
+            }
+        }
+        km.replaceAll((tipo, soma) -> Math.round(soma * 10) / 10.0);
+        return km;
     }
 }

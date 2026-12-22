@@ -420,7 +420,7 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
       "situacao": "EVOLUINDO",
       "treinosSemPassar": 1,
       "pontos": [
-        { "data": "2026-10-19", "carga": 32, "reps": 10, "series": [{ "carga": 32, "reps": 10 }, { "carga": 32, "reps": 10 }] }
+        { "data": "2026-10-19", "carga": 32, "reps": 10, "series": [{ "carga": 32, "reps": 10, "sobra": 2 }, { "carga": 32, "reps": 10, "sobra": null }] }
       ],
       "recorde": { "data": "2026-12-07", "carga": 40, "reps": 10 },
       "variacao": 8
@@ -429,13 +429,17 @@ As estatísticas de evolução do aluno logado no período (contado até hoje). 
   "atencao": {
     "estagnados": [{ "exercicioId": 1007, "exercicio": "Crucifixo com halteres", "cargaPorHalter": true, "porTempo": false, "semCarga": false, "treinos": 7, "carga": 12, "reps": 10 }],
     "abaixoDaFaixa": [{ "exercicioId": 1012, "exercicio": "Tríceps na polia com corda", "vezes": 6, "treinos": 7, "mediaReps": 9.4, "repsMin": 10, "repsMax": 12 }],
+    "quedasDeVolume": [{ "exercicioId": 1010, "exercicio": "Supino inclinado com halteres", "porTempo": false, "antes": "2026-12-07", "depois": "2026-12-14", "repsAntes": 39, "repsDepois": 35, "percentual": 10 }],
     "dores": [{ "data": "2026-11-09", "treinoLetra": "B", "treinoNome": "Treino B: peito e tríceps", "nivel": 4, "locais": ["TORNOZELO"], "outroLocal": null }]
   },
-  "cardio": { "vezes": 7, "minutos": 75, "porTipo": [{ "tipo": "ESTEIRA", "vezes": 7, "minutos": 75 }] }
+  "cardio": { "vezes": 7, "minutos": 75, "porTipo": [{ "tipo": "ESTEIRA", "vezes": 7, "minutos": 75, "km": 8.1 }] }
 }
 ```
 
 - Só as **séries de trabalho** entram nas contas; o aquecimento fica de fora.
+- `sobra` de uma série: quantas repetições ainda dava pra fazer (`null` se o aluno não informou).
+- `atencao.quedasDeVolume`: o último treino do exercício rendeu pelo menos 10% menos que o anterior (carga × repetições; sem carga, só as repetições), com o mesmo número de séries e sem melhorar a melhor série.
+- `cardio.porTipo[].km`: soma da distância, ou velocidade × tempo quando só a velocidade foi informada. `null` se nenhum cardio desse tipo tem um dos dois.
 - `frequencia.semanas`: cada semana do período, de segunda a domingo (`inicio` é a segunda). `mediaPorSemana` = treinos ÷ (dias do período ÷ 7). `metaSemanal` é a da rotina ativa (`null` sem rotina).
 - `frequencia.dias`: os dias com treino, do mais antigo para o mais novo, com o treino da rotina de cada um (a tela monta o calendário com eles).
 - `exercicios`: os feitos no período, na ordem da rotina (rotina mais nova primeiro, depois a ordem dos treinos e dos exercícios dentro deles). Cada ponto é um treino: a melhor série de trabalho (mais carga; empatou, mais repetições) e todas as séries de trabalho do dia. `recorde` é a melhor série **de todos os tempos**, não só do período. `variacao` é o último treino menos o primeiro do período (`null` com um treino só).
@@ -465,7 +469,7 @@ Exercício que não foi feito no período (ou que não existe) responde `404` co
 
 ### `GET /api/aluno/estatisticas/pdf?periodo=MESES_3`
 
-As mesmas estatísticas em PDF (tabelas e texto, sem gráficos), com o histórico de todas as séries de trabalho de cada exercício. Responde `application/pdf` com `Content-Disposition: attachment; filename="aryfit-evolucao-AAAA-MM-DD.pdf"` e `Cache-Control: no-store`.
+As mesmas estatísticas em PDF (tabelas e texto, sem gráficos), com o histórico de todas as séries de trabalho de cada exercício, as corridas e o peso. Corrida e peso usam o período escolhido inteiro, mesmo antes do primeiro treino de musculação. Responde `application/pdf` com `Content-Disposition: attachment; filename="aryfit-evolucao-AAAA-MM-DD.pdf"` e `Cache-Control: no-store`.
 
 ## Notificações
 
