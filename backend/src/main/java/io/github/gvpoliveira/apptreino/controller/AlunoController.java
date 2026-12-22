@@ -11,10 +11,12 @@ import io.github.gvpoliveira.apptreino.dto.NovaSessaoRequest;
 import io.github.gvpoliveira.apptreino.dto.Periodo;
 import io.github.gvpoliveira.apptreino.dto.SessaoDetalheResponse;
 import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
+import io.github.gvpoliveira.apptreino.service.CorridaService;
 import io.github.gvpoliveira.apptreino.service.EstatisticasService;
 import io.github.gvpoliveira.apptreino.service.ExecucaoTreinoService;
 import io.github.gvpoliveira.apptreino.service.HistoricoService;
 import io.github.gvpoliveira.apptreino.service.InicioAlunoService;
+import io.github.gvpoliveira.apptreino.service.MedidaService;
 import io.github.gvpoliveira.apptreino.service.RelatorioDeEvolucao;
 import io.github.gvpoliveira.apptreino.service.SessaoService;
 import jakarta.validation.Valid;
@@ -48,16 +50,21 @@ public class AlunoController {
     private final EstatisticasService estatisticasService;
     private final RelatorioDeEvolucao relatorio;
     private final HistoricoService historicoService;
+    private final CorridaService corridaService;
+    private final MedidaService medidaService;
 
     public AlunoController(InicioAlunoService inicioAlunoService, ExecucaoTreinoService execucaoTreinoService,
                            SessaoService sessaoService, EstatisticasService estatisticasService,
-                           RelatorioDeEvolucao relatorio, HistoricoService historicoService) {
+                           RelatorioDeEvolucao relatorio, HistoricoService historicoService,
+                           CorridaService corridaService, MedidaService medidaService) {
         this.inicioAlunoService = inicioAlunoService;
         this.execucaoTreinoService = execucaoTreinoService;
         this.sessaoService = sessaoService;
         this.estatisticasService = estatisticasService;
         this.relatorio = relatorio;
         this.historicoService = historicoService;
+        this.corridaService = corridaService;
+        this.medidaService = medidaService;
     }
 
     @GetMapping("/inicio")
@@ -124,6 +131,7 @@ public class AlunoController {
     public ResponseEntity<byte[]> estatisticasPdf(@RequestParam(defaultValue = "MESES_3") Periodo periodo,
                                                   @AuthenticationPrincipal UsuarioLogado aluno) {
         EstatisticasResponse dados = estatisticasService.doAluno(aluno.getId(), periodo);
-        return RespostaPdf.evolucao(dados, relatorio.gerar(dados));
+        return RespostaPdf.evolucao(dados, relatorio.gerar(dados,
+                corridaService.painel(aluno.getId()), medidaService.listar(aluno.getId())));
     }
 }

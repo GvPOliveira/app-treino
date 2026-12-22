@@ -19,4 +19,10 @@ class RelatorioDeEvolucaoTest {
     void escreveOTempoEmSegundosOuMinutos(int segundos, String esperado) {
         assertThat(RelatorioDeEvolucao.tempo(segundos)).isEqualTo(esperado);
     }
+
+    @ParameterizedTest(name = "{0} s = {1}")
+    @CsvSource({"357, 5:57", "360, 6:00", "1500, 25:00", "3725, 1:02:05"})
+    void escreveOTempoDaCorridaEOPaceComoNoRelogio(int segundos, String esperado) {
+        assertThat(RelatorioDeEvolucao.relogio(segundos)).isEqualTo(esperado);
+    }
 }

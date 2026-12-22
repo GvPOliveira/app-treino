@@ -19,6 +19,7 @@ import io.github.gvpoliveira.apptreino.dto.TreinoRequest;
 import io.github.gvpoliveira.apptreino.security.UsuarioLogado;
 import io.github.gvpoliveira.apptreino.service.AcompanhamentoService;
 import io.github.gvpoliveira.apptreino.service.CatalogoService;
+import io.github.gvpoliveira.apptreino.service.CorridaService;
 import io.github.gvpoliveira.apptreino.service.EstatisticasService;
 import io.github.gvpoliveira.apptreino.service.MedidaService;
 import io.github.gvpoliveira.apptreino.service.RelatorioDeEvolucao;
@@ -60,11 +61,12 @@ public class ProfessoraController {
     private final EstatisticasService estatisticasService;
     private final RelatorioDeEvolucao relatorio;
     private final MedidaService medidaService;
+    private final CorridaService corridaService;
 
     public ProfessoraController(AcompanhamentoService acompanhamento, RotinaService rotinaService,
                                 TreinoService treinoService, CatalogoService catalogoService,
                                 EstatisticasService estatisticasService, RelatorioDeEvolucao relatorio,
-                                MedidaService medidaService) {
+                                MedidaService medidaService, CorridaService corridaService) {
         this.acompanhamento = acompanhamento;
         this.rotinaService = rotinaService;
         this.treinoService = treinoService;
@@ -72,6 +74,7 @@ public class ProfessoraController {
         this.estatisticasService = estatisticasService;
         this.relatorio = relatorio;
         this.medidaService = medidaService;
+        this.corridaService = corridaService;
     }
 
     // ---------- Alunos ----------
@@ -117,7 +120,8 @@ public class ProfessoraController {
                                                   @RequestParam(defaultValue = "MESES_3") Periodo periodo,
                                                   @AuthenticationPrincipal UsuarioLogado professora) {
         EstatisticasResponse dados = estatisticasService.daProfessora(professora.getId(), id, periodo);
-        return RespostaPdf.evolucao(dados, relatorio.gerar(dados));
+        return RespostaPdf.evolucao(dados, relatorio.gerar(dados,
+                corridaService.painelDoAluno(professora.getId(), id), medidaService.listarDoAluno(professora.getId(), id)));
     }
 
     // ---------- Peso e medidas do aluno (as mesmas do /api/aluno/medidas) ----------
