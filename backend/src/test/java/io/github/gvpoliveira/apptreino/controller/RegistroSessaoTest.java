@@ -33,6 +33,7 @@ class RegistroSessaoTest extends TesteDeIntegracao {
 
     private Usuario professora;
     private Usuario aluno;
+    private Treino treinoA;
     private Treino treinoB;
     private SeriePrevista primeiraDoSupino;
     private SeriePrevista segundaDoSupino;
@@ -42,6 +43,7 @@ class RegistroSessaoTest extends TesteDeIntegracao {
         professora = cenario.professora();
         aluno = cenario.aluno("Gabriel", "gabriel", professora);
         Rotina rotina = cenario.rotinaEmSequencia(aluno, professora, HOJE);
+        treinoA = rotina.getTreinos().get(0);
         treinoB = rotina.getTreinos().get(1);
         primeiraDoSupino = treinoB.getExercicios().get(0).getSeries().get(0);
         segundaDoSupino = treinoB.getExercicios().get(0).getSeries().get(1);
@@ -188,26 +190,55 @@ class RegistroSessaoTest extends TesteDeIntegracao {
                 .isEqualTo(12.0);
     }
 
+    @Test
+    void aquecimentoTambemAcompanhaACargaDoAluno() throws Exception {
+        SeriePrevista aquecimento = treinoA.getExercicios().get(0).getSeries().get(0); // 20 kg previstos
+        SeriePrevista trabalho = treinoA.getExercicios().get(0).getSeries().get(1);
+
+        registrar("""
+                {
+                  "treinoId": %d,
+                  "series": [
+                    { "seriePrevistaId": %d, "carga": 30, "reps": 12 },
+                    { "seriePrevistaId": %d, "carga": 50, "reps": 10 }
+                  ]
+                }
+                """.formatted(treinoA.getId(), aquecimento.getId(), trabalho.getId()))
+                .andExpect(status().isCreated());
+
+        assertThat(cargaPrevista(aquecimento)).isEqualTo(30.0);
+        mvc.perform(get("/api/aluno/treinos/{id}/execucao", treinoA.getId()).with(logadoComo(aluno)))
+                .andExpect(jsonPath("$.exercicios[0].series[0].carga").value(30.0));
+    }
+
+    @Test
+    void migracaoDaAoAquecimentoEmBrancoACargaDoUltimoTreino() throws Exception {
+        // Como estava antes da correção: o aquecimento sem carga prevista, e os treinos registrados
+        // não mudaram isso (o Cenario registra sem passar pela regra)
+        SeriePrevista aquecimento = treinoA.getExercicios().get(0).getSeries().get(0);
+        Sessao antigo = cenario.treinou(aluno, treinoA, HOJE.minusDays(7), 50, 10, 10);
+        cenario.treinou(aluno, treinoA, HOJE.minusDays(2), 52, 10, 10);
+        jdbc.update("update serie_prevista set carga = null where id = ?", aquecimento.getId());
+        jdbc.update("update serie_feita set carga = 20 where serie_prevista_id = ? and sessao_id = ?",
+                aquecimento.getId(), antigo.getId());
+        jdbc.update("update serie_feita set carga = 25 where serie_prevista_id = ? and sessao_id <> ?",
+                aquecimento.getId(), antigo.getId());
+        double trabalhoAntes = jdbc.queryForObject("select carga from serie_prevista where id = ?", Double.class,
+                treinoA.getExercicios().get(0).getSeries().get(1).getId());
+
+        jdbc.execute(migracao("db/migration/V12__carga_sugerida_do_aquecimento.sql"));
+
+        assertThat(cargaPrevista(aquecimento)).isEqualTo(25.0); // a do último treino
+        // Série de trabalho com carga: a migração não mexe
+        assertThat(cargaPrevista(treinoA.getExercicios().get(0).getSeries().get(1))).isEqualTo(trabalhoAntes);
+    }
+
     private static String migracao(String caminho) throws IOException {
         return new ClassPathResource(caminho).getContentAsString(StandardCharsets.UTF_8);
     }
 
     private Double cargaPrevista(SeriePrevista serie) {
         return jdbc.queryForObject("select carga from serie_prevista where id = ?", Double.class, serie.getId());
-    }
-
-    @Test
-    void aquecimentoComMaisCargaNaoMudaOEstipulado() throws Exception {
-        Treino treinoA = treinoB.getRotina().getTreinos().get(0);
-        SeriePrevista aquecimento = treinoA.getExercicios().get(0).getSeries().get(0); // 20 kg
-        String json = """
-                { "treinoId": %d, "series": [ { "seriePrevistaId": %d, "carga": 30, "reps": 12 } ] }
-                """.formatted(treinoA.getId(), aquecimento.getId());
-
-        registrar(json).andExpect(status().isCreated());
-
-        assertThat(jdbc.queryForObject("select carga from serie_prevista where id = ?", Double.class,
-                aquecimento.getId())).isEqualTo(20.0);
     }
 
     @Test

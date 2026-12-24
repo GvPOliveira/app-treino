@@ -88,6 +88,16 @@ const faixa = (s) => (s.repsMin === s.repsMax ? `${s.repsMin}` : `${s.repsMin}�
 // Exercício por tempo sem carga prevista (prancha): o que conta é o tempo, e a carga é zero
 const soTempo = (ex, s) => ex.porTempo && s.carga == null;
 
+// Aquecimento sem carga prevista (a professora deixou em branco e ele ainda não fez com carga):
+// sugere metade da carga de trabalho, em kg inteiro. Depois do primeiro treino, o aquecimento
+// acompanha a carga que ele usou, como as séries de trabalho.
+function aquecimentoEstimado(ex, s) {
+  if (s.tipo !== "AQUECIMENTO" || s.carga != null || ex.porTempo) return null;
+  const trabalho = ex.series.find((x) => x.tipo === "TRABALHO" && x.carga != null)?.carga ?? ex.ultimaExecucao?.carga;
+  const metade = trabalho ? Math.round(trabalho / 2) : 0;
+  return metade > 0 ? metade : null;
+}
+
 // ---------- Exercícios e séries ----------
 
 function renderSerie(ex, s) {
@@ -96,11 +106,13 @@ function renderSerie(ex, s) {
   li.dataset.serieId = s.id;
 
   const unidadeDaCarga = ex.cargaPorHalter ? "kg/halter" : "kg";
+  const estimada = aquecimentoEstimado(ex, s);
   fill(li, {
     ordem: s.ordem,
     tipo: s.tipo === "AQUECIMENTO" ? "Aquec." : "Trab.",
     // Por tempo: "30–45 s" (e "× 10 kg", se tiver carga). Senão: "8–10 × 40 kg"
-    previsto: ex.porTempo ? `${faixa(s)} s` : `${faixa(s)} × ${num(s.carga)}`,
+    // "~20": aquecimento sem carga prevista, com a metade da carga de trabalho como sugestão
+    previsto: ex.porTempo ? `${faixa(s)} s` : `${faixa(s)} × ${estimada != null ? `~${num(estimada)}` : num(s.carga)}`,
     unidade: ex.porTempo ? (s.carga != null ? `× ${num(s.carga)} ${unidadeDaCarga}` : "") : unidadeDaCarga,
     sobraAlvo: s.sobraAlvo != null && !ex.porTempo ? `sobrando ${s.sobraAlvo}` : "",
     cargaLabel: ex.cargaPorHalter ? "Kg por halter" : "Kg",
@@ -112,7 +124,7 @@ function renderSerie(ex, s) {
   const feita = li.querySelector('[data-input="feita"]');
 
   // Sem carga prevista num exercício por tempo, a carga sugerida é 0: marcar a série já basta
-  carga.placeholder = num(soTempo(ex, s) ? 0 : s.carga);
+  carga.placeholder = num(soTempo(ex, s) ? 0 : (s.carga ?? estimada));
   reps.placeholder = String(s.repsMax);
   feita.setAttribute("aria-label", `Série ${s.ordem} feita`);
   if (ex.porTempo) {
@@ -574,8 +586,9 @@ function cargasPraConferir(series) {
     const achada = previstas.get(feita.seriePrevistaId);
     if (!achada || avisos.has(achada.ex.id)) continue;
     const { ex, s } = achada;
-    // Sem carga prevista (ex.: peso do corpo), compara com a última vez
-    const base = s.carga ?? ex.ultimaExecucao?.carga;
+    // Sem carga prevista (ex.: peso do corpo), compara com a última vez. A última vez é a das séries
+    // de trabalho: um aquecimento sem carga prevista não tem com o que comparar.
+    const base = s.carga ?? (s.tipo === "TRABALHO" ? ex.ultimaExecucao?.carga : null);
     if (cargaMuitoDiferente(feita.carga, base)) {
       const halter = ex.cargaPorHalter ? " por halter" : "";
       const comparado = s.carga != null ? "previsto" : "última vez";

@@ -264,8 +264,9 @@ function lerSeries() {
     const valores = { carga, reps: Math.trunc(reps), sobra: sobra == null ? null : Math.trunc(sobra) };
     if (nova) novas.push({ seriePrevistaId: s.seriePrevistaId, ...valores });
     else series.push({ id: s.id, ...valores });
-    // Só confere a carga que mudou (ou que entrou), numa série de trabalho com carga prevista (a que muda o treino)
-    if ((nova || carga !== s.carga) && s.tipo === "TRABALHO" && cargaMuitoDiferente(carga, s.previstoCarga) && !avisos.has(ex.nome)) {
+    // Só confere a carga que mudou (ou que entrou), numa série com carga prevista (a que muda o treino;
+    // no aquecimento também, que acompanha a carga como as séries de trabalho)
+    if ((nova || carga !== s.carga) && cargaMuitoDiferente(carga, s.previstoCarga) && !avisos.has(ex.nome)) {
       const halter = ex.cargaPorHalter ? " por halter" : "";
       avisos.set(ex.nome, `• ${ex.nome}: ${num(carga)} kg${halter} (previsto: ${num(s.previstoCarga)} kg)`);
     }

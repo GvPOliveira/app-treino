@@ -24,13 +24,18 @@ class CargaPrevistaTest {
     }
 
     @Test
-    void aquecimentoNaoAcompanha() {
+    void aquecimentoTambemAcompanha() {
+        // Sem isso ele não sabia com quanto tinha aquecido da última vez
         SeriePrevista aquecimento = new SeriePrevista(null, 1, AQUECIMENTO, 12, 15, 20.0, null);
+        aquecimento.acompanharCarga(25);
+        assertThat(aquecimento.getCarga()).isEqualTo(25.0);
 
-        aquecimento.acompanharCarga(30);
-        aquecimento.trocarCargaDoUltimoTreino(20, 10.0);
+        aquecimento.trocarCargaDoUltimoTreino(25, 22.5); // corrigiu no histórico
+        assertThat(aquecimento.getCarga()).isEqualTo(22.5);
 
-        assertThat(aquecimento.getCarga()).isEqualTo(20.0);
+        SeriePrevista emBranco = new SeriePrevista(null, 1, AQUECIMENTO, 12, 15, null, null);
+        emBranco.acompanharCarga(15);
+        assertThat(emBranco.getCarga()).isEqualTo(15.0);
     }
 
     @Test
